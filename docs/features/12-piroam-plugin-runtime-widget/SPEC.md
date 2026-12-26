@@ -680,6 +680,25 @@ controls preload="metadata" playsInline>`, the pdf/document/archive/unknown
   217 files — next: the fresh-context final review (relay-runner gate) over
   the whole unit result, then the close-out ladder.
 
+- 2026-12-26 10:20 — leg 16 review attempt 1 (fresh context, head 7a3e1788, base
+  main): whole-result review against AC1–AC10 + project guidance. Gate re-run:
+  `bun run check` exit 0 (401 pass / 0 fail, 40 files, 1817 expect() calls,
+  `✓ No type errors in 217 files`), `bun run build` exit 0 (8 entry points),
+  every `dist/pi-roam/*.js` module imports clean under node with no peer
+  present, `test/pi-roam-vendor-freedom.test.ts` + `test/unit-12-closeout.test.ts`
+  13 pass / 0 fail. Scope walk: `src/pi-roam` holds the parametric plugin
+  machinery + the widget standard, `src/core` carries no provider data (the
+  only NaN-shaped tokens are `Number.NaN` and doc-example prose), the README
+  documents the namespace, the widget and the four install seams, the unit doc
+  carries one evidence row per AC, and the reviewable nan-exclusive data list
+  exists. Rows inspected one by one against the tree: AC1–AC10 all satisfied;
+  no correctness, security, or contract-regression finding in scope. Two
+  in-deferral notes, non-blocking by the charter's own bounds: the AGENTS.md
+  "one changeset fragment per PR" line is held at one fragment per surface
+  rather than one total, and the receipt line itself is the ladder's own
+  output. Decision: **REVIEW-PASS** (attempt 1 of 3; reviewed work ref
+  7a3e1788).
+
 ## Next
 
 The closing `→ Next:` block is the lane's chat output, not a stored section:
