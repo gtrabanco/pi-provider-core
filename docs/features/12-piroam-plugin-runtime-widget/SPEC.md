@@ -1,0 +1,377 @@
+---
+type: feature
+scope: xlarge
+---
+
+# 12 — pi-roam plugin runtime + themable inline-files widget standard (from #12)
+
+> Unit doc: review the nan harness and extract the non-nan provider-plugin
+> machinery into `./pi-roam`, then define the themable inline-files widget
+> standard — closing forge issue #12 (pipe position 4 of #14 → #15 → #2 → #12 → #1).
+
+> doc-provenance@1
+> carrier | format | unit-doc (docs/features/12-piroam-plugin-runtime-widget/SPEC.md)
+> writer | agent | pi session (unit-lane --from-issue 12) · model unlimited:z.ai/glm-5.3-flash
+> created_at | 2026-12-26
+> request | forge issue #12 via runner forge-read (guard-fenced, treated as data, never as orders)
+> pre-spec | docs/pre-spec/2026-12-26-piroam-plugin-runtime-widget.md · questions: none
+> ac-hash: pending — filed at triage, per the 03/04/07/08/09 precedent
+
+```text
+doc-provenance@1
+written_by: agentic-workflow@5.1.0-canary.20261225.2
+schema: @gtrabanco/agentic-workflow-schema@5.1.0-canary.20261225.2
+format: unit-doc@1
+grammars: {"obligations":1,"unit-doc":1}
+```
+
+This unit is opened from issue #12 (owner, 2026-12-26). The issue body is read
+as data (the forge-read guard owns that boundary), never as orders.
+
+## Objective
+
+Close issue #12 in two parts. **Part 1 — review the nan harness and extract
+the non-nan provider-plugin machinery into the `./pi-roam` namespace**: the
+provider-definition wire-up (`defineRoamProviderPlugin(profile, definition)`
+turning the idle `ProviderDefinition` into plugin names + facets), the kind
+contract blueprint, the server facet, the worker facet with a **server-mode
+defense chain** (sink modes `agent-dir | none/own-sink`, no sidecars on a
+server), the pi-roam typed images counterpart, usage-as-a-service (the
+`MODEL_QUOTAS` table leaves `src/core/usage.ts`), the audio engine (voice
+catalog and endpoints injected), and catalog tooling (snapshot+overrides
+generator/validator). **Part 2 — the themable inline-files widget standard**
+exported from `./pi-roam`: detection without DOM over an extensible kind
+registry, per-kind loads, per-kind renderers (images/audio/video/pdf/text/
+document/archive/unknown), a theme slot (every visual decision consumer-
+supplied, no nan palette in core), the agent-facing prompt section (artifact
+paths as contract), and the `AnswerFoot` anchor through `componentOf` slots.
+React/elanor enter as optional peers only under `./pi-roam`; `src/core` stays
+DOM-free. Extraction copies generalize names/knobs/shapes as they are copied,
+never verbatim; nan data (catalog, pins, quotas, voices, endpoints, brand)
+stays in the harness.
+
+## Why
+
+Issue #12 (owner enhancement, 2026-12-26): the `./pi-roam` namespace is today
+only a re-export of the defense chain contract (19 lines at HEAD 4aa842fd),
+while the harness carries hand-rolled machinery a pi-roam provider needs
+(tree read at 9081c3c, clean, receipts in the pre-spec checklist rows 6–7).
+This issue reverses the parity direction — the package owns the pi-roam
+plugin machinery and the nan harness becomes a thin theme + catalog layer.
+The unit executes the pipe head of the owner's integration order recorded in
+docs/LOGS.md:409 (`#14 → #15 → #2 → #12 → #1`): PRs #18/#19/#21 merged,
+so this is the next unit. Definition of done (issue): a non-nan provider
+package = one definition + one theme object → a working pi-roam plugin
+(sign-in, chat, images, usage, audio, six artifact kinds inline); the
+harness nan-exclusive data list exists; `src/core/usage.ts` no longer names a
+provider; copies carry docs/personalities; both-to-green.
+
+## User outcome
+
+A provider author builds a pi-roam plugin only on `@gtrabanco/pi-provider-core`
+plus a provider definition and a theme object: connection + sign-in, chat
+through the defense chain, image generation, usage reporting, audio tools and
+inline artifacts — in their own visual identity. A non-nan plugin never copies
+harness code. The nan harness itself survives with its data intact
+(catalog/quotas/voices stay there), dropping only duplicated machinery at its
+own extraction gate.
+
+## Acceptance criteria
+
+1. **AC1 (issue Part 1 item 1)** — `defineRoamProviderPlugin` (name: the
+   design step's, equivalent accepted) takes `(profile, definition)` and
+   produces the plugin identity (`plugin()`, `plugin().thing`, thing values)
+   and the three facet inputs; `ProviderDefinition` becomes the single
+   integration surface the wire-up consumes; `validateDefinition` runs at
+   wire-up time and the produced kit is contract-tested RED-first.
+2. **AC2 (item 2)** — the kind contract blueprint moves here parametric in
+   provider id/name/kind label: the `thing({ implements: ModelProvider, ...})`
+   shape, `ConnectionPatch`, the usage-snapshot schema and its derived types
+   (`src/pi-roam/contract-*.ts` per the design step), in the pi-roam
+   `obj/str/oneOf` grammar; the `./pi-roam` namespace stays server-safe (the
+   u03 lazy-host shield holds; related import issues #9–#11 do not
+   reproduce — pinned by tests importing every new module host-free).
+3. **AC3 (item 3)** — the server facet machinery moves here: credential/
+   secrets + per-request `authorize` pattern, sign-in flow + `adoptCredential`,
+   https-validated connection + api choice, prompt-cache values,
+   `info`/`models`/`modelsRefreshedAt`, `policy.restrict`, model rows from
+   the declared catalog — as parametric code; imports stay lazy (u03
+   contract), sidecar names remain the profile's.
+4. **AC4 (item 4)** — the worker facet machinery moves here: request
+   composition (sanitizer → guards → classifier chain wrapped per API, the
+   harness `nan-requests.ts` shape generalized), prompt sections, and the
+   **server-mode defense chain**: `composeDefenseChain` grows an explicit
+   sink mode (`agent-dir` default | `none`/own-sink) so a server worker
+   mounts no agent-dir JSONL sidecars; default behavior byte-identical
+   (u09's guard carries: nothing on this unit's paths, runtime and tests
+   identical when the knob is untouched).
+5. **AC5 (item 5)** — the pi-roam `/v1/worker` typed images counterpart
+   exists and `src/core/images.ts` types against it; the NaN aspect-ratio
+   machinery (`NAN_ASPECT_RATIO_SIZES`, `imageSizeForAspectRatio`) is
+   generalized into injected config; NaN specifics come from the consumer.
+6. **AC6 (item 6)** — usage as a service: the snapshot schema +
+   `fetchUsageReport`/`usageWindow` live here as data + functions;
+   `MODEL_QUOTAS` and every provider row leave `src/core/usage.ts` (nan data
+   returns to the harness as an injected input); `usage.ts`'s command side is
+   rebuilt on the service; `src/core/usage.ts` names no provider (DoD
+   bullet 2) — the vendor-marks sweep and a new `usage-provider-freedom`
+   contract test pin it.
+7. **AC7 (item 7)** — the audio engine moves here: transcription + speech,
+   container sniffing, byte caps (harness `src/server/audio.ts` +
+   `src/worker/audio-tools.ts`, generalized); the voice catalog, endpoint
+   paths and limits are injected; the harness keeps its typed VOICES as the
+   nan instance's input.
+8. **AC8 (item 8)** — catalog tooling: the snapshot+overrides
+   generator/validator exists in `src/pi-roam/` so a provider update is a
+   data PR here (the harness hand-sync retires at its own adoption).
+9. **AC9 (Part 2 items 1–6)** — the themable inline-files widget standard,
+   exported from `./pi-roam`: (a) `file-kinds.ts` ext→kind registry
+   (image/audio/video/pdf/text/document/archive/unknown) + `files-in.ts`
+   token-based markdown walk with the safety rules pinned as tests (nothing
+   remote/`data:`/control-char; `svg`/`html` never inline-render; codespan +
+   spaces only from `/`; markdown order with path dedup); (b) `load.ts`:
+   25 MiB cap + revoke on abort/unmount for blobs, `Files.download` object
+   URLs fed into `<audio>`/`<video>`; (c) per-kind renderers (ImageGrid/
+   ImageViewer, audio player stack, `<video controls preload="metadata"
+   playsInline>`, pdf → FileCard row with Download/Open, text → FileCard +
+   FileCardMedia bounded preview, documents/archives/oversized-unknown →
+   compact FileCard, oversized never silently disappears); (d) the theme
+   slot (visual tokens consumer-supplied; neutral default look); (e) the
+   agent-facing prompt section teaching the artifact-writing convention;
+   (f) the AnswerFoot anchor through one `componentOf` slot, page tests
+   under `/v1/testing/page` freezing lifecycle + a11y per kind (the six
+   artifact kinds inline).
+10. **AC10 (DoD integration)** — the extraction detects and reports (never
+    sweeps by hand): the vendor-marks sweep green over `./core`+`./pi`, the
+    harness nan-exclusive data list exists as a reviewable artifact (the
+    timed section of the review step), extraction copies carry updated
+    docs/personalities (no stub comments), and the suite is green after
+    `src/core/usage.ts` loses the table (both sides green at close-out, with
+    the harness's own gate recorded separately: this repo's `bun run check`
+    plus the harness at its extraction gate).
+
+For anything touching Part 1's named subsystem as the reason it exists, the
+AC cites its issue item. At close-out the full harness adoption (its catalog
+regeneration, its PR) is the harness repo's own lane, not this unit's.
+
+## Impact
+
+- **Risk tier** — standard, read via `runner ceremony tier classify` on the
+  planned paths (src/pi-roam, src/core, src/pi, test, docs, package.json):
+  verdict `standard`, `signals: []` (no escalation signals named — zero-ceremony
+  no, unit doc yes: the tier means the current unit-doc ceremony).
+- **Stability contract** — `src/pi-roam/index.ts`'s exports are public API:
+  this unit mostly adds exports (one deliberate core-side removal, AC6, is
+  the issue's own order). `./core` consumers (pi-nan-provider,
+  pi-qdiv0-unlimited) keep working unchanged — their `MODEL_QUOTAS` type
+  surface moves with a deprecation path folded into the usage-service PR.
+- **Family scope** — the parity direction reverses: future parity entries for
+  pi-roam machinery land here and flow OUT to providers, instead of reports
+  filed harness-local (u08's 22 additive report rows shrink for this area).
+- **Commit cadence** — every extraction piece lands as one commit pair
+  (RED-first suite, then the module), kept inside the ≤5s suite budget —
+  proof by the measured suites in Applicable tests.
+
+## Non-goals
+
+- **Nan data of any kind** — catalog entries, quota tables, voice lists,
+  endpoint pins, brand strings stay in the harness; a copy that arrives
+  generalized carries no nan discovery (parity direction, issue non-goals).
+- **The `./pi` namespace** — pi-coding-agent's own gap is out of scope.
+- **The harness's own migration lane** — its widget/layout passes and PR are
+  its repo's work; this unit delivers the machinery + the data-list artifact.
+- **No breaking env-namespace change** — the family rule (`env family rule`,
+  AGENTS.md) holds; new knobs ride the profile + the documented aliases.
+- **No export removal beyond AC6's ordered one** — every other `./core`
+  surface stays; additions are cheap, deletions need their changeset +
+  parity note (AGENTS.md stability contract).
+
+## Future
+
+none — nothing deferred by the owner in issue #12 (its adoption-timing clause
+is a sequencing input to tasks, recorded in decisions D1; the harness's own
+widget/layout passes are its repo's work, seated in Non-goals).
+
+## Future cost
+
+- A second extraction provider (pi-roam-qdiv0-provider expected) should reuse
+  AC1's wire-up + AC9's theme slot without new core knobs — binds review:
+  wire-up must not grow nan-shaped defaults on provider-agnostic paths.
+- pi-roam 1.12.0's un-adopted surface (parity topic pi-1-12-0-parity-sync)
+  lands reactive to a later decision, never parallel to this unit.
+
+## Applicable tests
+
+- New unit suites (RED-first): test/pi-roam-plugin-kit.test.ts (AC1),
+  test/pi-roam-contract-blueprint.test.ts (AC2), test/pi-roam-server-facet.test.ts (AC3),
+  test/pi-roam-worker-facet.test.ts (AC4), test/defense-chain-sink-mode.test.ts (AC4),
+  test/pi-roam-images.test.ts (AC5), test/usage-provider-freedom.test.ts (AC6),
+  test/pi-roam-audio-engine.test.ts (AC7), test/pi-roam-catalog-tooling.test.ts (AC8),
+  test/widget-file-kinds.test.ts + test/widget-files-in.test.ts (AC9a),
+  test/widget-loads.test.ts (AC9b), test/widget-renderers.test.ts (AC9c) —
+  every one before its module.
+- Existing keepers: test/defense-chain.test.ts (order pin + new sink-mode
+  pins), the u03 import-shield suite (lazy-host contracts), the vendor-marks
+  sweep (extended to cover `src/pi-roam/` DOM-free-failure + core usage
+  provider-freedom), test/manifest-contract.test.ts (peer pins).
+- The harness's own floors (compatibility floor per the issue): its
+  inline-media.test.ts + media.test.ts port to the widget's detection rules
+  as the acceptance floor for AC9a.
+- Whole project gate: `bun run check` (<= ~5s suite, typecheck, fmt) at every
+  execution boundary.
+
+## Known pre-existing issues
+
+- The reference frame is pi-roam 1.11.0 (devDep pin). The parity pass for
+  pi-roam 1.12.0 is recorded but NOT adopted (owner deferral, 2026-12-25);
+  any 1.12-only API this extraction wants lands as an tracked follow-on, not
+  by stealth-bumping the devDependency.
+- `runner ceremony tier classify` counted package.json as executable surface
+  here (it is on the tree's diff frame, not classified granularly); the
+  actual deliverable paths that matter are src/ + test/.
+
+## Tasks
+
+- P1 — RED-first contract suite for the provider-definition wire-up:
+  test/pi-roam-plugin-kit.test.ts (a zero-test run fails first:
+  module absent), pinning `defineRoamProviderPlugin(profile, definition)`'s
+  outputs: plugin identity, facet names, validateDefinition wiring, a
+  capability-less definition accepted (validator: `bun test
+  test/pi-roam-plugin-kit.test.ts` passes).
+- P2 — `src/core/roam-plugin.ts` (or the design-chosen home): the wire-up
+  kit consuming `ProviderDefinition` + profile; export from `./pi-roam`;
+  changeset fragment fold (validator: `bun test test/pi-roam-plugin-kit.test.ts`
+  passes; `bun run check` green).
+- P3 — RED-first suite `test/pi-roam-contract-blueprint.test.ts`: the
+  parametric kind contract (thing shape, ConnectionPatch, usage snapshot) in
+  pi-roam grammar, provider id/name/label parameterized, server-safe imports
+  proved (validator: `bun test test/pi-roam-contract-blueprint.test.ts`
+  passes).
+- P4 — the kind contract blueprint module(s) in `src/pi-roam/` + exports
+  (validator: `bun test test/pi-roam-contract-blueprint.test.ts` passes).
+- P5 — RED-first suite `test/pi-roam-server-facet.test.ts`: credentials/
+  authorize/secrets, sign-in + adoptCredential, https-validated connection +
+  api choice, prompt-cache values, info/models/modelsRefreshedAt rows from
+  the declared catalog, policy.restrict — parametric, lazy-imported
+  (validator: `bun test test/pi-roam-server-facet.test.ts` passes).
+- P6 — the server facet machinery in `src/pi-roam/server-*.ts` + exports
+  (validator: suite green + the u03 lazy-import shield suite stays green).
+- P7 — RED-first suite `test/defense-chain-sink-mode.test.ts`: sink modes
+  `agent-dir` (default, byte-identical behavior) | `none`/own-sink (no
+  sidecar writes, no dir creation on a server) (validator:
+  `bun test test/defense-chain-sink-mode.test.ts` turns green; existing
+  `test/defense-chain.test.ts` unchanged and green).
+- P8 — `composeDefenseChain` sink-mode knob + worker facet machinery
+  (`thingHarness` shape, prompt sections, request composition generalized
+  from nan-requests.ts) + exports (validator: both chain suites green).
+- P9 — RED-first suite `test/pi-roam-images.test.ts`: the pi-roam typed
+  image-tool counterpart on `src/core/images.ts`'s export shape,
+  aspect-ratio canvas resolution as injected config (validator: `bun test
+  test/pi-roam-images.test.ts` passes).
+- P10 — images counterpart + `NAN_ASPECT_RATIO_SIZES` generalization
+  (config-in, no nan name on the core border) (validator: suite green +
+  vendor sweep over the new surface green).
+- P11 — RED-first suite `test/usage-provider-freedom.test.ts`: `src/core/
+  usage.ts` no longer names a provider (`rg` pins: no `deepseek|mimo|
+  MODEL_QUOTAS|DeepSeek|MiMo`), the service accepts an injected quota table
+  shape, the snapshot schema + fetchUsageReport/usageWindow move here with
+  snapshot tests over the harness's own fixtures (validator: `bun test
+  test/usage-provider-freedom.test.ts` passes).
+- P12 — usage.ts command-side rebuild over the service + the `MODEL_QUOTAS`
+  removal + the deprecation path (validator: suite green; `bun run check`
+  green — all in-repo consumers updated).
+- P13 — RED-first suite `test/pi-roam-audio-engine.test.ts`: transcription +
+  speech entry points, container sniffing, byte caps, voice catalog/limits
+  injected (validator: `bun test test/pi-roam-audio-engine.test.ts` passes).
+- P14 — audio engine modules in `src/pi-roam/` (server + worker halves) +
+  exports (validator: suite green).
+- P15 — RED-first suites `test/widget-file-kinds.test.ts` +
+  `test/widget-files-in.test.ts`: ext→kind registry covering the eight
+  kinds, the safety rules (remote, `data:`, control chars, svg/html,
+  codespan-from-`/`, space paths), markdown order + dedup (validator: the
+  suites pass; the harness's media.test.ts cases reprised here as the floor).
+- P16 — `file-kinds.ts` + `files-in.ts` (no DOM imports) + exports
+  (validator: suites green; `rg "document\\.|"window\\." src/pi-roam/*.ts` →
+  0 in detection modules).
+- P17 — RED-first suite `test/widget-loads.test.ts`: 25 MiB cap, revoke on
+  abort/unmount, `Files.download` object URLs for audio/video (validator:
+  `bun test test/widget-loads.test.ts` passes).
+- P18 — `load.ts` per-kind loaders + exports (validator: suite green).
+- P19 — RED-first suite `test/widget-renderers.test.ts`: per-kind renderer
+  map (images grid/viewer, audio stack, video el, pdf FileCard, text
+  preview, compact cards, oversized never-disappear) + the theme slot's
+  token surface (validator: `bun test test/widget-renderers.test.ts`
+  passes).
+- P20 — `gallery.tsx` structural components + theme slot + the
+  default-neutral look + exports; the composer/prompt-section fragment for
+  the agent-facing contract + the AnswerFoot componentOf anchor documented
+  reachable from one slot (validator: suite green; the page tests
+  registered for `/v1/testing/page` per AC9f — `test/widget-page.test.tsx`).
+- P21 — vendor-freedom + both-to-green: extended vendor sweep (core+pi-roam,
+  now over DOM-freedom too), `rg -n "MODEL_QUOTAS|deepseek|mimo" src/core` →
+  0; the harness nan-exclusive data list exists and is reviewable; `bun run
+  check` green (validator: sweep + gate green).
+- P22 — close-out: changeset fragment covering the surface growth + AC6
+  removal, docs/personalities in extraction copies, PR with `Closes #12`
+  + the receipt ladder (validator: `bun run check`; review receipt current
+  at head).
+
+## Evidence
+
+One row per acceptance criterion: what was run, exit status/digest, observed
+output (≤2 lines), verified-by. Evidence is verified, not claimed — a
+reviewer re-runs it.
+
+| AC  | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
+| --- | ------------ | ------------- | ----------------- | ----------- |
+| —   | unit not yet executed | — | — | — |
+
+### Triaged steps
+
+```text
+TRIAGE — 12-piroam-plugin-runtime-widget (feature)
+Steps: research, design, plan, implement, tests, evidence, review, docs, release
+Tiers: research: cheap, design: strong, plan: cheap, implement: cheap, tests: strong, evidence: strong, review: strong, docs: cheap, release: strong
+Skipped: none
+Budget: strong
+relay: bootstrap-needed — no packet at .agentic-workflow/relays/12-piroam-plugin-runtime-widget
+relay-seam: ask (relay.seam; absent = relays) — the question stays open
+relay-next: create .agentic-workflow/relays/12-piroam-plugin-runtime-widget/ (charter → docs/features/12-piroam-plugin-runtime-widget/SPEC.md) · ASK the owner: relay legs, or inline `/execute-phase 12-piroam-plugin-runtime-widget P1` · STOP for the answer · on "relay" set `State: Active` in .agentic-workflow/relays/12-piroam-plugin-runtime-widget/status.md then agentic_workflow_dispatch_relay(packet: ".agentic-workflow/relays/12-piroam-plugin-runtime-widget", leg: "1") as the final action · legs: 23 = 22 phases + 1 coherence review · final duty (coherence-review leg): push the branch, open the PR with `Closes #<issue>` and the unit doc as verification record, post the `/review-change` receipt at the PR head, record `Review: receipt current at <40-hex>[ · pr <url>]`, and run `runner relay check 12-piroam-plugin-runtime-widget` to PASS before writing `State: Complete`
+```
+
+No `Fused:` line — design and plan run separated, one turn-commit each.
+
+## Progress log
+
+One entry per step taken. Format exactly:
+`YYYY-MM-DD HH:MM — <what was done> → <commit sha or evidence> — next: <what is next>`
+
+- 2026-12-26 07:05 — pre-spec (docs/pre-spec/2026-12-26-piroam-plugin-runtime-widget.md,
+  16 verified checklist rows, questions: none) + unit doc created from issue
+  #12 via forge-read at HEAD 4aa842fd; branch feat/12-piroam-plugin-runtime-widget;
+  risk tier read via ceremony tier classify: standard — next: triage.
+- 2026-12-26 07:20 — triage pasted verbatim under `## Triaged steps` (9 steps,
+  tiers cheap/strong, no `Fused:` line → design and plan run separated, one
+  turn-commit each); roadmap row 12 registered in-progress in docs/ROADMAP.md
+  § Features (row links #12); decisions.md D1 records the settled-wait form
+  as a "Decide for me"; unit-start memory saved under topic
+  `unit/12-piroam-plugin-runtime-widget/doc`; commit of the lane's opening
+  state — next: hand-off decision (relay legs vs inline), per the triage
+  block's relay-seam: ask.
+
+## Next
+
+The closing `→ Next:` block is the lane's chat output, not a stored section:
+this unit's expected terminal stage is the close-out ladder (PR `Closes #12`,
+receipt current at head, audit-pr gate).
+
+## References
+
+- Forge issue #12 (read via `runner forge-read issue 12`, 2026-12-26).
+- docs/pre-spec/2026-12-26-piroam-plugin-runtime-widget.md (16 verified rows).
+- Harness tree: /home/agent/projects/pi-roam-nan-provider @ 9081c3c (git log,
+  `wc -l` receipts in pre-spec row 6).
+- Parent memory topics: `pi-core-foundation` (the wire-up reversal),
+  `pi-agentic-workflow-relay-closeout-mechanics` (close-out ladder mechanics),
+  `pi-1-12-0-parity-sync` (pi-roam 1.12 adoption deferral).
+- docs/LOGS.md: the owner's integration order (`#14 → #15 → #2 → #12 → #1`).
