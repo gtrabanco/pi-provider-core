@@ -264,6 +264,7 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 | AC1–AC8, AC10, AC12 | `bun test test/request-size-guard-tool-media-pruning.test.ts` | exit 0 · 13 pass / 0 fail                   | the 8-case pin table + composed-chain case + pruned-bytes measurement + profile-neutrality pins all green                                                                   | leg 2 (P2)  |
 | AC9                 | `bun test test/defense-chain.test.ts`                         | exit 0 · 4 pass / 0 fail                    | `composeDefenseChain` prunes and ships (pruned marker present, no image bytes survive); the both-sanitized-and-pruned order pin holds                                       | leg 2 (P2)  |
 | AC11                | `bun test test/internals-contract.test.ts`                    | exit 0 · 16 pass / 0 fail                   | `size_limit` class maps the profile marker AND the pre-rename phrase; other classes unchanged; `isRequestSizeLimitMessage` contract rows green                              | leg 2 (P2)  |
+| D8 correction (R1)  | `bun test test/request-size-guard-tool-media-pruning.test.ts` | RED exit 1 · 13 pass / 1 fail → GREEN 14 pass / 0 fail | new pin RED on ac616a5e (caption-shaped wire attachment PRUNED), GREEN after `userAttachments()` collects `image_url` urls too                                             | correction leg |
 | AC13                | `bun run check`                                               | exit 0 · 233 pass / 0 fail, typecheck clean | the whole 22-file suite under the ~5 s budget; `bun fmt --check` clean on the unit's 7 files                                                                                | leg 2 (P2)  |
 
 > Evidence is verified, not claimed — a reviewer re-runs it.
@@ -356,10 +357,23 @@ One entry per step: `YYYY-MM-DD HH:MM — <what was done> → <commit sha or evi
   pass / 0 fail, typecheck clean, phase-lint PASS) while the AC2 claim is
   refuted by the walks. → commit (pending) → next: correction leg (D8 fix +
   the missing AC2 pin), then review attempt 2 of max 3 + close-out ladder
+- 2026-12-26 — correction leg (D8 fix + the missing AC2 pin, before review
+  attempt 2): `userAttachments()` now builds the protected set from the same
+  part shapes the wire prune compares — transcript `image` data (canonicalized
+  to the data-URL form) AND context `image_url` urls (D8) — so the caption-led
+  protection holds for both context shapes; the no-context boundary stays
+  prunable (an ambiguous caption shape without evidence is indistinguishable
+  from synthesized tool media). New AC2 pin RED-first: caption-shaped user
+  attachment in wire shape survives the first remedy with context evidence in
+  either shape (RED 13/1 on ac616a5e → GREEN 14/0); `bun run check` exit 0
+  (234 pass / 0 fail, typecheck clean over 161 files); `bun fmt --check` clean
+  on the two touched files → commit (pending) — next: review attempt 2 of max
+  3 in a fresh context, then the close-out ladder (push, PR `Closes #1`,
+  receipt at head, relay check)
 
 ## Review
 
-- **R1** — 2026-12-26 · R · review-change cycle 1 (attempt 1 of max 3) · HEAD
+**R1** — 2026-12-26 · R · review-change cycle 1 (attempt 1 of max 3) · HEAD
   ac616a5e5c39d64858f273234bce2e0e7a19a1be (branch
   `feat/09-size-guard-tool-media-pruning`; base `main` @ 729da299) · axes
   code, security, verify, perf · design/a11y/brand/seo skipped (library/SDK,
@@ -367,6 +381,15 @@ One entry per step: `YYYY-MM-DD HH:MM — <what was done> → <commit sha or evi
   unit doc's `## Acceptance criteria` (AC1–AC13) · Findings: 1 CRITICAL routed
   fix-now, confirmed against the bytes and dispositioned in decisions.md D8 ·
   Decision: **REVIEW-FAIL**.
+- **G2** — 2026-12-26 · G · GATE-RAN | correction leg (post-D8-fix working
+  tree) | `bun run check` | exit 0 — 234 pass / 0 fail across 22 files (657
+  expect() calls, incl. the new D8 pin); `✓ No type errors in 161 files`;
+  `bun fmt --check` clean on `src/core/request-size-guard.ts` and
+  `test/request-size-guard-tool-media-pruning.test.ts` (the 3 pre-existing
+  docs-drift files untouched). Re-run of the AC2 finding reproducer now:
+  `pruneToolResultMedia(<lookalike wire payload>, <wire-shaped context>)` →
+  image SURVIVES (D8's pruned case no longer reproduces); transcript-shaped
+  context evidence also protects; `{}` context still prunes (boundary pinned).
 - **V1** — 2026-12-26 · V · FINDING-VERIFY at ac616a5e · candidate → confirmed
   1, refuted 0: **AC2's user-attachment protection is inert for the shape it
   exists to protect.** `userAttachments(context)`
@@ -406,14 +429,13 @@ in 161 files`; `bun fmt --check` flags only the 3 pre-existing docs files
 
 ## Next
 
-Correction leg: fix the D8 finding (make the protected-set builder read the
-same part shape the wire prune reads — `image_url` urls — so the ambiguous
-caption protection actually holds for the payload the guard receives; the
-context transcript `image` form stays covered), add the pin the AC2 row
-lacks (a caption-shaped user attachment in wire shape must survive the first
-remedy), then review attempt 2 of max 3 in a fresh context and the close-out
-ladder (push, PR `Closes #1`, receipt at head, relay check PASS, `State:
-Complete`).
+Review attempt 2 of max 3 (budget: 1 of 3 spent) in a fresh context over the
+whole relay result incl. the D8 correction, then — on PASS — the close-out
+ladder: push the branch, open the PR with `Closes #1` and the unit doc as
+verification record, post the `/review-change` receipt at the PR head, record
+`Review: receipt current at <40-hex>[ · pr <url>]`, run
+`agentic-workflow relay check 09-size-guard-tool-media-pruning` to PASS, then
+`State: Complete`.
 
 ## References
 

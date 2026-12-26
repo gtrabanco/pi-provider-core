@@ -247,6 +247,67 @@ describe("AC2 — history integrity after pruning", () => {
     // The user attachment survives untouched.
     expect(JSON.stringify(out)).toContain("USERATTACHMENTDATA");
   });
+
+  test("a caption-shaped user attachment in wire shape survives the first remedy (D8)", () => {
+    // The ambiguous caption shape: pi-ai serializes a captioned transcript
+    // user message to the exact wire shape of synthesized tool media (caption
+    // lead + `image_url` data URL right after a `tool` message). The protected
+    // set must be built from the shapes the wire prune actually compares —
+    // `image_url` urls — as well as transcript `image` data, or the protection
+    // is inert and the attachment is pruned.
+    const attachment = {
+      role: "user",
+      content: [
+        { type: "text", text: TOOL_RESULT_MEDIA_LEAD },
+        wireImagePart(0),
+      ],
+    };
+    const payload = {
+      model: "glm5.3",
+      messages: [
+        { role: "user", content: "look at these" },
+        {
+          role: "assistant",
+          content: [{ type: "tool_use", id: "t1", name: "Read", input: {} }],
+        },
+        { role: "tool", tool_call_id: "t1", content: "Read image file x.png" },
+        attachment,
+      ],
+    };
+
+    // Context evidence in transcript shape (the production mixed shape:
+    // transcript `image` parts in the context, `image_url` on the wire).
+    const fromTranscript = pruneToolResultMedia(payload, {
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: TOOL_RESULT_MEDIA_LEAD },
+            { type: "image", data: `${PAD}A`, mimeType: "image/png" },
+          ],
+        },
+      ],
+    }) as typeof payload;
+    expect(JSON.stringify(fromTranscript.messages.at(-1))).toBe(
+      JSON.stringify(attachment),
+    );
+
+    // Context evidence in wire shape — the D8 reproducer: the context carries
+    // the same captioned message already serialized (`image_url` parts).
+    expect(pruneToolResultMedia(payload, { messages: [attachment] })).toBe(
+      payload,
+    );
+
+    // Boundary: with NO context evidence the caption shape is indistinguishable
+    // from synthesized tool media, so the first remedy proceeds.
+    const bare = pruneToolResultMedia(payload, {}) as typeof payload;
+    expect(bare).not.toBe(payload);
+    expect(
+      (bare.messages.at(-1)!.content as Array<Record<string, unknown>>).some(
+        (p) => p.type === "image_url",
+      ),
+    ).toBe(false);
+  });
 });
 
 // ── AC3: non-prunable oversize fails fast ──────────────────────────────────

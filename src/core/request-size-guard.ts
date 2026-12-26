@@ -289,6 +289,12 @@ function isImagePart(part: unknown): boolean {
  * Data URLs of user-attached images, which must never be pruned: a user
  * attachment can land in the same wire shape as synthesized tool media, so the
  * ambiguous caption is protected by matching URL.
+ *
+ * The context evidence arrives in BOTH shapes — the transcript carries media
+ * as `{ type: "image", data, mimeType }` parts while a payload already
+ * serialized by pi-ai carries them as `image_url` data-URL parts — so the
+ * protected set collects both: transcript `image` data AND `image_url` urls,
+ * the exact shape the wire prune compares (D8).
  */
 function userAttachments(context: unknown): Set<string> {
   const urls = new Set<string>();
@@ -306,13 +312,21 @@ function userAttachments(context: unknown): Set<string> {
     )
       continue;
     for (const part of msg.content) {
+      if (!isObject(part)) continue;
       if (
-        isObject(part) &&
         part.type === "image" &&
         typeof part.data === "string" &&
         typeof part.mimeType === "string"
       ) {
+        // Transcript shape: canonicalize to the data URL form the wire uses.
         urls.add(`data:${part.mimeType};base64,${part.data}`);
+      } else if (
+        part.type === "image_url" &&
+        isObject(part.image_url) &&
+        typeof part.image_url.url === "string"
+      ) {
+        // Wire shape: the exact value the wire prune compares (D8).
+        urls.add(part.image_url.url);
       }
     }
   }

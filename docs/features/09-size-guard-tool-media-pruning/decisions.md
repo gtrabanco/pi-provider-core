@@ -119,11 +119,16 @@ gateway limit/` — the same regex both recognizers (`isRequestSizeLimitMessage`
   (context `image` parts + payload `image_url` url for the same bytes).
   The AC2 pin does not cover it: its fixture attaches the image as a
   transcript `image` part on a plain `user` message with no caption lead, so
-  it is never a pruning candidate. **Fix (declared for the correction leg)**:
-  build the protected set from the same part shape the wire prune compares —
-  collect `image_url` URLs (`image_url.url`) as well as transcript `image`
-  data — so the ambiguity check holds for the payload the guard actually
-  receives, and add the missing pin (a caption-shaped user attachment in wire
-  shape must survive the first remedy). Rejected: dropping the protection
-  (AC2 requires it), and widening the prune to skip the caption branch
-  (would re-open the wedge for synthesized tool media).
+  it is never a pruning candidate. **Fix (applied in the correction leg,
+  2026-12-26)**: `userAttachments()` now collects BOTH shapes the wire prune
+  compares — transcript `image` data (canonicalized to `data:<mime>;base64,<data>`)
+  AND context `image_url` urls — so the ambiguity check holds for the payload
+  the guard actually receives, whichever shape the context evidence arrives
+  in, and the caption-shaped user attachment in wire shape survives the first
+  remedy in both context shapes (pinned RED-first in the unit's suite: RED
+  13 pass / 1 fail on ac616a5e → GREEN 14 pass / 0 fail). An ambiguous caption
+  shape with NO context evidence stays prunable — with nothing to compare
+  against it is indistinguishable from synthesized tool media — and that
+  boundary is pinned as a test. Rejected: dropping the protection (AC2
+  requires it), and widening the prune to skip the caption branch (would
+  re-open the wedge for synthesized tool media).
