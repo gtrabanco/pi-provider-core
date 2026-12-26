@@ -275,8 +275,11 @@ describe("./pi-roam server safety (AC4)", () => {
           writeFileSync(target, readFileSync(source));
         }
       };
-      copyTree(join(DIST_ROOT, "pi-roam"), join(copy, "pi-roam"));
-      copyTree(join(DIST_ROOT, "core"), join(copy, "core"));
+      // Bundle layout (issue #26, P5): entries and the chunks they share
+      // with `./` and `./core` live together under dist/, so the host-free
+      // tree is the whole built tree — copying only the two subdirectories
+      // would drop the shared chunk the pi-roam entry imports.
+      copyTree(DIST_ROOT, copy);
       writeFileSync(
         join(dir, "package.json"),
         JSON.stringify({ name: "pi-roam-probe", type: "module" }),

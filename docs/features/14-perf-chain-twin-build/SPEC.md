@@ -147,3 +147,57 @@ introduced**: with both switches reverted nothing consumes it, and a
 compile-time constant with no reader is dead code. The twin-target build
 (P5) still emits both targets and P6 proves the node bundle references no Bun
 API at all, so the next measured switch only has to add the seam.
+
+## P5 — twin-target build (scripts/build.ts)
+
+`scripts/build.ts` no longer runs `tsc` for JavaScript. Per target it runs
+one `bun build` invocation with four entries (`src/index.ts`,
+`src/core/index.ts`, `src/pi/index.ts`, `src/pi-roam/index.ts`):
+
+    bun build src/index.ts src/core/index.ts src/pi/index.ts src/pi-roam/index.ts \
+      --outdir=dist --target=node --splitting --root=src --minify \
+      --external=react --external=react-dom --external=typebox \
+      --external=marked --external=@earendil-works/*
+
+and the same with `--target=bun --outdir=dist-bun`. Declarations stay
+per-file: `tsc -p tsconfig.build.json --emitDeclarationOnly` writes the same
+`.d.ts` tree (83 files) into `dist/`.
+
+Design points:
+
+- `--splitting` in a single invocation: modules shared between `./`,
+  `./core`, `./pi` and `./pi-roam` land in one chunk, so module state (the
+  active profile, catalog seams) is one instance across entries. Four
+  independent bundles would duplicate it (profile activation is module state).
+- externals: peers and optional peers are never bundled (`react`,
+  `react-dom`, `typebox`, `marked`, `@earendil-works/*`). `marked` was added
+  to the issue's react/react-dom pair: it is a declared dependency, the
+  dynamic import stays `import("marked")` as tsc emitted it, and bundling it
+  put a 54 KB copy inside the tarball for nothing.
+- `--minify`: smaller chunks and dead-branch stripping; public names survive
+  because each entry re-exports them explicitly (verified by the export-set
+  comparison below).
+- build validation keeps the previous check (every `main` + `exports` target
+  resolves to a file on disk) and adds: each target has its four entries, and
+  the node bundle contains no `Bun.<api>` reference at all (Node has no
+  `Bun` global; a target-conditional branch must be gone from this bundle).
+  `dist-bun/` is gitignored like `dist/`.
+
+Measured (bun 1.5.0, macOS arm64):
+
+| build                 | time                                             | output size                                                                  |
+| --------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------- |
+| tsc per-file (before) | 0.32 s                                           | `dist/` 1.5 MB, 169 files in the tarball                                     |
+| twin-target (after)   | 0.49 s wall (bundles 62 ms, declarations 317 ms) | `dist/` 836 KB (node JS 283 KB + 83 `.d.ts`), `dist-bun/` 300 KB (JS 283 KB) |
+
+Exported names, bundle vs the tsc build, in both runtimes: identical sets —
+`index.js` 407, `core/index.js` 407, `pi/index.js` 20, `pi-roam/index.js` 71
+(zero names added or lost, node and bun).
+
+Suite change required by the bundle layout: `test/manifest-contract.test.ts`
+(#11 reproduction) copied only `dist/pi-roam` and `dist/core` into a host-free
+jiti tree; the pi-roam entry now also imports the shared chunk at `dist/`
+root, so the tree copy covers all of `dist/**/*.js`. The guarantee is
+unchanged: importing `./pi-roam` in a tree with no `node_modules` and no host
+succeeds, and the entry resolves no `@earendil-works` specifier at module
+evaluation.
