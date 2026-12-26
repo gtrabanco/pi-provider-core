@@ -342,6 +342,9 @@ reviewer re-runs it.
 | RED (P9)  | `bun test test/pi-roam-images.test.ts`             | exit 1 · 0 pass / 1 error                                | the suite fails to resolve `src/pi-roam/images.ts` (module absent) — every pin fails to import the counterpart                                                                                                                                                                                                                                                                                                                       | leg 7 (P9)  |
 | AC5       | `bun test test/pi-roam-images.test.ts`             | exit 0 · 11 pass / 0 fail · 34 expect() calls            | envelope checks over injected config (`validateImageSize` / `imageSizeForAspectRatio` / `resolveImageSize` precedence); `defineProviderImages` is a `ProviderImages` implementation that never throws (unauthenticated call → `stopReason: error`); `sniffImageMimeType` reads PNG/JPEG/WebP magic; `src/core/images.ts` carries no NaN canvas table; `setAspectRatioSizes` feeds the core resolver; the kit names `<plugin>.images` | leg 7 (P10) |
 | AC5 gate  | `bun run check`                                    | exit 0 · 287 pass / 0 fail · no type errors in 179 files | `bun run build` emits 8 entry points; `test/manifest-contract.test.ts` 8/8 unchanged and green (host-free jiti probe); `bun fmt --check` clean on the touched source/suite files                                                                                                                                                                                                                                                     | leg 7 (P10) |
+| RED (P11) | `bun test test/usage-provider-freedom.test.ts`      | exit 1 · 0 pass / 1 error                                | `Cannot find module '../src/pi-roam/usage.ts'` — the suite was written to drive the missing usage service, and it also pins `src/core/usage.ts` free of `MODEL_QUOTAS`/`deepseek`/`mimo`                                                                                                                                                                                                                                          | leg 8 (P11) |
+| AC6       | `bun test test/usage-provider-freedom.test.ts`      | exit 0 · 14 pass / 0 fail · 51 expect() calls            | `usageWindow` clamps to 1–90 UTC days; `fetchUsageReport` asks the injected path with `limit=1` and keeps the 429 `retryAfterSeconds` / a non-JSON status / a transport detail without throwing; `usageSnapshotOf` folds totals+credits+the heaviest per-model rows (capped 24, credits defaulted); `quotaRows`/`buildStaticUsageMessage` render the injected table; `src/core/usage.ts` no longer matches `MODEL_QUOTAS` / `deepseek` / `mimo`; the `./pi-roam` import resolves no `@earendil-works/*` | leg 8 (P12) |
+| AC6 gate  | `bun run check`                                    | exit 0 · 301 pass / 0 fail · no type errors in 182 files | `bun run build` emits 8 entry points after the `contract-schemas.ts` `byModel` tuple paren fix; `bun fmt --check` clean on the touched files; changeset fragment `.changesets/2026-12-26-feature-piroam-usage-service.md` | leg 8 (P12) |
 
 ### Triaged steps
 
@@ -474,6 +477,28 @@ check` 257 pass / 0 fail, 0 type errors in 168 files; changeset fragment
   0 type errors in 179 files; `bun run build` 8 entry points; changeset
   fragment `.changesets/2026-12-26-feature-piroam-images-counterpart.md` —
   next: P11/P12.
+
+- 2026-12-26 17:20 — P11/P12 usage service + provider freedom (AC6): RED-first
+  `test/usage-provider-freedom.test.ts` (14 pins: `src/core/usage.ts` names no
+  provider — no `MODEL_QUOTAS`, `deepseek`, `mimo`; `usageWindow` clamps to
+  1–90 inclusive UTC days; `fetchUsageReport` asks the injected path with
+  Bearer, preserves the 429 `Retry-After`, a non-JSON error status and a
+  transport detail, and never throws; `usageSnapshotOf` folds the endpoint's
+  report into the widget snapshot — totals, credits omitted when not billed in
+  credits, per-model rows heaviest-first capped at 24 with a defaulted credit;
+  `quotaRows`/`buildStaticUsageMessage` render the provider's injected table;
+  `./pi-roam` stays host-free) observed failing on the missing module (commit
+  10de7399). `src/pi-roam/usage.ts` + `./pi-roam` exports (commit 0d4a0a9c):
+  the endpoint read and the snapshot builder are provider-parametric; the
+  wire types are `Report*` (the snapshot's `UsageTotals` keeps its name);
+  `src/core/usage.ts` loses `MODEL_QUOTAS` and every provider row,
+  `buildStaticUsageMessage(quotas, now?)` renders the injected table and
+  `registerUsageCommand` takes `options.quotas`. Suite 14/14; `bun run check`
+  301 pass / 0 fail, 0 type errors in 182 files; `bun run build` 8 entry
+  points (a pre-existing `byModel` tuple-paren bug in `contract-schemas.ts`
+  fixed); changeset fragment
+  `.changesets/2026-12-26-feature-piroam-usage-service.md` (commit f2e82d50)
+  — next: P13/P14.
 
 ## Next
 
