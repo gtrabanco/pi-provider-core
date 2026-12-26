@@ -18,9 +18,13 @@
  *
  *   - One `bun build` invocation per target with `--splitting`: every module
  *     shared between `./`, `./core`, `./pi`, `./pi-roam` lands in a single
- *     chunk, so module state (the active profile, the catalog seams) is the
- *     same instance whichever entry a consumer imported. Four independent
- *     bundles would silently duplicate that state.
+ *     chunk, so within one target module state (the active profile, the
+ *     catalog seams) is the same instance whichever entry a consumer
+ *     imported. Four independent bundles would silently duplicate that
+ *     state. The guarantee is per target: a process that loads BOTH targets
+ *     (Bun with jiti resolving the node/import copy and a native import
+ *     taking the `bun` copy) gets one instance per condition — see the unit
+ *     doc, M1.
  *   - `--minify` strips dead branches and keeps the tarball small; public
  *     export names survive because each entry re-exports them explicitly.
  *   - `--external` keeps peers and optional peers as plain imports:

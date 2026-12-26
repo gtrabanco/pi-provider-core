@@ -172,8 +172,9 @@ Design points:
 
 - `--splitting` in a single invocation: modules shared between `./`,
   `./core`, `./pi` and `./pi-roam` land in one chunk, so module state (the
-  active profile, catalog seams) is one instance across entries. Four
-  independent bundles would duplicate it (profile activation is module state).
+  active profile, catalog seams) is one instance across entries **within that
+  target**. Four independent bundles would duplicate it (profile activation is
+  module state). Across targets the instance is per condition: see M1 below.
 - externals: peers and optional peers are never bundled (`react`,
   `react-dom`, `typebox`, `marked`, `@earendil-works/*`). `marked` was added
   to the issue's react/react-dom pair: it is a declared dependency, the
@@ -473,3 +474,40 @@ suite. The scanner now uses Bun's own parser:
   bundles" asserts the scanned dist includes `typebox`, `react` and the
   dynamic `@earendil-works/pi-ai`; RED with the old regexes (typebox false),
   GREEN after the parser swap (9 pass, 26 expects).
+
+### M1 — Bun + jiti mixed resolution: one module instance per condition
+
+The earlier "one module instance across entries" phrasing was too broad and
+is corrected above. What is true: within one target bundle, splitting keeps a
+single instance across `./`, `./core`, `./pi`, `./pi-roam` (pinned by
+`test/dual-target-bundle.test.ts` for native imports in node and in bun).
+
+What the verifier measured (jiti 2.7.0, branch tarball):
+
+- jiti resolves with conditions `[node, import]` / `[node, require]` and never
+  offers `"bun"`; Bun's native `import`/`require` take the `"bun"` condition.
+- **Node 22.19+**: jiti and native import both resolve `dist/` → same
+  functions, one profile state; profile activated through jiti is read back
+  through native import.
+- **Bun 1.5.0**: jiti resolves `dist/` (node/import), native import/`require`
+  resolve `dist-bun/`. Activating a profile through the jiti-loaded
+  `./core` and reading it from native `import("pi-provider-core")` throws
+  `ERROR [pi-provider-core] no provider profile active`. Pi's
+  binary-embedding loader options (`createJiti(url, { moduleCache: false,
+tryNative: false })`) behave the same way.
+- Impact: the `bun` export condition is bypassed by the loader pi uses. Under
+  Node — the declared host for Pi extensions — there is one instance. The
+  failure needs one Bun process that loads the package through both a
+  jiti-style loader (node conditions) and a native import (bun condition).
+
+Not redesigned here (the twin target is the owner's decision). Question for
+the owner, with the options:
+
+1. **Keep `dist-bun/` + the `bun` condition and accept the boundary**: native
+   Bun consumers get the bun target; a Bun process mixing jiti and native
+   import gets two profile states. Documented, no code change.
+2. **Drop `dist-bun/` and the `bun` condition**: publish only `dist/` (one
+   target, one instance everywhere); the tarball loses its 11 `dist-bun/`
+   files and no loader in use today takes the `bun` condition anyway.
+3. **Keep `dist-bun/` only when every Bun loader goes native**: requires pi's
+   loader to stop offering node conditions under Bun — outside this repo.

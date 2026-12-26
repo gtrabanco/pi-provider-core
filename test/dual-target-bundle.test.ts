@@ -8,10 +8,13 @@
  *
  *   - every entry (`./`, `./core`, `./pi`, `./pi-roam`) imports and exposes
  *     the same names in node and in bun;
- *   - module state is shared across entries: activating a profile through
- *     `./core` is visible from `./` and `./pi`, and activating through
- *     `./pi-roam`'s kit is visible from `./` — one instance, not four copies
- *     (bundling must not duplicate `profile.ts` between entries);
+ *   - module state is shared across entries within one target: activating a
+ *     profile through `./core` is visible from `./` and `./pi`, and through
+ *     `./pi-roam`'s kit from `./` — one instance, not four copies (bundling
+ *     must not duplicate `profile.ts` between entries of the same target);
+ *     across targets the instance is per condition (a Bun process can hold
+ *     both a jiti-loaded `dist/` copy and a native `dist-bun/` copy — unit
+ *     doc, M1, an owner decision);
  *   - the node bundle references no Bun API at all (Node has no `Bun` global;
  *     a target-conditional branch has to be gone, not dead);
  *   - the golden snapshot produced by the node bundle under node and by the
@@ -141,7 +144,7 @@ function runProbe(runtime: "node" | "bun", distDir: string): ProbeResult {
 }
 
 describe("twin-target bundles (#26 P6)", () => {
-  test("all entries import in their runtime with the same names and shared module state", () => {
+  test("all entries import in their runtime with the same names and shared module state within the target", () => {
     const bunProbe = runProbe("bun", DIST_BUN);
     expect(bunProbe.runtime).toBe("bun");
     // Root and ./core expose the same surface; no entry lost or gained names.
