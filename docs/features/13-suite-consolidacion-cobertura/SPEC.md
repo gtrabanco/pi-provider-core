@@ -382,7 +382,7 @@ re-focus).
 | O5 | AC4 | vendor-sweep guarantees survive the move out of `bun test` (script + CI + close-out invocation) | P5 | tools/doc-sweeps.ts | execute-phase | script exit 0 + suites retired + check green | script output digest | verified |
 | O6 | AC5 | widget suites 6→2, DOM isolated from non-DOM; duration not worse than P5 | P6 | widget suite merge | execute-phase | merged suites green + duration pair recorded | duration pair | verified |
 | O7 | AC6 | dummy provider e2e + failure taxonomy under an injected fetch, zero network | P7–P8 | test/dummy-provider/ | execute-phase | dummy suites green | suite output | verified |
-| O8 | AC7 | the nine hollow modules carry behavioral micro-tests with a declared error taxonomy; no happy-path-only suite | P9–P10 | micro-test suites | execute-phase | suites green + taxonomy table in Evidence | suite output + table | planned |
+| O8 | AC7 | the nine hollow modules carry behavioral micro-tests with a declared error taxonomy; no happy-path-only suite | P9–P10 | micro-test suites | execute-phase | suites green + taxonomy table in Evidence | suite output + table | in progress (P9: admission, policy, stream-idle-guard, context-ceiling-guard) |
 | O9 | AC8 | engines.node declared; README floor; public-surface snapshot committed and re-derived by a test | P11 | engines+floor+snapshot | execute-phase | snapshot test green + fragment | suite output + file listing | planned |
 | O10 | AC9 | final gate 0.85/0.85; test-code ≤25% hard (target ≤20%); duration measured and recorded per wave | P12 | threshold move | execute-phase | `bun test` exit 0 at 0.85/0.85 + counts + duration line | gate output + counts | planned |
 | O11 | AC10 | hook selective-only (no coverage/full suite ever); CI label/dispatch-only with concurrency + refresh docs | P13–P14 | hook + tests.yml | execute-phase | hook dry-run measured <10s; yaml parses; conditions present | measured line + file | planned |
@@ -412,6 +412,8 @@ re-focus).
 | AC6 gate (P7) | `bun run check` | exit 0 · 422 pass / 0 fail · 1784 expect() calls · 36 files · no type errors in 218 files | coverage-gate: PASS (lines 40.87% 6038/14772, functions 54.15% 567/1047 vs 38.00% floor); two consecutive runs green; `bun run tools/doc-sweeps.ts` exit 0 (`doc-sweeps: PASS`, 20 rows unchanged); `bun fmt --check test/dummy-provider/` clean; test lines 10,259 → 10,847 (+588 for the new package), 35 → 36 files | leg 7 (P7) |
 | AC6 dummy provider failure paths (P8) | `bun test test/dummy-provider/` | exit 0 · 21 pass / 0 fail · 63 expect() calls | RED first (6 fail / 4 pass on the absent `runStream` + failure-aware fixture api) then GREEN; generic 400 stays unrewritten on the signal-free dummy profile (admission `post` row recorded, 1 fetch); a 429 names quota vs throttle through `classifyAdmission429` and records its `rate_limit` row; enforce mode refuses on `admission_wait_exceeded` with zero extra fetch calls; a hung SSE body trips `withStreamIdleGuard` (`timed out: idle`); the idle watchdog abort level fires once per silence window; an oversize payload is refused by the request-size guard with zero fetch calls and spills the text; cold-jump retry exhausts at `COLD_JUMP_MAX_RETRIES` and recovers on attempt 2; a global fetch still hits the preload guard | leg 8 (P8) |
 | AC6 gate (P8) | `bun run check` | exit 0 · 433 pass / 0 fail · 1833 expect() calls · 37 files · no type errors in 219 files | coverage-gate: PASS (lines 44.08% 6554/14868, functions 56.78% 620/1092 vs 38.00% floor); two consecutive runs green; `bun run tools/doc-sweeps.ts` exit 0 (`doc-sweeps: PASS`, 20 rows unchanged); `bun fmt --check test/dummy-provider/` clean; test lines 10,847 → 11,174 (+327 for the failure suite + package seams), 36 → 37 files | leg 8 (P8) |
+| AC7 micro-tests part 1 (P9) | `bun test test/admission.test.ts test/policy.test.ts test/stream-idle-guard-behavioral.test.ts test/context-ceiling-guard.test.ts` | exit 0 · 121 pass / 0 fail · 373 expect() calls | four behavioral suites, each header declaring its chain paths + error taxonomy: **admission** (21 pass / 71 expect — config resolution + the 429 table + shadow/enforce decisions + `admission_wait_exceeded`/`admission_queue_full` at zero extra fetch + throttle block vs quota pass-through + `resetAdmissionState` + the sidecar reader), **policy** (70 pass / 212 expect — micros round-trip, the consent matrix, quote validation/expiry, the approval record + launch gate, the capability gate, both error classifiers, the resume/funding/release/publication predicates, the tar inspector), **stream-idle-guard** (14 pass / 38 expect — real guard over synthetic bodies: pass-through, `timed out: idle`, per-chunk timer reset, timed-out next-pull failure, `timeoutMs: 0`, env family + `PI_CORE_` alias, delegate error), **context-ceiling-guard** (16 pass / 52 expect — off-by-default pass-through, threshold resolution/clamping, the real-token measurement, window-relative ceiling, the pre-socket throw, caller `onPayload` chained after) | leg 9 (P9) |
+| AC7 gate (P9) | `bun run check` | exit 0 · 554 pass / 0 fail · 2206 expect() calls · 41 files · no type errors in 223 files | coverage-gate: PASS (lines 51.18% 7610/14868, functions 61.42% 675/1099 vs 38.00% floor; +7.10 / +4.64 pts over P8); module coverage after the four suites — admission 86.6% lines 568/656, policy 86.8% 745/858, context-ceiling-guard 93.0% 159/171, stream-idle-guard 80.0% 120/150; `bun run tools/doc-sweeps.ts` exit 0; `bun fmt --check` on the four files clean; test lines 11,174 → 13,730 (+2,556 for the four suites), 37 → 41 files | leg 9 (P9) |
 
 ## Triaged steps
 
@@ -603,6 +605,45 @@ One entry per step taken. Format exactly:
   test/dummy-provider/` clean; test lines 10,847 → 11,174. Evidence rows
   `AC6 dummy provider failure paths (P8)` / `AC6 gate (P8)`, O7 → verified —
   next: P9 (micro-tests part 1).
+- 2026-12-26 21:20 — leg 9 (P9): micro-tests part 1 — four behavioral suites
+  for the hollow modules, each header declaring the chain paths it covers and
+  its error taxonomy. `test/admission.test.ts` (21 pass / 71 expect): config
+  resolution (family name, persisted mode, defaults, invalid values throw
+  `AdmissionConfigError`), the 429 classifier table, shadow vs enforce
+  decisions, the `admission_wait_exceeded` / `admission_queue_full` refusals
+  at zero extra fetch, the throttle block vs the quota pass-through, the
+  `post`/`rate_limit` rows, `resetAdmissionState` and the shadow sidecar
+  reader. `test/policy.test.ts` (70 pass / 212 expect): the integer-micros
+  round-trip, the consent matrix, quote validation + expiry, the approval
+  record (the cap must EQUAL the quote ceiling) and the launch gate, the
+  managed-capability gate, both error classifiers (GPU table + dedicated
+  chat table + single-retry rule), the resume/funding/release/publication
+  predicates and the tar inspector. `test/stream-idle-guard-behavioral.test.ts`
+  (14 pass / 38 expect): the real guard over synthetic bodies — pass-through,
+  `timed out: idle`, per-chunk timer reset, a timed-out guard failing the
+  next pull immediately, `timeoutMs: 0`, the env family + `PI_CORE_` alias,
+  delegate error propagation. `test/context-ceiling-guard.test.ts` (16 pass
+  / 52 expect): the off-by-default pass-through, threshold resolution and
+  clamping, the real-token measurement (a zero-usage terminal never shadows
+  an earlier reading; no usage = portal pass-through), the window-relative
+  ceiling, the pre-socket throw and the caller `onPayload` chained after the
+  guard. Load-bearing probes reverted: a planted `terminal: false` in the
+  dedicated-chat table flipped 1 policy row; a neutralised shadow `would_wait`
+  branch flipped 1 admission row. Measured facts recorded for the next legs:
+  the guard's abort listener settles its OWN timer only — a read parked on a
+  silent source is NOT rejected by a caller abort and the delegate never
+  receives the signal (pinned as the test's measured boundary, not a claim of
+  recovery); `parseCompactThresholdPct("0.9")` and an option `0.9` both yield
+  0 (the `<= 0` guard runs before the trunc, so a sub-1 positive disables).
+  Four trees from other agents also live here (widget-detection 615,
+  widget-renderers 585, pi-roam-vendor-freedom 300, internals-contract 452
+  lines) — not this leg's, left untouched. Checks: `bun run check` exit 0 —
+  554 pass / 0 fail, 2206 expect(), 41 files, coverage-gate: PASS (lines
+  51.18% 7610/14868, functions 61.42% 675/1099 vs 38.00% floor), no type
+  errors in 223 files; `bun run tools/doc-sweeps.ts` exit 0; `bun fmt --check`
+  clean on the four new files. Evidence rows `AC7 micro-tests part 1 (P9)` /
+  `AC7 gate (P9)`, O8 → in progress (P10 completes it) — next: P10 (micro-tests
+  part 2: cold-jump-retry, feedback-flow, api-key, approvals, operations).
 - 2026-12-26 20:35 — leg 6 (P6): wave 3 — the six widget suites merge
   into two: `test/widget-detection.test.ts` (file-kinds registry, filesIn
   walk, per-kind loaders — Vite-free of React and DOM) and
