@@ -139,8 +139,3 @@ export function throwawayAgentDir(
     },
   };
 }
-
-export {
-  dummyProfile as profileFixture,
-  dummyCatalogAdapter as catalogFixture,
-};

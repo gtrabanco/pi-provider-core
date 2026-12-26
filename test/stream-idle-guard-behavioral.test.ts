@@ -14,7 +14,9 @@
  *   - a timed-out guard fails the NEXT pull immediately instead of parking
  *     on the silent source again;
  *   - the caller's own AbortSignal rejects a parked read with the idle
- *     wording (a dead source cannot wedge the turn);
+ *     wording (a dead source cannot wedge the turn; the guard forwards
+ *     `init.signal` to the body wrapper, so the abort has to come from the
+ *     caller's controller, not from the source)
  *   - `timeoutMs: 0` disables the guard on purpose (pass-through);
  *   - a non-stream / null body passes through unguarded (503/HTML pages);
  *   - the timeout resolves from the profile env family with the generic
@@ -78,11 +80,13 @@ afterEach(() => {
   delete process.env.PI_CORE_STREAM_IDLE_TIMEOUT_MS;
 });
 
-/** The api the guard wraps: it calls the fetch its options carry. */
+/** The api the guard wraps: it calls the fetch its options carry, forwarding
+ * the caller's signal the way a real provider does. */
 function guardableApi(): ProviderStreams {
   const call = (_model: unknown, _ctx: unknown, streamOptions: any) =>
     streamOptions.fetch("https://micro.example/v1/chat/completions", {
       method: "POST",
+      signal: streamOptions.signal,
     });
   return { stream: call, streamSimple: call } as unknown as ProviderStreams;
 }
@@ -340,12 +344,12 @@ describe("withStreamIdleGuard — the idle abort", () => {
 });
 
 describe("withStreamIdleGuard — the caller signal, opt-out and env", () => {
-  test("a caller abort settles the guard's timer (the read parks, no abort reaches it)", async () => {
-    // Measured: the guard's abort listener only settles its own timer — it
-    // never rejects a read already parked on the source, and `withStreamIdleGuard`
-    // does not forward the caller signal to the delegate. Bound the read with
-    // its own abort so the assertion stays honest and does not require that
-    // the source honour the signal.
+  test("a caller abort rejects a parked read with the idle wording", async () => {
+    // The guard forwards `init.signal` to the body wrapper and its abort
+    // listener settles the timer AND kicks the parked read with the idle
+    // message, so a dead source cannot wedge the turn. The api has to
+    // forward `streamOptions.signal` to the fetch (guardableApi does): the
+    // guard only sees the signal the request carries.
     const answer = delegateFetch(
       () => new Response(silentBody(), { status: 200 }),
     );
@@ -357,23 +361,12 @@ describe("withStreamIdleGuard — the caller signal, opt-out and env", () => {
       { signal: controller.signal, fetch: answer },
     );
     const reader = response.body!.getReader();
-    const readController = new AbortController();
-    const parked = Promise.race([
-      reader.read(),
-      new Promise<never>((_, reject) =>
-        readController.signal.addEventListener("abort", () =>
-          reject(new Error("test bound reached")),
-        ),
-      ),
-    ]);
+    const parked = reader.read().catch((e) => e);
     await settle();
     controller.abort();
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    // the guard settled: nothing left pending in it, and the read is still
-    // parked on the silent source (the guard never rejected it)
-    expect(() => readController.abort()).not.toThrow();
-    const settled = (await parked.catch((e) => e)) as Error;
-    expect(settled.message).toBe("test bound reached");
+    const settled = (await parked) as Error;
+    expect(settled).toBeInstanceOf(Error);
+    expect(settled.message).toContain("timed out: idle");
   });
 
   test("timeoutMs: 0 disables the guard and passes the fetch through", async () => {

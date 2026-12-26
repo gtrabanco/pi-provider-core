@@ -25,12 +25,13 @@
  *   pass             | both gates green → exit 0, push allowed
  */
 
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import {
   chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -40,6 +41,23 @@ import { tmpdir } from "node:os";
 import { randomBytes } from "node:crypto";
 
 const repoRoot = join(import.meta.dir, "..");
+
+// Every scratch repo this suite builds is tracked and removed at the end: the
+// suite creates one per row and an unbounded /tmp leak was a leg-16 finding
+// (F8).
+const scratchDirs: string[] = [];
+
+function trackScratch(dir: string): string {
+  scratchDirs.push(dir);
+  return dir;
+}
+
+afterAll(() => {
+  for (const dir of scratchDirs) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  scratchDirs.length = 0;
+});
 
 interface HookModule {
   readonly HOOK_MARKER: string;
@@ -100,7 +118,9 @@ const BUN_TYPES_SHIM = `declare module "bun:test" {
 `;
 
 function scratchRepo(options: ScratchOptions = {}): string {
-  const dir = join(tmpdir(), `pi-core-hook-${randomBytes(4).toString("hex")}`);
+  const dir = trackScratch(
+    join(tmpdir(), `pi-core-hook-${randomBytes(4).toString("hex")}`),
+  );
   mkdirSync(dir, { recursive: true });
   const git = (...args: string[]) =>
     execFileSync("git", args, {
@@ -153,6 +173,42 @@ function scratchRepo(options: ScratchOptions = {}): string {
   return dir;
 }
 
+/**
+ * The shared `${ts,tsx,json}` scratch repo the hook rows run over. Building a
+ * git repo with a commit per row was the suite's dominant cost (7.6 s for 19
+ * rows); the rows that only need a clean tree and a changed test file reset
+ * this one (`git checkout -- . && git clean -fd && git reset --hard main`)
+ * and reuse it, while the rows that need a distinct repository shape (bunfig,
+ * typescript shim, worktree, no repo dir) build their own. The shared repo
+ * carries the `bun:test` shim: without `@types/bun` bun's typechecker refuses
+ * the live test file the rows write (TS2307), which is a fixture gap, not the
+ * gate under test.
+ */
+let sharedRepo: string | null = null;
+
+function sharedScratchRepo(): string {
+  if (sharedRepo === null) {
+    sharedRepo = scratchRepo({ bunTypes: true });
+    mkdirSync(join(sharedRepo, "src"), { recursive: true });
+  }
+  // Reset the tracked tree, the untracked files AND the hooks dir: rows
+  // install our hook, plant a foreign one, and add files the next row must
+  // not inherit. The branch is reset onto `main` too: one row commits its own
+  // fixture, which would otherwise stay in the `--changed` diff of every later
+  // row.
+  rmSync(join(sharedRepo, ".git", "hooks"), { recursive: true, force: true });
+  execFileSync("git", ["checkout", "--quiet", "--", "."], {
+    cwd: sharedRepo,
+    stdio: "pipe",
+  });
+  execFileSync("git", ["clean", "-fdq"], { cwd: sharedRepo, stdio: "pipe" });
+  execFileSync("git", ["reset", "--quiet", "--hard", "main"], {
+    cwd: sharedRepo,
+    stdio: "pipe",
+  });
+  return sharedRepo;
+}
+
 describe("AC10 — hooks module surface", () => {
   test("exposes the hook name, base branch and marker", async () => {
     const mod = await loadHookModule();
@@ -164,7 +220,7 @@ describe("AC10 — hooks module surface", () => {
 
   test("merges from main: the merge-base of the feature branch is main's tip", async () => {
     const mod = await loadHookModule();
-    const dir = scratchRepo();
+    const dir = sharedScratchRepo();
     const head = execFileSync("git", ["rev-parse", "main"], {
       cwd: dir,
       encoding: "utf8",
@@ -174,9 +230,8 @@ describe("AC10 — hooks module surface", () => {
 
   test("refuses a foreign repository without a main branch (no silent full suite)", async () => {
     const mod = await loadHookModule();
-    const dir = join(
-      tmpdir(),
-      `pi-core-hook-nom-${randomBytes(4).toString("hex")}`,
+    const dir = trackScratch(
+      join(tmpdir(), `pi-core-hook-nom-${randomBytes(4).toString("hex")}`),
     );
     mkdirSync(dir, { recursive: true });
     execFileSync("git", ["init", "--quiet", "--initial-branch", "work"], {
@@ -188,7 +243,7 @@ describe("AC10 — hooks module surface", () => {
 
   test("selects the affected test files for changed paths", async () => {
     const mod = await loadHookModule();
-    const dir = scratchRepo();
+    const dir = sharedScratchRepo();
     mkdirSync(join(dir, "src"), { recursive: true });
     mkdirSync(join(dir, "test"), { recursive: true });
     writeFileSync(join(dir, "src", "thing.ts"), "export const answer = 41;\n");
@@ -225,7 +280,7 @@ describe("AC10 — hooks module surface", () => {
 describe("AC10 — the hook runs over a scratch repository", () => {
   test("green affected test passes, red affected test blocks at exit 1", async () => {
     const mod = await loadHookModule();
-    const dir = scratchRepo({ bunTypes: true });
+    const dir = sharedScratchRepo();
     writeFileSync(join(dir, "gate.ts"), "export const answer = 42;\n");
     writeFileSync(
       join(dir, "gate.test.ts"),
@@ -250,7 +305,7 @@ describe("AC10 — the hook runs over a scratch repository", () => {
 
   test("a red typecheck is reported before any test run is trusted", async () => {
     const mod = await loadHookModule();
-    const dir = scratchRepo();
+    const dir = sharedScratchRepo();
     writeFileSync(
       join(dir, "shape.ts"),
       'export const shape: number = "not a number";\n',
@@ -265,7 +320,7 @@ describe("AC10 — the hook runs over a scratch repository", () => {
 
   test("an untouched tree is a pass with zero files (never a full-suite run)", async () => {
     const mod = await loadHookModule();
-    const dir = scratchRepo();
+    const dir = sharedScratchRepo();
     const result = mod.runPrePushHook(dir, { base: "main" });
     expect(result.verdict).toBe("pass");
     expect(result.files).toBe(0);
@@ -273,7 +328,7 @@ describe("AC10 — the hook runs over a scratch repository", () => {
 
   test("a missing base branch refuses instead of guessing", async () => {
     const mod = await loadHookModule();
-    const dir = scratchRepo();
+    const dir = sharedScratchRepo();
     const result = mod.runPrePushHook(dir, { base: "no-such-branch" });
     expect(result.verdict).toBe("no-merge-base");
     expect(result.exitCode).toBe(2);
@@ -281,7 +336,7 @@ describe("AC10 — the hook runs over a scratch repository", () => {
 
   test("a typecheck failure blocks the push", async () => {
     const mod = await loadHookModule();
-    const dir = scratchRepo();
+    const dir = sharedScratchRepo();
     writeFileSync(
       join(dir, "broken.ts"),
       'export const broken: number = "not a number";\n',
@@ -294,10 +349,101 @@ describe("AC10 — the hook runs over a scratch repository", () => {
   });
 });
 
+describe("AC10 — the selective run never instruments coverage", () => {
+  test("a scratch repo whose bunfig sets coverage = true runs the hook coverage-off", async () => {
+    // AC10 says the hook never runs coverage. The repo's own bunfig sets
+    // `coverage = true`, so a bare `bun test --changed` instruments coverage
+    // and rewrites `coverage/lcov.info` on every push. The selective run must
+    // pass a coverage-off config instead and print no coverage table.
+    const mod = await loadHookModule();
+    const dir = scratchRepo({ bunTypes: true });
+    writeFileSync(join(dir, "bunfig.toml"), "[test]\ncoverage = true\n");
+    execFileSync("git", ["add", "bunfig.toml"], { cwd: dir });
+    writeFileSync(
+      join(dir, "gate.test.ts"),
+      'import { expect, test } from "bun:test";\n\ntest("answer", () => {\n  expect(1 + 1).toBe(2);\n});\n',
+    );
+    execFileSync("git", ["add", "."], { cwd: dir });
+
+    const result = mod.runPrePushHook(dir, { base: "main" });
+    expect(result.verdict).toBe("pass");
+    expect(result.exitCode).toBe(0);
+    // The coverage table (bun's per-file report) must not appear: the
+    // selective run is coverage-off.
+    expect(result.output).not.toContain("All files");
+    expect(result.output).not.toMatch(/\|\s*%\s*Funcs\s*\|/);
+  });
+});
+
+describe("AC10 — installation in a linked worktree", () => {
+  test("setup:hooks resolves the hooks dir through git, not through .git", async () => {
+    // In a linked worktree (or a submodule) `.git` is a FILE, so the old
+    // `join(root, ".git", "hooks")` threw ENOTDIR. Git answers the real
+    // hooks dir with `rev-parse --git-path hooks`; the install goes there.
+    const mod = await loadHookModule();
+    const parent = scratchRepo();
+    const worktree = trackScratch(
+      join(tmpdir(), `pi-core-wt-${randomBytes(4).toString("hex")}`),
+    );
+    execFileSync(
+      "git",
+      ["worktree", "add", "-b", "wt-branch", "--quiet", worktree],
+      {
+        cwd: parent,
+        stdio: "pipe",
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: "hook-test",
+          GIT_AUTHOR_EMAIL: "hook@test.local",
+          GIT_COMMITTER_NAME: "hook-test",
+          GIT_COMMITTER_EMAIL: "hook@test.local",
+        },
+      },
+    );
+    // `.git` is a file in a linked worktree, the exact shape that crashed.
+    expect(statSync(join(worktree, ".git")).isFile()).toBe(true);
+
+    const result = mod.installPrePushHook(worktree);
+    expect(result.status).toBe("installed");
+    expect(existsSync(result.path)).toBe(true);
+    expect(readFileSync(result.path, "utf8")).toContain(mod.HOOK_MARKER);
+  });
+});
+
+describe("AC10 — the local typescript branch the real repo takes", () => {
+  test("a local node_modules/typescript/bin/tsc answers the typecheck gate", async () => {
+    // `scripts/setup-hooks.ts` prefers the installed compiler when it exists
+    // — the branch this repo takes. The scratch repos carry a stub tsc that
+    // records its argv and answers 0, so the branch is exercised without
+    // compiling a tree.
+    const mod = await loadHookModule();
+    const dir = scratchRepo();
+    const bin = join(dir, "node_modules", "typescript", "bin");
+    mkdirSync(bin, { recursive: true });
+    const stamp = join(dir, "tsc-called.txt");
+    writeFileSync(
+      join(bin, "tsc"),
+      `#!/usr/bin/env bun\nimport { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(
+        stamp,
+      )}, process.argv.slice(2).join(" "));\n`,
+      { mode: 0o755 },
+    );
+    writeFileSync(join(dir, "shape.ts"), "export const shape: number = 1;\n");
+    execFileSync("git", ["add", "."], { cwd: dir });
+
+    const result = mod.runPrePushHook(dir, { base: "main" });
+    expect(result.verdict).toBe("pass");
+    expect(result.exitCode).toBe(0);
+    // The local compiler ran (the stamp exists) with the package's tsconfig.
+    expect(existsSync(stamp)).toBe(true);
+    expect(readFileSync(stamp, "utf8")).toContain("tsconfig.json");
+  });
+});
+
 describe("AC10 — installation", () => {
   test("installs the executable hook into .git/hooks/pre-push", async () => {
     const mod = await loadHookModule();
-    const dir = scratchRepo();
+    const dir = sharedScratchRepo();
     const result = mod.installPrePushHook(dir);
     expect(result.status).toBe("installed");
     const hookPath = join(dir, ".git", "hooks", "pre-push");
@@ -309,7 +455,7 @@ describe("AC10 — installation", () => {
 
   test("a foreign pre-push hook is never overwritten", async () => {
     const mod = await loadHookModule();
-    const dir = scratchRepo();
+    const dir = sharedScratchRepo();
     const hookDir = join(dir, ".git", "hooks");
     mkdirSync(hookDir, { recursive: true });
     const hookPath = join(hookDir, "pre-push");
@@ -321,14 +467,14 @@ describe("AC10 — installation", () => {
 
   test("re-running setup:hooks refreshes our own hook in place", async () => {
     const mod = await loadHookModule();
-    const dir = scratchRepo();
+    const dir = sharedScratchRepo();
     expect(mod.installPrePushHook(dir).status).toBe("installed");
     expect(mod.installPrePushHook(dir).status).toBe("installed");
   });
 
   test("the installer CLI exits 0 on install and 2 outside a repository", async () => {
     const script = join(repoRoot, "scripts", "setup-hooks.ts");
-    const dir = scratchRepo();
+    const dir = sharedScratchRepo();
     const installed = Bun.spawnSync(["bun", "run", script], {
       cwd: dir,
       stdout: "pipe",
@@ -337,9 +483,8 @@ describe("AC10 — installation", () => {
     expect(installed.exitCode).toBe(0);
     expect(existsSync(join(dir, ".git", "hooks", "pre-push"))).toBe(true);
 
-    const outside = join(
-      tmpdir(),
-      `pi-core-note-${randomBytes(4).toString("hex")}`,
+    const outside = trackScratch(
+      join(tmpdir(), `pi-core-note-${randomBytes(4).toString("hex")}`),
     );
     mkdirSync(outside, { recursive: true });
     const refused = Bun.spawnSync(["bun", "run", script], {
@@ -352,7 +497,7 @@ describe("AC10 — installation", () => {
 
   test("the installer CLI refuses to overwrite a foreign hook (exit 1)", async () => {
     const script = join(repoRoot, "scripts", "setup-hooks.ts");
-    const dir = scratchRepo();
+    const dir = sharedScratchRepo();
     mkdirSync(join(dir, ".git", "hooks"), { recursive: true });
     writeFileSync(
       join(dir, ".git", "hooks", "pre-push"),
@@ -368,9 +513,8 @@ describe("AC10 — installation", () => {
 
   test("a non-repository refuses with exit 2 and writes nothing", async () => {
     const mod = await loadHookModule();
-    const dir = join(
-      tmpdir(),
-      `pi-core-no-repo-${randomBytes(4).toString("hex")}`,
+    const dir = trackScratch(
+      join(tmpdir(), `pi-core-no-repo-${randomBytes(4).toString("hex")}`),
     );
     mkdirSync(dir, { recursive: true });
     const result = mod.installPrePushHook(dir);

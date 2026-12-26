@@ -15,16 +15,32 @@
  * printed rows.
  */
 
-import { describe, expect, test } from "bun:test";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const SCRIPT = new URL("../scripts/coverage-gate.ts", import.meta.url).pathname;
 
+// Every fixture dir this suite writes is tracked and removed at the end: the
+// suite runs on every `bun test` and an unbounded temp dir per row leaked
+// thousands of entries into the host's /tmp.
+const scratchDirs: string[] = [];
+
 async function scratchDir(): Promise<string> {
-  return mkdtemp(join(tmpdir(), "pi-provider-core-covgate-"));
+  const dir = await mkdtemp(join(tmpdir(), "pi-provider-core-covgate-"));
+  scratchDirs.push(dir);
+  return dir;
 }
+
+afterAll(async () => {
+  await Promise.all(
+    scratchDirs.map((dir) =>
+      rm(dir, { recursive: true, force: true }).catch(() => undefined),
+    ),
+  );
+  scratchDirs.length = 0;
+});
 
 /** Minimal lcov record for one file: LH/LF lines, FNH/FNF functions. */
 function record(
@@ -145,5 +161,20 @@ describe("coverage-gate — project-level aggregate over a lcov report", () => {
     const clearing = [record("src/a.ts", 900, 1000, 90, 100)].join("\n");
     const fail = await runGate(clearing, ["--threshold", "0.99"]);
     expect(fail.exitCode).toBe(1);
+  });
+
+  test("the 0.85 default is the boundary the gate compares, not a lower one", async () => {
+    // 84% lines / 84% functions without a --threshold: the default must fail
+    // it. A default relaxed to 0.55 (or any value <= 0.84) would pass here,
+    // so this row pins the boundary rather than "some default above 50%".
+    const under = [record("src/a.ts", 84, 100, 84, 100)].join("\n");
+    const belowDefault = await runGate(under);
+    expect(belowDefault.exitCode).toBe(1);
+    expect(belowDefault.stderr).toContain("85.00%");
+    // 86% clears the same default.
+    const over = [record("src/a.ts", 86, 100, 86, 100)].join("\n");
+    const aboveDefault = await runGate(over);
+    expect(aboveDefault.exitCode).toBe(0);
+    expect(aboveDefault.stdout).toContain("threshold 85.00%");
   });
 });

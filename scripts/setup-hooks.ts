@@ -13,6 +13,13 @@
  * it is opt-in: the required check is the merge guarantee, the hook is the
  * fast local feedback loop.
  *
+ * The selective test run reads the repo's `bunfig.toml` preload lines, so it
+ * inherits the network-guard and the agent-dir isolation. It must NOT inherit
+ * `coverage = true`: the hook writes a throwaway config beside the installed
+ * project (preload lines copied, `coverage = false`) and passes it with
+ * `bun --config <file>`, so a push never instruments coverage nor rewrites
+ * `coverage/lcov.info`.
+ *
  * Exit codes for the installer: 0 installed, 1 nothing written (a foreign
  * hook already lives there), 2 not a git repository.
  */
@@ -22,6 +29,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -69,6 +77,25 @@ function repoRoot(cwd: string): string | null {
   if (!result.ok) return null;
   const root = result.out.trim();
   return root.length > 0 ? root : null;
+}
+
+/**
+ * The hooks directory git itself resolves for `root`. A linked worktree or a
+ * submodule has a `.git` FILE, so `join(root, ".git", "hooks")` would crash
+ * with ENOTDIR; git answers the real path (`.git/hooks` in a normal clone, the
+ * shared hooks dir in a worktree).
+ */
+function hooksDir(root: string): string | null {
+  const result = git(root, ["rev-parse", "--git-path", "hooks"]);
+  if (!result.ok) return null;
+  const path = result.out.trim();
+  if (path.length === 0) return null;
+  return resolve(root, path);
+}
+
+/** The hook path inside `root`, resolved the one way git resolves it. */
+function hookPath(root: string): string {
+  return join(hooksDir(root) ?? join(root, ".git", "hooks"), HOOK_NAME);
 }
 
 /** The merge-base of HEAD against `base`; null when the branch is absent. */
@@ -127,11 +154,11 @@ function touchesTypeScript(files: readonly string[]): boolean {
 }
 
 /**
- * The hook body written into `.git/hooks/pre-push`. It carries no gate logic
+ * The hook body written into the clone's hooks dir. It carries no gate logic
  * of its own: it resolves this script and runs the `run` subcommand, so the
- * selective selection, the typecheck gate and the exit codes have exactly one
- * implementation (a shell copy of the rules would drift from the contract
- * suite that pins them).
+ * selective selection, the coverage-off config, the typecheck gate and the
+ * exit codes have exactly one implementation (a shell copy of the rules would
+ * drift from the contract suite that pins them).
  */
 export function renderHookScript(
   options: { base?: string; script?: string } = {},
@@ -148,18 +175,18 @@ exec bun run "${script}" run --base "${base}"
 `;
 }
 
-/** Write the hook into the clone's `.git/hooks` with the executable bit. */
+/** Write the hook into the clone's hooks dir with the executable bit. */
 export function installPrePushHook(cwd: string): HookInstallResult {
   const root = repoRoot(cwd);
-  const path = join(resolve(cwd), ".git", "hooks", HOOK_NAME);
   if (root === null) {
     return {
       status: "not-a-repository",
-      path,
+      path: join(resolve(cwd), ".git", "hooks", HOOK_NAME),
       detail: "no git work tree here",
     };
   }
-  const target = join(root, ".git", "hooks", HOOK_NAME);
+  const dir = hooksDir(root) ?? join(root, ".git", "hooks");
+  const target = join(dir, HOOK_NAME);
   if (existsSync(target)) {
     const body = readFileSync(target, "utf8");
     if (!body.includes(HOOK_MARKER)) {
@@ -170,7 +197,7 @@ export function installPrePushHook(cwd: string): HookInstallResult {
       };
     }
   }
-  mkdirSync(join(root, ".git", "hooks"), { recursive: true });
+  mkdirSync(dir, { recursive: true });
   writeFileSync(target, renderHookScript({ base: BASE_BRANCH }), {
     mode: 0o755,
   });
@@ -186,6 +213,85 @@ function run(cwd: string, args: string[]): { ok: boolean; out: string } {
   });
   const out = `${result.stdout?.toString?.() ?? ""}${result.stderr?.toString?.() ?? ""}`;
   return { ok: result.exitCode === 0, out };
+}
+
+/**
+ * The `[test] preload` list of the repo's own bunfig, keeping the paths as
+ * written (`./test/network-guard.ts`) so bun resolves them against the same
+ * cwd. Accepts the inline array form bun ships (`preload = ["./a", "./b"]`).
+ */
+function preloadLines(root: string): string[] {
+  const path = join(root, "bunfig.toml");
+  if (!existsSync(path)) return [];
+  const text = readFileSync(path, "utf8");
+  const match = text.match(/^\s*preload\s*=\s*\[([^\]]*)\]/m);
+  if (!match) return [];
+  const raw = match[1] ?? "";
+  const out: string[] = [];
+  for (const part of raw.split(",")) {
+    const trimmed = part.trim().replace(/^["']|["']$/g, "");
+    if (trimmed.length > 0) out.push(trimmed);
+  }
+  return out;
+}
+
+/**
+ * The bunfig the hook runs under, written beside the project's own so the
+ * preload lines keep resolving against the same cwd (bun resolves a config's
+ * preload entries relative to the config file's directory, so a copy in
+ * `tmpdir` would look for `tmpdir/test/network-guard.ts`). The rewrite drops
+ * coverage; when the project has none there is nothing to neutralise and the
+ * hook inherits bun's defaults.
+ */
+function hookBunfig(
+  root: string,
+): { path: string; cleanup: () => void } | null {
+  if (!existsSync(join(root, "bunfig.toml"))) return null;
+  const preload = preloadLines(root);
+  const path = join(root, ".pi-core-hook-bunfig.toml");
+  const rows = ["[test]"];
+  if (preload.length > 0) {
+    rows.push(
+      `preload = [${preload.map((entry) => JSON.stringify(entry)).join(", ")}]`,
+    );
+  }
+  rows.push("coverage = false");
+  writeFileSync(path, `${rows.join("\n")}\n`);
+  return {
+    path,
+    cleanup: () => {
+      try {
+        rmSync(path, { force: true });
+      } catch {
+        // The scratch config is disposable: a leftover never fails the hook.
+      }
+    },
+  };
+}
+
+/**
+ * Run the affected tests coverage-off. `bunfig.toml` sets `coverage = true`
+ * project-wide, so a bare `bun test --changed` instruments coverage and
+ * rewrites `coverage/lcov.info` on every push — AC10 forbids that ("never
+ * coverage"). The selective run passes the throwaway coverage-off config
+ * instead, so the preloads stay and the coverage table never appears.
+ */
+function runAffectedTests(
+  root: string,
+  mergeBaseSha: string,
+): { exitCode: number; out: string } {
+  const config = hookBunfig(root);
+  const args = ["bun"];
+  if (config !== null) args.push("--config", config.path);
+  args.push("test", `--changed=${mergeBaseSha}`);
+  const result = Bun.spawnSync(args, {
+    cwd: root,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  config?.cleanup();
+  const out = `${result.stdout?.toString?.() ?? ""}${result.stderr?.toString?.() ?? ""}`;
+  return { exitCode: result.exitCode ?? 1, out };
 }
 
 /**
@@ -276,13 +382,8 @@ export function runPrePushHook(
   );
   let testRun = { ok: true, out: "" };
   if (testFiles.length > 0) {
-    const result = Bun.spawnSync(["bun", "test", "--changed=" + resolved], {
-      cwd: root,
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-    const out = `${result.stdout?.toString?.() ?? ""}${result.stderr?.toString?.() ?? ""}`;
-    testRun = { ok: result.exitCode === 0, out };
+    const selective = runAffectedTests(root, resolved);
+    testRun = { ok: selective.exitCode === 0, out: selective.out };
   }
   if (!testRun.ok) {
     emit(`pre-push: affected tests are red — push blocked`);
@@ -343,7 +444,7 @@ function main(argv: string[]): number {
       process.stderr.write(`setup:hooks — not a git repository: ${cwd}\n`);
       return 2;
     }
-    const path = join(root, ".git", "hooks", HOOK_NAME);
+    const path = hookPath(root);
     if (!existsSync(path)) {
       process.stdout.write(
         `setup:hooks — no pre-push hook installed (${path})\n`,

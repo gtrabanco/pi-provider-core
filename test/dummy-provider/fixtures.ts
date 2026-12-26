@@ -9,7 +9,6 @@
  */
 
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import type { CatalogSource } from "../../src/core/fetch-models.ts";
 import type { CoreProfile } from "../../src/core/profile.ts";
 import type { AdmissionPostRecord } from "../../src/core/admission.ts";
 import { dummyProfile } from "../helpers/index.ts";
@@ -32,11 +31,6 @@ export function createDummyProfile(
     name: DUMMY_PROVIDER_NAME,
     defaultBaseUrl: DUMMY_BASE_URL,
   });
-}
-
-/** The catalog source the dummy provider registers against. */
-export function dummyCatalogSource(): CatalogSource {
-  return { providerId: DUMMY_PROVIDER_ID, baseUrl: DUMMY_BASE_URL };
 }
 
 /** One recorded fetch call: what the injected responder saw. */
@@ -111,15 +105,6 @@ export async function* makeDummySseStream(
     yield { type: "text_delta", delta };
   }
   yield { type: "done" };
-}
-
-/** Drain a fixture stream into an array. */
-export async function drainDummyStream(
-  deltas: readonly string[] = ["ok"],
-): Promise<unknown[]> {
-  const chunks: unknown[] = [];
-  for await (const chunk of makeDummySseStream(deltas)) chunks.push(chunk);
-  return chunks;
 }
 
 /** The dummy model a stream call targets. */

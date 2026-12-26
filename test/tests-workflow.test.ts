@@ -116,6 +116,16 @@ describe("tests.yml — the on-demand full gate (AC10)", () => {
     expect(workflow.jobs).toBeDefined();
   });
 
+  test("the gate job carries the `Full gate` name the branch protection selects", () => {
+    // The owner's branch-protection rule (SPEC adoption checklist step 2)
+    // selects the check by this name: renaming the job silently drops the
+    // required check, so the contract pins both the key and the name.
+    const workflow = loadWorkflow();
+    const jobs = workflow.jobs ?? {};
+    expect(Object.keys(jobs)).toEqual(["gate"]);
+    expect(jobs.gate?.name).toBe("Full gate");
+  });
+
   test("pull_request fires on the `labeled` type only — no push trigger", () => {
     const workflow = loadWorkflow();
     const on = workflow.on ?? {};

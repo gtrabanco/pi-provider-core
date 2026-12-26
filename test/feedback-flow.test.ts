@@ -44,7 +44,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { activateProfile, deactivateProfile } from "../src/core/profile.ts";
@@ -87,6 +87,9 @@ afterEach(() => {
   deactivateProfile();
   delete process.env.MICRO_BASE_URL;
   delete process.env.PI_CORE_BASE_URL;
+  // The suite creates one scratch dir per test; without this the host's
+  // /tmp grew by a dir per row on every run (the leg-16 perf finding F8).
+  rmSync(scratch, { recursive: true, force: true });
 });
 
 /** A minimal DebugTurn carrying the fields the draft reads. */
