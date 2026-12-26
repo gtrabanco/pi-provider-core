@@ -858,3 +858,14 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
   `DEFAULT_THRESHOLD` in `scripts/coverage-gate.ts`), P13–P15 (hook, CI,
   checklist), and the leg-17 coherence-review close-out ladder (push, PR
   `Closes #25`, review-change receipt, relay check PASS).
+
+## 2026-12-26T21:24:00Z — feat/13-suite-consolidacion-cobertura — narrative
+- **Summary:** Session-close bookkeeping turn for the log-session invocation of
+  2026-12-26T21:19:26Z: the narrative entry for this session (relay legs 2–10
+  of unit 13, P1–P10 delivered, O1–O8 verified) was rendered and committed as
+  be1e3bb7 before close ran, so close's append guard saw no new append — this
+  marker line re-satisfies it. No code or unit work in this turn; the relay
+  ladder is already at legs 10 → 11 (phase P11) with leg 11 dispatched.
+- **Next:** Continue in the leg-11 session (P11: engines + README floor +
+  public-surface snapshot + changeset), then P12–P16 as recorded in the
+  baton and in be1e3bb7's entry.
