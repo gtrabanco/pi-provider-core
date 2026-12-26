@@ -175,6 +175,21 @@ bun fmt         # formatter before committing
 Tests never touch the network (`test/network-guard.ts`) nor the developer's
 real agent dir (`test/agent-dir-isolation.ts`).
 
+## Two-speed testing (opt-in pre-push hook)
+
+```bash
+bun run setup:hooks          # install the blocking pre-push hook in this clone
+bun run setup:hooks --check  # report whether it is installed
+```
+
+The hook is selective by design: affected tests only
+(`bun test --changed=<merge-base with main>`) plus the typecheck gate. It
+never runs coverage and never the full suite — the on-demand CI is the merge
+guarantee, the hook is the fast local loop. It is opt-in per clone
+(`.git/hooks` is not versioned) and never overwrites a foreign `pre-push`
+hook. `bun run setup:hooks` exits 0 installed, 1 skipped, 2 outside a git
+repository.
+
 ## Release freshness (soft guard)
 
 ```bash

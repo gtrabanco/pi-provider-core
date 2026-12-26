@@ -46,6 +46,7 @@
     "typecheck": "bun check --incremental --jsx react-jsx",
     "check": "bun test && bun run coverage-gate && bun run typecheck",
     "coverage-gate": "bun run scripts/coverage-gate.ts",
+    "setup:hooks": "bun run scripts/setup-hooks.ts",
     "fmt": "bun fmt",
     "fmt:check": "bun fmt --check",
     "changeset": "bun run scripts/add-changeset.ts",
