@@ -229,3 +229,69 @@ Result: 3 pass, 38 expect() calls, 0.81 s for the file (suite still ~5 s).
 The node probe skips with an explicit warning when no Node >= 22.19 is on
 PATH (same shape as `publication.test.ts`); on this machine Node v26.7.0 ran
 it.
+
+## P7 — publication
+
+`package.json` changes on this branch (complete list; nothing else in the
+manifest moved — no `engines`, no version, no dependencies):
+
+1. `scripts["bench:check"] = "sh tools/snapshot-diff.sh"` (landed in P2 with
+   the comparator so the P1 contract could go green there).
+2. `files`: `["dist/", "dist-bun/", "README.md"]` — the bun target ships in
+   the tarball.
+3. `exports` for `.`, `./core`, `./pi`, `./pi-roam`, each with the same
+   conditions in order:
+
+   ```json
+   {
+     "types": "./dist/<entry>.d.ts",
+     "bun": "./dist-bun/<entry>.js",
+     "node": "./dist/<entry>.js",
+     "import": "./dist/<entry>.js"
+   }
+   ```
+
+   Bun matches `bun`; Node matches `node`; other runtimes fall back to
+   `import`; `types` first for TypeScript.
+
+`test/publication.test.ts` is updated to the bundle form (5 tests): main and
+every export condition resolve to a built file with a `.d.ts` sibling,
+`files` carries both targets, the conditions route `bun` to `dist-bun/` and
+`node`/`import` to `dist/` with the same entry path, a real Node process
+imports all four entries through the exports map (self-reference, the exact
+consumer path) and lands in `dist/`, a Bun process resolves all four through
+`dist-bun/`, and consumer-strict tsc over the shipped declarations reports
+zero errors.
+
+Changeset: `.changesets/2026-12-26-breaking-abd4a8b1.md` (`type: breaking`,
+issue 26) — the published artifact changes (twin bundles + export
+conditions). Open question for the owner: `breaking` makes the next release
+2.0.0, while AGENTS.md keeps MAJOR aligned with the pi line (1.11.x); the
+issue asked for `feat!` and this repo's fragment grammar has no `feat!`, only
+`breaking`. Left as `breaking` per the issue text; easy to swap to `feature`
+if the release line matters more.
+
+### Tarball proof (before → after)
+
+|                  | tsc per-file (branch point) | twin bundles                                    |
+| ---------------- | --------------------------- | ----------------------------------------------- |
+| `npm pack` size  | 364,711 bytes               | **309,618 bytes**                               |
+| files in tarball | 169                         | 108 (11 of them `dist-bun/`)                    |
+| JS sources       | `dist/core/*.js` per module | `dist/*.js` chunks + 4 entries, `dist-bun/*.js` |
+| declarations     | `.d.ts` next to every `.js` | 83 `.d.ts` under `dist/` (same tree)            |
+
+Real consumer proof (temp project, `npm install <tarball>`, peer packages
+linked from the repo tree the way a pi host provides them):
+
+- node v26.7.0: all four specifiers resolve into `dist/` — exports
+  `pi-provider-core` 407, `/core` 407, `/pi` 20, `/pi-roam` 71;
+- bun 1.5.0: all four resolve into `dist-bun/` — same 407/407/20/71 counts;
+- exported names vs the tsc build baseline: zero names added or lost in
+  either runtime, for every entry;
+- profile activation through `pi-provider-core/core` read back through
+  `pi-provider-core` (`activeProfile().id`) and `pi-provider-core/pi`
+  (`gpuToolsEnvNames()`), and activation through `pi-provider-core/pi-roam`
+  read back through the root and `/pi` — in both runtimes;
+- consumer-strict `tsc` (strict, noUncheckedIndexedAccess, NodeNext) over the
+  installed declarations importing values and types from all four entries:
+  exit 0, no output.

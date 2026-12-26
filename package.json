@@ -18,23 +18,32 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "bun": "./dist-bun/index.js",
+      "node": "./dist/index.js",
       "import": "./dist/index.js"
     },
     "./core": {
       "types": "./dist/core/index.d.ts",
+      "bun": "./dist-bun/core/index.js",
+      "node": "./dist/core/index.js",
       "import": "./dist/core/index.js"
     },
     "./pi": {
       "types": "./dist/pi/index.d.ts",
+      "bun": "./dist-bun/pi/index.js",
+      "node": "./dist/pi/index.js",
       "import": "./dist/pi/index.js"
     },
     "./pi-roam": {
       "types": "./dist/pi-roam/index.d.ts",
+      "bun": "./dist-bun/pi-roam/index.js",
+      "node": "./dist/pi-roam/index.js",
       "import": "./dist/pi-roam/index.js"
     }
   },
   "files": [
     "dist/",
+    "dist-bun/",
     "README.md"
   ],
   "scripts": {
