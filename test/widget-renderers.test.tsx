@@ -142,8 +142,8 @@ describe("AC9c per-kind renderers", () => {
     expect(markup).toContain("<img");
     expect(markup).toContain('src="blob:one"');
     expect(markup).toContain('alt="a generated picture"');
-    expect(markup).toContain("width=\"640\"");
-    expect(markup).toContain("height=\"480\"");
+    expect(markup).toContain('width="640"');
+    expect(markup).toContain('height="480"');
     expect(markup).toContain(NEUTRAL.radius);
   });
 
@@ -255,5 +255,25 @@ describe("AC9c per-kind renderers", () => {
         ),
       ),
     ).toBe("");
+  });
+});
+
+describe("AC9c the namespace stays host-free", () => {
+  test("`./pi-roam` exports the lazy door, not the React components", async () => {
+    const namespace = (await import("../src/pi-roam/index.ts")) as Record<
+      string,
+      unknown
+    >;
+    expect(typeof namespace.loadWidgetGallery).toBe("function");
+    expect(namespace.FileCard).toBeUndefined();
+    expect(namespace.renderFile).toBeUndefined();
+    expect(typeof namespace.DEFAULT_WIDGET_THEME).toBe("object");
+    expect(typeof namespace.widgetTheme).toBe("function");
+    const loaded = await (
+      namespace.loadWidgetGallery as () => Promise<Record<string, unknown>>
+    )();
+    expect(typeof loaded.renderFile).toBe("function");
+    expect(typeof loaded.FileCard).toBe("function");
+    expect(typeof loaded.WidgetGallery).toBe("function");
   });
 });

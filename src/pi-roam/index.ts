@@ -6,10 +6,10 @@
  * composition as pi-roam-nan-provider migrates.
  *
  * This surface is server-safe: importing it resolves no `@earendil-works/*`
- * specifier at module evaluation, so a host-free worker — jiti without a
- * mounted pi host, issue #11 — can import it. Composition lives in "./core",
- * which owns the defense chain; the namespace re-exports only the catalog
- * contract types.
+ * and no optional peer (react included) at module evaluation, so a host-free
+ * worker — jiti without a mounted pi host, issue #11 — can import it. The
+ * widget's React components live behind a lazy import of `./gallery.tsx`, so
+ * a consumer that never draws a file never resolves React either.
  */
 
 export type {
@@ -164,3 +164,15 @@ export {
   type WidgetLoadItem,
   type WidgetUrlFactory,
 } from "./load.ts";
+export {
+  DEFAULT_WIDGET_THEME,
+  widgetTheme,
+  type WidgetTheme,
+} from "./theme.ts";
+export {
+  loadWidgetGallery,
+  type FileCardMediaProps,
+  type FileCardProps,
+  type WidgetGalleryItem,
+  type WidgetRenderProps,
+} from "./widget-gallery.ts";
