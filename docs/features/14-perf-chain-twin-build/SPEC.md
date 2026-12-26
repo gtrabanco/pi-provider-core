@@ -382,3 +382,52 @@ sweeps, `engines`, `tests.yml`, git hooks, public-surface snapshot,
 6. **Baseline red on `origin/main`**: two tests fail here (widget-page
    `registerHooks`, menu fallback `/var` vs `/private/var`). Do they block
    the PR gate, or are they tracked elsewhere (#28 owns widget-page)?
+
+## Post-review corrections (independent verification, 2026-12-26)
+
+The verify report (`verify-26.md`, read-only, head `e04889d4`) found one
+blocker (H1), three MEDIUM concerns (M1–M3) and four LOW/concerns (L1–L5).
+Each correction has its own commit below.
+
+### H1 — attribution header and `packageVersion()` on the built bundle
+
+The bundle moved `src/core/attribution.ts` from `dist/core/` to a chunk at
+`dist/` root, so `new URL("../package.json", import.meta.url)` now resolves
+the real manifest where it used to throw. That exposed a latent bug:
+`src/core/attribution.ts:78` interpolated the function `PACKAGE_IDENTITY`
+without calling it, so the header value became `()=>e().packageName@1.11.0`
+(both runtimes, observed). Fixed: `${PACKAGE_IDENTITY()}@${pkg.version}`.
+
+- RED → GREEN: new `test/bundle-runtime-contract.test.ts` runs the probe
+  against the **built** entries (`dist/` in node, `dist-bun/` in bun) and
+  failed before the fix (`Expected "pi-provider-core@1.11.0"`, received
+  `()=>e().packageName@1.11.0` both runtimes), passes after (2 pass, 24
+  expects). A src-only test cannot see it: `src/` has no `../package.json`.
+- The same suite pins `packageVersion()` = the manifest version (was
+  `"unknown"` on main, `1.11.0` on the bundle) and the layout-dependent peer
+  resolution from the bundle chunk: anchored `import.meta.resolve` returns
+  `@earendil-works/pi-ai`'s file URL and the `createRequire(import.meta.url)`
+  fallback resolves `typebox` (CJS-resolvable; the ESM-only pi peer is not
+  resolvable through `require` on either runtime, as on main).
+- Full scan for layout dependence in `src/`: only the two
+  `new URL("../package.json", import.meta.url)` reads (`attribution.ts:75`,
+  `debug-report.ts:963`) and the anchored resolver in `pi-ai-loader.ts`. No
+  `__dirname`, no `import.meta.dir`, no other relative asset reads.
+
+Question for the owner (not decided here): on `origin/main` the published
+package never sends `X-Pi-Provider` (`dist/core/attribution.js` → missing
+`dist/package.json` → header omitted; `packageVersion()` = `"unknown"`). The
+bundle now succeeds, so the header is sent again and `debug-command.ts:157`
+/`debug-report.ts:1605` report `1.11.0` instead of `unknown`. The value pairs
+the **provider's** `activeProfile().packageName` with the **core's**
+`package.json` version (`<provider>@<core version>`); `attribution.ts:46`
+still comments "npm scope without the `@`", stale wording. Evidence for the
+intent: the module header says the header "says this package (and its exact
+version) is serving the models"; it was introduced in `c58b5bb6` and never
+covered by a test; README documents the opt-out. Decide: (a) send
+`<provider>@<core version>` as now; (b) send `<provider>@<provider version>`
+(core only knows the provider's name, not its version — would need a profile
+field); (c) make attribution resolve `packageVersion` from the core and keep
+the header as is; or (d) keep main's effective behavior (header omitted) by
+not resolving the manifest in the bundle. The fix here only makes the value
+well-formed if it is sent.
