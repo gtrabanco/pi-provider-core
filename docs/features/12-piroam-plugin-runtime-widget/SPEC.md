@@ -348,6 +348,9 @@ reviewer re-runs it.
 | RED (P13) | `bun test test/pi-roam-audio-engine.test.ts`       | exit 1 · 0 pass / 1 error                                | `Cannot find module '../src/pi-roam/audio.ts'` — the suite was written to drive the missing audio engine                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | leg 9 (P13) |
 | AC7       | `bun test test/pi-roam-audio-engine.test.ts`       | exit 0 · 19 pass / 0 fail · 70 expect() calls            | the engine answers the injected catalog (`knownVoice` over any language, the injected byte cap), sniffs the nine audio families and the five speech containers; `transcribeAudio` posts multipart to the injected path with the injected model + attribution, refuses an over-cap/non-container payload before the fetch and never leaks the key; `speakAudio` posts the injected model, refuses an unknown voice, an unlisted format and an out-of-range speed before the fetch; `speechFileName` keeps the voice + a text hash; `defineRoamAudioEngine` bundles the two provider methods; `audioTools` answers `transcribe`/`speak` over the same catalog; both modules carry no NaN data | leg 9 (P14) |
 | AC7 gate  | `bun run check`                                    | exit 0 · 320 pass / 0 fail · no type errors in 187 files | `bun run build` emits 8 entry points (`dist/pi-roam/audio.js` + `audio-tools.js`); `test/manifest-contract.test.ts` unchanged and green (host-free probe); `bun fmt --check` clean on the touched source/suite files                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | leg 9 (P14) |
+| RED (P15) | `bun test test/widget-file-kinds.test.ts test/widget-files-in.test.ts` | exit 1 · 0 pass / 2 errors | both suites fail to resolve `../src/pi-roam/file-kinds.ts` and `../src/pi-roam/files-in.ts` (modules absent — every pin fails to import) | leg 10 (P15) |
+| AC9a | `bun test test/widget-file-kinds.test.ts test/widget-files-in.test.ts` | exit 0 · 21 pass / 0 fail · 190 expect() calls | the registry answers the eight kinds over `EXTENSION_KINDS` (svg/html are text and never inline-render, an unknown extension is `unknown`), `filesIn` keeps markdown order + one entry per path with alt text, and drops remote/data:/javascript:/control-char/undecodable paths plus non-`/` space code spans; both modules touch no DOM global and importing `files-in.ts` in a host-free tree resolves no `@earendil-works` | leg 10 (P16) |
+| AC9a gate | `bun run check` | exit 0 · 341 pass / 0 fail · no type errors in 193 files | `bun run build` emits 8 entry points (`dist/pi-roam/file-kinds.js` + `files-in.js`); `test/manifest-contract.test.ts` 8/8 unchanged and green (the host-free jiti probe holds because the markdown lexer resolves inside the call, not at module scope); changeset fragment `.changesets/2026-12-26-feature-piroam-widget-file-detection.md`; `rg "document\.|window\." src/pi-roam/*.ts` → 0 in the detection modules | leg 10 (P16) |
 
 ### Triaged steps
 
@@ -520,6 +523,26 @@ check` 257 pass / 0 fail, 0 type errors in 168 files; changeset fragment
   pass / 0 fail, 0 type errors in 187 files; `bun run build` 8 entry points;
   changeset fragment `.changesets/2026-12-26-feature-piroam-audio-engine.md`
   — next: P15/P16.
+
+- 2026-12-26 21:10 — P15/P16 widget file detection (AC9a): RED-first
+  `test/widget-file-kinds.test.ts` + `test/widget-files-in.test.ts` (21 pins:
+  the eight kinds over `EXTENSION_KINDS` with `fileKindOf`/`kindOfPath`/
+  `extensionOf`/`mimeOfKind`, svg+html as text that never inline-render, an
+  unknown extension answered `unknown`, `isTextKind`; `filesIn` keeps markdown
+  order with one entry per path and the image alt text, refuses remote,
+  `//host`, `data:` and `javascript:` sources, control characters and
+  undecodable percent-escapes, reads a spaces code span as a path only from
+  `/`, and skips fenced blocks, links and commands) observed failing on the
+  missing modules (commit 3781cc70). `src/pi-roam/file-kinds.ts` +
+  `src/pi-roam/files-in.ts` + `./pi-roam` exports (commit 16e77bc3): the
+  registry is the single owner of ext→kind, and the markdown walk resolves
+  `marked` inside the call (a top-level import broke the host-free jiti probe —
+  the bare specifier does not resolve in a tree with no `node_modules`), so
+  `./pi-roam` stays server-safe; `marked@^18.3.0` is the package's first
+  declared runtime dependency. Suite 21/21; `bun run check` 341 pass / 0 fail,
+  0 type errors in 193 files; `bun run build` 8 entry points; changeset
+  fragment `.changesets/2026-12-26-feature-piroam-widget-file-detection.md`
+  — next: P17/P18.
 
 ## Next
 
