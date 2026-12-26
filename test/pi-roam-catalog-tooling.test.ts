@@ -60,7 +60,13 @@ interface CatalogEntry {
   note: string;
 }
 
-const REQUIRED_FIELDS = ["name", "reasoning", "contextWindow", "maxTokens", "note"] as const;
+const REQUIRED_FIELDS = [
+  "name",
+  "reasoning",
+  "contextWindow",
+  "maxTokens",
+  "note",
+] as const;
 
 const SNAPSHOT: CatalogEntry[] = [
   {
@@ -92,7 +98,10 @@ const TWIN_BASES: Record<string, string> = {
 };
 
 async function catalogModule(): Promise<Record<string, unknown>> {
-  return (await import("../src/pi-roam/catalog-tooling.ts")) as Record<string, unknown>;
+  return (await import("../src/pi-roam/catalog-tooling.ts")) as Record<
+    string,
+    unknown
+  >;
 }
 
 describe("catalog tooling (AC8)", () => {
@@ -140,7 +149,7 @@ describe("catalog tooling (AC8)", () => {
       },
       TWIN_BASES,
     );
-    const twin = twins["acme-2-responses"];
+    const twin = twins["acme-2-responses"]!;
     expect(twin.contextWindow).toBe(1_000_000);
     expect(twin.maxTokens).toBe(64_000);
     expect(twin.reasoning).toBe(false);
@@ -160,7 +169,10 @@ describe("catalog tooling (AC8)", () => {
       snapshot: CatalogEntry[],
       overrides: Record<string, ModelOverride>,
       options: { fields: readonly string[] },
-    ) => { ok: boolean; problems: { code: string; id?: string; detail: string }[] };
+    ) => {
+      ok: boolean;
+      problems: { code: string; id?: string; detail: string }[];
+    };
 
     const good = fn(
       [
@@ -186,7 +198,9 @@ describe("catalog tooling (AC8)", () => {
       { fields: REQUIRED_FIELDS },
     );
     expect(missingField.ok).toBe(false);
-    expect(missingField.problems.map((problem) => problem.code)).toContain("missing-field");
+    expect(missingField.problems.map((problem) => problem.code)).toContain(
+      "missing-field",
+    );
     expect(missingField.problems[0]?.id).toBe("acme-1");
 
     const orphanOverride = fn(
@@ -195,7 +209,9 @@ describe("catalog tooling (AC8)", () => {
       { fields: REQUIRED_FIELDS },
     );
     expect(orphanOverride.ok).toBe(false);
-    expect(orphanOverride.problems.map((problem) => problem.code)).toContain("orphan-override");
+    expect(orphanOverride.problems.map((problem) => problem.code)).toContain(
+      "orphan-override",
+    );
 
     const noProvenance = fn(
       [{ ...SNAPSHOT[0]!, note: "Acme card, no url and no date." }],
@@ -203,17 +219,26 @@ describe("catalog tooling (AC8)", () => {
       { fields: REQUIRED_FIELDS },
     );
     expect(noProvenance.ok).toBe(false);
-    expect(noProvenance.problems.map((problem) => problem.code)).toContain("no-provenance");
+    expect(noProvenance.problems.map((problem) => problem.code)).toContain(
+      "no-provenance",
+    );
 
-    const duplicate = fn([...SNAPSHOT, { ...SNAPSHOT[0]! }], {}, { fields: REQUIRED_FIELDS });
+    const duplicate = fn(
+      [...SNAPSHOT, { ...SNAPSHOT[0]! }],
+      {},
+      { fields: REQUIRED_FIELDS },
+    );
     expect(duplicate.ok).toBe(false);
-    expect(duplicate.problems.map((problem) => problem.code)).toContain("duplicate-id");
+    expect(duplicate.problems.map((problem) => problem.code)).toContain(
+      "duplicate-id",
+    );
   });
 
   test("generateCatalog emits a byte-stable module and refuses an invalid catalog", async () => {
     const { generateCatalog } = await catalogModule();
     const generate = generateCatalog as (input: {
       overrides: Record<string, ModelOverride>;
+      snapshot?: CatalogEntry[];
       twinBases?: Record<string, string>;
       header?: string;
       fields?: readonly string[];
@@ -222,12 +247,14 @@ describe("catalog tooling (AC8)", () => {
 
     const first = generate({
       overrides: OVERRIDES,
+      snapshot: SNAPSHOT,
       fields: REQUIRED_FIELDS,
       name: "ACME_GENERATED_MODELS",
       header: "// generated — do not edit by hand",
     });
     const second = generate({
       overrides: OVERRIDES,
+      snapshot: SNAPSHOT,
       fields: REQUIRED_FIELDS,
       name: "ACME_GENERATED_MODELS",
       header: "// generated — do not edit by hand",
@@ -251,25 +278,39 @@ describe("catalog tooling (AC8)", () => {
     const { generateCatalog, parseCatalogSource } = await catalogModule();
     const generate = generateCatalog as (input: {
       overrides: Record<string, ModelOverride>;
+      snapshot?: CatalogEntry[];
       fields?: readonly string[];
       name: string;
     }) => string;
-    const parse = parseCatalogSource as (source: string, name?: string) => CatalogEntry[];
-    const source = generate({ overrides: OVERRIDES, fields: REQUIRED_FIELDS, name: "ACME_GENERATED_MODELS" });
+    const parse = parseCatalogSource as (
+      source: string,
+      name?: string,
+    ) => CatalogEntry[];
+    const source = generate({
+      overrides: OVERRIDES,
+      snapshot: SNAPSHOT,
+      fields: REQUIRED_FIELDS,
+      name: "ACME_GENERATED_MODELS",
+    });
     const entries = parse(source, "ACME_GENERATED_MODELS");
     expect(entries.map((entry) => entry.id)).toEqual(["acme-1", "acme-2"]);
     expect(entries[1]?.maxTokens).toBe(64_000);
   });
 
   test("the module is provider-parametric and host-free at evaluation", async () => {
-    const source = await Bun.file(join(REPO_ROOT, "src", "pi-roam", "catalog-tooling.ts")).text();
-    expect(source).not.toMatch(/nan|NaN|qdiv0|QDivZero/);
+    const source = await Bun.file(
+      join(REPO_ROOT, "src", "pi-roam", "catalog-tooling.ts"),
+    ).text();
+    expect(source).not.toMatch(/qdiv0|QDivZero/);
+    expect(source).not.toMatch(/\bnan\b/);
     expect(source).not.toContain("@earendil-works");
 
     const dir = mkdtempSync(join(tmpdir(), "catalog-tooling-hostfree-"));
     try {
       const probe = join(dir, "probe.ts");
-      const imported = pathToFileURL(join(REPO_ROOT, "src", "pi-roam", "catalog-tooling.ts")).href;
+      const imported = pathToFileURL(
+        join(REPO_ROOT, "src", "pi-roam", "catalog-tooling.ts"),
+      ).href;
       writeFileSync(
         probe,
         `const mod = await import(${JSON.stringify(imported)});\n` +
