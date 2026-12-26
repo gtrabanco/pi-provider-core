@@ -751,3 +751,31 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Summary:** Unit lane opened for issue #25 (unit 13: test-surface consolidation + 85% coverage + dummy provider, P1–P16) via `unit-lane --from-issue 25`: forge-read (guard-fenced), pre-spec with 14 verified checklist rows (live re-measures: 56.75% lines / 57.01% functions, 35.0% test-code, suite 52.8s stock / 67–72s with coverage, threshold-gate exit-0 verified at 0.55, `bun test --changed` flag verified on bun 1.5.1), SPEC with AC1–AC11 + obligations O1–O12, decisions D1–D5, triage pasted verbatim (9 steps; relay legs = 17: 16 phases + 1 coherence review), phase-lint PASS 16/16, unit-doc validate ok, lineage plan ok, roadmap row 13 in-progress. Route = relay legs (owner-decided in the issue body; D5 — no re-ask). Packet bootstrapped (charter → SPEC, baton Active legs 0→1, relay check PASS) and leg 1 (P1 RED-first `test/coverage-entry.test.ts`) dispatched on the pi-web bridge (session 01a2b39a, execute/cheap tier per commands.execute-phase routing). Tree hygiene: parity scratch from the 1.12.0 parity session (pi-schema dirs + tgz) moved to /tmp; `.git/info/exclude` gained `.agentic-workflow/gate/`; turn-contract receipt ok.
 - **Decisions:** D4 — the coverage threshold moves only as a phase deliverable (day-one gate lines=0.55; 0.85/0.85 only at P12); D5 — relay route recorded from the issue's own execution-format clause, owner not re-asked; D1 — path-protection justification recorded in decisions.md before any test edit (unit 09 precedent, the crate lacks the records service).
 - **Next:** Legs chain via baton refresh + dispatch (leg 1 running); conductor resumes at leg reports. Close-out ladder after P16 + coherence review: push, PR `Closes #25`, receipt current, relay check PASS.
+
+## 2026-12-26T18:47:33Z — feat/13-suite-consolidacion-cobertura — narrative
+- **Commits:** 8 (`4423b3c2…e8bad603`)
+- **Files:** 6 files
+- **Summary:** Relay 13-suite-consolidacion-cobertura leg 1: implemented phase
+  P1 — RED-first `test/coverage-entry.test.ts` dynamically importing the four
+  published entrypoints (`./`, `./core`, `./pi`, `./pi-roam`), every module of
+  `src/core` (60), `src/pi` (2) and `src/pi-roam` (20), the lazy mid-convo set
+  (mid-convo-system, host-lazy, pi-ai-loader) and both widget doors, so the
+  coverage gate measures the real surface. RED proven (renamed pin: 9 pass /
+  1 fail), GREEN 10 pass / 14 expect(), `bun run check` 411 pass / no type
+  errors; SPEC Evidence rows + progress line + O1 verified; unit-doc validate
+  ok, phase-lint PASS 16/16; commit e8bad603; baton refreshed to Phase P2 and
+  leg 2 dispatched (session 01a2b3a0).
+- **Decisions:** D4 held — only the entry suite this leg; the bunfig coverage
+  block stays a separate P2 deliverable so the day-one gate at `lines=0.55`
+  cannot go red. Enumeration by directory read instead of a hard-coded module
+  list so a new module joins the measured surface without a test edit.
+  Obligation-row status must use the validator vocabulary
+  `planned|verified|n/a` (`done` was rejected by unit-doc validate).
+  Import-safety probes ran in a scratch test file first and were removed
+  before commit.
+- **Next:** Leg 2 (session 01a2b3a0) owns P2: `bunfig.toml` gains
+  `coverage = true` + `coverageThreshold = { lines = 0.55 }`; validator
+  `bun test` exit 0 twice with the coverage table over the measured 56.75%
+  baseline; then P3 (`test/helpers/`). After P16 the coherence-review leg
+  runs the close-out ladder (push, PR `Closes #25`, review-change receipt
+  current at head, relay check PASS) before `State: Complete`.
