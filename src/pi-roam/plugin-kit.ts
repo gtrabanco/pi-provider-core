@@ -62,11 +62,14 @@ export interface RoamProviderPluginKit {
     readonly server: string;
     /** The worker facet's name: `<plugin>.worker`. */
     readonly worker: string;
+    /** The images facet's name: `<plugin>.images`. */
+    readonly images: string;
   };
   readonly plugin: RoamPluginIdentity;
   readonly kind: RoamFacetInput;
   readonly server: RoamFacetInput;
   readonly worker: RoamFacetInput;
+  readonly images: RoamFacetInput;
 }
 
 /**
@@ -118,6 +121,7 @@ export function defineRoamProviderPlugin(
     kind: plugin.id("model-provider"),
     server: plugin.id("server"),
     worker: plugin.id("worker"),
+    images: plugin.id("images"),
   };
   return {
     profile,
@@ -127,6 +131,7 @@ export function defineRoamProviderPlugin(
     kind: facetInput(names.kind),
     server: facetInput(names.server),
     worker: facetInput(names.worker),
+    images: facetInput(names.images),
   };
 }
 

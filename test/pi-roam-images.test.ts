@@ -27,8 +27,9 @@ import {
   type ImageSizeConfig,
 } from "../src/pi-roam/images.ts";
 import {
-  activeProfile,
+  activateProfile,
   imageSizeForAspectRatio as coreImageSizeForAspectRatio,
+  setAspectRatioSizes,
   type CoreProfile,
   type ProviderDefinition,
 } from "../src/core/index.ts";
@@ -78,20 +79,24 @@ describe("image size rules over injected config (AC5)", () => {
   test("accepts a canvas inside the injected envelope and rejects a dropped one", () => {
     expect(validateImageSize("1024x1024", acmeImages)).toBe("1024x1024");
     expect(validateImageSize("AUTO", acmeImages)).toBe("auto");
-    expect(() => validateImageSize("1024x1008", acmeImages)).toThrow(
+    expect(() => validateImageSize("1027x1008", acmeImages)).toThrow(
       /divisible by 16/,
     );
-    expect(() => validateImageSize("200x200", acmeImages)).toThrow(/256 and 1536/);
-    expect(() => validateImageSize("1536x256", acmeImages)).toThrow(/1:3 and 3:1/);
+    expect(() => validateImageSize("208x208", acmeImages)).toThrow(
+      /256 and 1536/,
+    );
+    expect(() => validateImageSize("1536x256", acmeImages)).toThrow(
+      /between 1:3-3:1/,
+    );
     expect(() => validateImageSize("what", acmeImages)).toThrow(/expect size/);
   });
 
   test("the failure names the config's provider, never a fixed one", () => {
-    expect(() => validateImageSize("1024x1008", acmeImages)).toThrow(
+    expect(() => validateImageSize("1027x1008", acmeImages)).toThrow(
       /Acme image models/,
     );
     const other = { ...acmeImages, providerName: "Other" };
-    expect(() => validateImageSize("1024x1008", other)).toThrow(
+    expect(() => validateImageSize("1027x1008", other)).toThrow(
       /Other image models/,
     );
   });
@@ -102,7 +107,14 @@ describe("image size rules over injected config (AC5)", () => {
     expect(() => imageSizeForAspectRatio("4:3", acmeImages)).toThrow(
       /supported aspectRatio values are 1:1, 16:9/,
     );
-    expect(() => imageSizeForAspectRatio("16:9", acmeImages)).not.toThrow();
+    const otherConfig: ImageSizeConfig = {
+      ...acmeImages,
+      aspectRatioSizes: { "4:3": "1024x768" },
+    };
+    expect(imageSizeForAspectRatio("4:3", otherConfig)).toBe("1024x768");
+    expect(() => imageSizeForAspectRatio("1:1", otherConfig)).toThrow(
+      /supported aspectRatio values are 4:3/,
+    );
   });
 
   test("size precedence is size > aspectRatio > metadata.size", () => {
@@ -110,7 +122,10 @@ describe("image size rules over injected config (AC5)", () => {
       resolveImageSize({ size: "1024x1024", aspectRatio: "16:9" }, acmeImages),
     ).toBe("1024x1024");
     expect(
-      resolveImageSize({ aspectRatio: "16:9", metadata: { size: "1x1" } }, acmeImages),
+      resolveImageSize(
+        { aspectRatio: "16:9", metadata: { size: "1x1" } },
+        acmeImages,
+      ),
     ).toBe("1536x864");
     expect(
       resolveImageSize({ metadata: { size: "768x1024" } }, acmeImages),
@@ -127,7 +142,9 @@ describe("image size rules over injected config (AC5)", () => {
     });
     expect(injected.rule).toBe(imageSizeRule(injected));
     expect(imageSizeForAspectRatio("1:1", injected)).toBe("512x512");
-    expect(() => imageSizeForAspectRatio("1:1", acmeImages)).toThrow();
+    expect(() => imageSizeForAspectRatio("4:3", injected)).toThrow(
+      /supported aspectRatio values are 1:1/,
+    );
   });
 });
 
@@ -142,10 +159,14 @@ describe("the core images border names no provider", () => {
   });
 
   test("the core resolver defaults to an empty table rather than a NaN one", () => {
-    activeProfile();
+    activateProfile(acmeProfile);
+    setAspectRatioSizes({});
     expect(() => coreImageSizeForAspectRatio("16:9")).toThrow(
-      /supported aspectRatio values are/,
+      /no aspect ratio; supported aspectRatio values are  \(got/,
     );
+    setAspectRatioSizes({ "16:9": "1536x864" });
+    expect(coreImageSizeForAspectRatio("16:9")).toBe("1536x864");
+    setAspectRatioSizes({});
   });
 });
 

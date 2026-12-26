@@ -69,3 +69,22 @@ export {
   type RoamModelRow,
   type RoamSecretsHandle,
 } from "./server-facet.ts";
+export {
+  defineProviderImages,
+  imageSizeForAspectRatio,
+  imageSizeRule,
+  injectableImageConfig,
+  resolveImageSize,
+  sniffImageMimeType,
+  validateImageSize,
+  type DefineProviderImagesOptions,
+  type ImageRatioLimits,
+  type ImageSideLimits,
+  type ImageSizeConfig,
+  type InjectedImageConfig,
+  type WorkerAssistantImages,
+  type WorkerImageModel,
+  type WorkerImagesContext,
+  type WorkerImagesOptions,
+  type WorkerProviderImages,
+} from "./images.ts";
