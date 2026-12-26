@@ -26,7 +26,10 @@
  *     taking the `bun` copy) gets one instance per condition — see the unit
  *     doc, M1.
  *   - `--minify` strips dead branches and keeps the tarball small; public
- *     export names survive because each entry re-exports them explicitly.
+ *     export names survive because each entry re-exports them explicitly, and
+ *     `--keep-names` keeps the original function and class names so
+ *     `Function.name` (observable to consumers, in stack traces and logs)
+ *     does not become a minified identifier.
  *   - `--external` keeps peers and optional peers as plain imports:
  *     `react`, `react-dom`, `typebox`, `marked` and `@earendil-works/*`.
  *   - Declarations are still per-file: `tsc --emitDeclarationOnly` writes the
@@ -130,6 +133,10 @@ function bundle(target: "node" | "bun", outdir: string): void {
     "--splitting",
     "--root=src",
     "--minify",
+    // Keep original exported function/class names: Function.name is public
+    // and observable (stack traces, logs, consumers). Measured cost of the
+    // flag: +19.4 KB per target JS (+6.7%) — the unit doc, L1.
+    "--keep-names",
   ];
   for (const external of EXTERNALS) argv.push(`--external=${external}`);
   run(argv, `bun build (--target=${target})`);

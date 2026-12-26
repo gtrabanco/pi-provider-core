@@ -19,7 +19,10 @@
  *     `import.meta.resolve` returns the peer's file URL, and the
  *     `createRequire(import.meta.url)` fallback resolves from the bundle's
  *     location (`typebox`, a CJS-resolvable package; the ESM-only pi peer is
- *     never resolvable through `require` on either runtime).
+ *     never resolvable through `require` on either runtime);
+ *   - minification keeps original exported function and class names (public,
+ *     observable `Function.name`, also what stack traces and logs show) and
+ *     error instances keep their `name` string.
  */
 
 import { beforeAll, describe, expect, test } from "bun:test";
@@ -80,6 +83,15 @@ entry.activateProfile({
 });
 const attribution = entry.providerAttributionHeaderValue();
 const version = entry.packageVersion();
+const sizeError = new entry.RequestSizeLimitError(10, 5);
+const names = {
+  activateProfile: entry.activateProfile.name,
+  withStreamIdleGuard: entry.withStreamIdleGuard.name,
+  providerAttributionHeaderValue: entry.providerAttributionHeaderValue.name,
+  classStatic: entry.RequestSizeLimitError.name,
+  errorInstance: sizeError.name,
+  instanceOf: sizeError instanceof entry.RequestSizeLimitError,
+};
 const attributed = entry.withProviderAttribution({ id: "probe-model", headers: { "X-Other": "1" } });
 let anchored;
 try {
@@ -95,7 +107,7 @@ try {
 }
 process.stdout.write(JSON.stringify({
   runtime: typeof Bun !== "undefined" ? "bun" : "node",
-  attribution, version, headers: attributed.headers, anchored, fallback,
+  attribution, version, headers: attributed.headers, anchored, fallback, names,
 }));
 `;
 }
@@ -107,6 +119,7 @@ interface BundleProbe {
   headers: Record<string, string>;
   anchored: { ok?: string; error?: string };
   fallback: { ok?: string; error?: string };
+  names: Record<string, string | boolean>;
 }
 
 function runProbe(runtime: "node" | "bun", entryPath: string): BundleProbe {
@@ -144,6 +157,16 @@ function expectWellFormed(probe: BundleProbe): void {
   expect(probe.anchored.ok?.startsWith("file:")).toBe(true);
   expect(probe.fallback.error).toBeUndefined();
   expect(probe.fallback.ok).toContain("typebox");
+  // Minified bundles keep the original exported names (public observable
+  // Function.name, stack traces, logs) and error instances keep their name.
+  expect(probe.names.activateProfile).toBe("activateProfile");
+  expect(probe.names.withStreamIdleGuard).toBe("withStreamIdleGuard");
+  expect(probe.names.providerAttributionHeaderValue).toBe(
+    "providerAttributionHeaderValue",
+  );
+  expect(probe.names.classStatic).toBe("RequestSizeLimitError");
+  expect(probe.names.errorInstance).toBe("RequestSizeLimitError");
+  expect(probe.names.instanceOf).toBe(true);
 }
 
 describe("built bundle runtime contract (#26 H1)", () => {

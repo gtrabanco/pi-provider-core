@@ -511,3 +511,24 @@ the owner, with the options:
    files and no loader in use today takes the `bun` condition anyway.
 3. **Keep `dist-bun/` only when every Bun loader goes native**: requires pi's
    loader to stop offering node conditions under Bun — outside this repo.
+
+### L1 — minified function and class names
+
+Do exported names reach users or logs? Yes, enough to keep them:
+`Function.name` is public and observable to consumers, and stack traces and
+logs show function and class names. Error _instances_ were already stable
+(every error class sets `this.name = "<Class>"` in its constructor), but the
+exported functions (`activateProfile.name` → `"$t"`) and the class statics
+(`RequestSizeLimitError.name` → `"or"`) became minified identifiers.
+
+Fix: `bun build --keep-names` (supported by the repo's bun 1.5.0), added to
+the per-target build flags. RED → GREEN: `test/bundle-runtime-contract.test.ts`
+now asserts `activateProfile.name`, `withStreamIdleGuard.name`,
+`providerAttributionHeaderValue.name`, `RequestSizeLimitError.name` and an
+error instance's `name`/`instanceof`; RED before the flag (`"activateProfile"`
+received `"$t"` in both runtimes), GREEN after (2 pass, 36 expects).
+
+Measured size cost of the flag: JS per target 289,239 → 308,605 bytes (node)
+and 289,472 → 308,838 bytes (bun) — **+19.4 KB per target (+6.7%)**; build
+summary `dist-bun/` 282.7 KB → 301.6 KB, `dist/` 650.2 KB → 669.2 KB
+(including the `.d.ts` tree).
