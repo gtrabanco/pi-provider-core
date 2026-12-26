@@ -137,3 +137,15 @@ export {
   type AudioToolSource,
   type SpokenAudio,
 } from "./audio-tools.ts";
+export {
+  EXTENSION_KINDS,
+  extensionOf,
+  FILE_KINDS,
+  fileKindOf,
+  isInlineRenderable,
+  isTextKind,
+  kindOfPath,
+  mimeOfKind,
+  type FileKind,
+} from "./file-kinds.ts";
+export { filesIn, type FoundFile } from "./files-in.ts";

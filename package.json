@@ -83,5 +83,8 @@
   },
   "bugs": {
     "url": "https://github.com/gtrabanco/pi-provider-core/issues"
+  },
+  "dependencies": {
+    "marked": "^18.3.0"
   }
 }

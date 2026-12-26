@@ -4,6 +4,9 @@
   "workspaces": {
     "": {
       "name": "pi-provider-core",
+      "dependencies": {
+        "marked": "^18.3.0",
+      },
       "devDependencies": {
         "@earendil-works/pi-ai": "1.11.0",
         "@earendil-works/pi-coding-agent": "1.11.0",
@@ -13,14 +16,16 @@
         "typescript": "7",
       },
       "peerDependencies": {
-        "@earendil-works/pi-ai": ">=1.4.0",
-        "@earendil-works/pi-coding-agent": ">=1.4.0",
-        "@earendil-works/pi-roam": ">=1.11.0",
+        "@earendil-works/pi-ai": "^1.11.0",
+        "@earendil-works/pi-coding-agent": "^1.11.0",
+        "@earendil-works/pi-roam": "^1.11.0",
+        "typebox": "1.3.27",
       },
       "optionalPeers": [
         "@earendil-works/pi-ai",
         "@earendil-works/pi-coding-agent",
         "@earendil-works/pi-roam",
+        "typebox",
       ],
     },
   },
