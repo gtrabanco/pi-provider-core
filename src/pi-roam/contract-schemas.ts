@@ -62,7 +62,7 @@ export interface UsageSnapshot {
   days: number;
   totals?: UsageTotals;
   credits?: UsageCredits;
-  byModel?: UsageTotals & { model: string }[];
+  byModel?: (UsageTotals & { model: string })[];
   byDay?: UsageDay[];
 }
 

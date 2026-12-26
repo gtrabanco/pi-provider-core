@@ -38,18 +38,15 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import {
-  activateProfile,
-  buildStaticUsageMessage,
-  quotaRows,
-  usageWindow,
-  type CoreProfile,
-} from "../src/core/index.ts";
+import { activateProfile, type CoreProfile } from "../src/core/index.ts";
+import { buildStaticUsageMessage } from "../src/core/usage.ts";
 import {
   fetchUsageReport,
+  quotaRows,
   USAGE_PATH,
   USAGE_TIMEOUT_MS,
   usageSnapshotOf,
+  usageWindow,
   type QuotaRow,
   type UsageReport,
 } from "../src/pi-roam/usage.ts";
@@ -179,7 +176,10 @@ describe("the usage window is the endpoint's own rule (AC6)", () => {
 describe("the endpoint client never throws and keeps the endpoint's error shape (AC6)", () => {
   test("fetchUsageReport asks the injected path with the window and a Bearer key", async () => {
     const seen: { url?: string; auth?: string } = {};
-    const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
+    const fetchImpl = (async (
+      url: string | URL | Request,
+      init?: RequestInit,
+    ) => {
       seen.url = String(url);
       const headers = init?.headers as Record<string, string> | undefined;
       seen.auth = headers?.Authorization;
@@ -229,7 +229,9 @@ describe("the endpoint client never throws and keeps the endpoint's error shape 
 
   test("a non-JSON error body still reports its status; a transport failure a detail", async () => {
     const htmlFailure = (async () =>
-      new Response("<html>502</html>", { status: 502 })) as unknown as typeof fetch;
+      new Response("<html>502</html>", {
+        status: 502,
+      })) as unknown as typeof fetch;
     const refused = await fetchUsageReport({
       apiKey: "sk-acme-test",
       window: { start: "2026-12-01", end: "2026-12-26", days: 26 },
@@ -276,11 +278,7 @@ describe("the endpoint client never throws and keeps the endpoint's error shape 
 
 describe("the snapshot the kind keeps is built from the endpoint's report (AC6)", () => {
   test("usageSnapshotOf folds totals, credits and the per-model rows", () => {
-    const snapshot = usageSnapshotOf(
-      report(),
-      30,
-      1_700_000_000_000,
-    );
+    const snapshot = usageSnapshotOf(report(), 30, 1_700_000_000_000);
     expect(snapshot.status).toBe("ok");
     expect(snapshot.at).toBe(1_700_000_000_000);
     expect(snapshot.days).toBe(30);
@@ -402,7 +400,10 @@ describe("the static quota table is the provider's injected data (AC6)", () => {
   });
 
   test("an empty table still renders the header and the key hint", () => {
-    const message = buildStaticUsageMessage([], new Date("2026-12-26T12:00:00Z"));
+    const message = buildStaticUsageMessage(
+      [],
+      new Date("2026-12-26T12:00:00Z"),
+    );
     expect(message).toContain("Acme Quota Status (static limits)");
     expect(message).toContain("ACME_API_KEY");
   });
