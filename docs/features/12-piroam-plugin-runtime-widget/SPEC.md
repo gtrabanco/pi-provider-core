@@ -323,14 +323,17 @@ One row per acceptance criterion: what was run, exit status/digest, observed
 output (≤2 lines), verified-by. Evidence is verified, not claimed — a
 reviewer re-runs it.
 
-| AC        | What was run                                    | Exit / digest                                            | Output (≤2 lines)                                                                                                                                                                                     | Verified-by |
-| --------- | ----------------------------------------------- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| RED (P1)  | `bun test test/pi-roam-plugin-kit.test.ts`      | exit 1 · 0 pass / 1 error                                | `SyntaxError: Export named defineRoamProviderPlugin not found in module src/pi-roam/index.ts` — the suite was written to drive the missing wire-up                                                    | leg 1 (P1)  |
-| AC1       | `bun test test/pi-roam-plugin-kit.test.ts`      | exit 0 · 7 pass / 0 fail                                 | 17 expect() calls over the wire-up: identity names, three facet inputs, definition-as-surface, validateDefinition at wire-up, foreign-profile refusal, capability-less acceptance, profile activation | leg 2 (P2)  |
-| AC1 gate  | `bun run check`                                 | exit 0 · 241 pass / 0 fail · no type errors in 164 files | `./pi-roam` re-export resolves lazily (`dist/pi-roam/plugin-kit.js` imports only `core/definition.js` + `core/profile.js`, no `@earendil-works/*` at evaluation)                                      | leg 2 (P2)  |
-| RED (P7)  | `bun test test/defense-chain-sink-mode.test.ts` | exit 1 · 2 pass / 4 fail                                 | the sink-mode tests fail against a chain with no `sinkMode` knob: `none` still writes `acme-sink-http-attempts.jsonl` into the agent dir                                                              | leg 3 (P7)  |
-| AC4 chain | `bun test test/defense-chain-sink-mode.test.ts` | exit 0 · 6 pass / 0 fail · 15 expect() calls             | `agent-dir` (default and explicit) writes the http-attempt sidecar; `none` and `own-sink` create no sidecar, and an injected `sinks.httpAttempts` receives the record instead                         | leg 3 (P8a) |
-| AC4 gate  | `bun run check`                                 | exit 0 · 247 pass / 0 fail · no type errors in 165 files | `test/defense-chain.test.ts` unchanged and green; `composeDefenseChain` without `sinkMode` keeps the agent-dir path                                                                                   | leg 3 (P8a) |
+| AC        | What was run                                    | Exit / digest                                            | Output (≤2 lines)                                                                                                                                                                                                                                                                                               | Verified-by |
+| --------- | ----------------------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| RED (P1)  | `bun test test/pi-roam-plugin-kit.test.ts`      | exit 1 · 0 pass / 1 error                                | `SyntaxError: Export named defineRoamProviderPlugin not found in module src/pi-roam/index.ts` — the suite was written to drive the missing wire-up                                                                                                                                                              | leg 1 (P1)  |
+| AC1       | `bun test test/pi-roam-plugin-kit.test.ts`      | exit 0 · 7 pass / 0 fail                                 | 17 expect() calls over the wire-up: identity names, three facet inputs, definition-as-surface, validateDefinition at wire-up, foreign-profile refusal, capability-less acceptance, profile activation                                                                                                           | leg 2 (P2)  |
+| AC1 gate  | `bun run check`                                 | exit 0 · 241 pass / 0 fail · no type errors in 164 files | `./pi-roam` re-export resolves lazily (`dist/pi-roam/plugin-kit.js` imports only `core/definition.js` + `core/profile.js`, no `@earendil-works/*` at evaluation)                                                                                                                                                | leg 2 (P2)  |
+| RED (P7)  | `bun test test/defense-chain-sink-mode.test.ts` | exit 1 · 2 pass / 4 fail                                 | the sink-mode tests fail against a chain with no `sinkMode` knob: `none` still writes `acme-sink-http-attempts.jsonl` into the agent dir                                                                                                                                                                        | leg 3 (P7)  |
+| AC4 chain | `bun test test/defense-chain-sink-mode.test.ts` | exit 0 · 6 pass / 0 fail · 15 expect() calls             | `agent-dir` (default and explicit) writes the http-attempt sidecar; `none` and `own-sink` create no sidecar, and an injected `sinks.httpAttempts` receives the record instead                                                                                                                                   | leg 3 (P8a) |
+| AC4 gate  | `bun run check`                                 | exit 0 · 247 pass / 0 fail · no type errors in 165 files | `test/defense-chain.test.ts` unchanged and green; `composeDefenseChain` without `sinkMode` keeps the agent-dir path                                                                                                                                                                                             | leg 3 (P8a) |
+| RED (P8b) | `bun test test/pi-roam-worker-facet.test.ts`    | exit 1 · 0 pass / 1 error                                | `SyntaxError: Export named defineRoamWorkerFacet not found in module src/pi-roam/index.ts` — the suite was written to drive the missing worker facet machinery                                                                                                                                                  | leg 4 (P8b) |
+| AC4       | `bun test test/pi-roam-worker-facet.test.ts`    | exit 0 · 10 pass / 0 fail · 23 expect() calls            | `requestComposition` mounts the chain in `none` sink mode (no sidecar, no agent-dir reservation); the caller's guard ceiling still refuses the payload; `workerHarnessPart` carries the declared prompt sections in order; `defineRoamWorkerFacet` answers `<plugin>.worker` with the definition's declarations | leg 4 (P8b) |
+| AC4 gate  | `bun run check`                                 | exit 0 · 257 pass / 0 fail · no type errors in 168 files | `bun run build` emits 8 entry points; `./pi-roam` stays host-free (`manifest-contract` + jiti probe green); `test/defense-chain.test.ts` and `test/defense-chain-sink-mode.test.ts` unchanged and green                                                                                                         | leg 4 (P8b) |
 
 ### Triaged steps
 
@@ -395,6 +398,23 @@ check` 241 pass / 0 fail, 0 type errors; changeset fragment added — next: P3.
   6/6; `bun run check` 247 pass / 0 fail, 0 type errors; changeset fragment
   `.changesets/2026-12-26-feature-defense-chain-sink-mode.md`. P8's worker
   facet machinery stays open — next: P8 worker facet machinery or P3.
+- 2026-12-26 11:40 — P8b worker facet machinery: RED-first
+  `test/pi-roam-worker-facet.test.ts` (10 pins: `requestComposition` composes
+  the defense chain in `none` sink mode — no sidecar, no agent dir —, keeps the
+  caller's chain options and the sanitizer ordering; `workerHarnessPart`
+  carries the declared prompt sections in order with no empty fields;
+  `defineRoamWorkerFacet` answers `<plugin>.worker` with the definition's
+  declarations) observed failing on the missing export (commit da82659c).
+  `src/pi-roam/worker-facet.ts` + `./pi-roam` exports (commit f11b89bc):
+  `requestComposition` fixes `sinkMode: "none"` and never accepts a caller
+  override, `workerHarnessPart` / `defineRoamWorkerFacet` read the optional
+  `worker` declarations off the definition (`ProviderDefinition` is untouched —
+  the field is an optional additive extension read structurally); the module
+  imports no `@earendil-works/*` at evaluation (its api type comes from the
+  chain's own options), so `./pi-roam` stays host-free. Suite 10/10; `bun run
+check` 257 pass / 0 fail, 0 type errors in 168 files; changeset fragment
+  `.changesets/2026-12-26-feature-piroam-worker-facet.md` (commit 9547914d) —
+  next: P3/P4.
 
 ## Next
 
