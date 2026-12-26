@@ -149,3 +149,18 @@ export {
   type FileKind,
 } from "./file-kinds.ts";
 export { filesIn, type FoundFile } from "./files-in.ts";
+export {
+  isOversizedWidgetFile,
+  loadWidgetFile,
+  MAX_WIDGET_BYTES,
+  widgetFileName,
+  type LoadedWidgetFile,
+  type OversizedWidgetFile,
+  type WidgetFilesAccess,
+  type WidgetImageSize,
+  type WidgetLoadAnswer,
+  type WidgetLoadContext,
+  type WidgetLoadHooks,
+  type WidgetLoadItem,
+  type WidgetUrlFactory,
+} from "./load.ts";
