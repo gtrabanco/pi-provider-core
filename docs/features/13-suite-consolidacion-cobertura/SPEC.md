@@ -547,6 +547,29 @@ One entry per step taken. Format exactly:
   520/1011 vs 38.00% floor), no type errors in 219 files, four consecutive
   runs green. Evidence rows `AC4 sweeps (P5)` / `AC4 suites retired (P5)` /
   `AC4 gate (P5)`, O5 → verified — next: P6 (wave 3 widget merge).
+- 2026-12-26 20:35 — leg 6 (P6): wave 3 — the six widget suites merge
+  into two: `test/widget-detection.test.ts` (file-kinds registry, filesIn
+  walk, per-kind loaders — Vite-free of React and DOM) and
+  `test/widget-renderers.test.tsx` (theme slot, per-kind renderers, prompt
+  section, AnswerFoot slot, `/v1/testing/page` page tests), the four
+  retired files `git rm`-ed (`widget-contract`, `widget-file-kinds`,
+  `widget-files-in`, `widget-loads`, `widget-page`). Reorganization only:
+  7 + 8 + 13 + 14 + 5 + 12 = 59 tests and 328 expect() calls unchanged,
+  every former assertion still runs. DOM isolation: the page register
+  (`@earendil-works/pi-roam/v1/testing/page`) is imported by the `.tsx`
+  file alone; the detection file is plain `.ts` with its host-free rows
+  pinning no DOM global at evaluation. Duration pair: P5 state
+  2.45/2.05/2.11 s over six files vs merged 2.97/2.41/4.79 s and
+  3.48/3.98/4.55 s over two files — the page suite's 1.8 s register is
+  the merged pair's dominant cost and bun's per-run timing line carries
+  ±1 s host noise here; no merge-induced regression beyond that band.
+  Checks: `bun run check` exit 0 — 412 pass / 0 fail, 1755 expect(), 35
+  files (39 → 35), coverage-gate: PASS (lines 38.76% 5637/14545, functions
+  51.43% 520/1011 vs 38.00% floor), no type errors in 215 files, two
+  consecutive runs green; widget test lines 1,285 → 1,205 (−80), total
+  test lines 10,339 → 10,259. Evidence rows `AC5 wave 3 (P6)` / `AC5 DOM
+  isolation (P6)` / `AC5 duration pair (P6)` / `AC5 gate (P6)`, O6 →
+  verified — next: P7 (test/dummy-provider/ e2e).
 
 ## Next
 
