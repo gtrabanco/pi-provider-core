@@ -98,32 +98,52 @@ function stripComments(source: string): string {
     .replace(/(^|[^:"'`])\/\/[^\n]*/g, (_match, prefix: string) => prefix);
 }
 
-/** Bare specifiers a module imports at runtime (static or dynamic). */
-function runtimeSpecifiers(source: string): string[] {
-  const found: string[] = [];
-  const code = stripComments(source);
-  const patterns = [
-    // `import ... from "specifier"` / `export ... from "specifier"` (multi-line
-    // named lists included): the `from` clause closes the statement.
-    /\bfrom\s+["']([^"']+)["']/g,
-    // `import "specifier"` side-effect form.
-    /\bimport\s+["']([^"']+)["']/g,
-    // `await import("specifier")` / `import("specifier")`.
-    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
-  ];
-  for (const pattern of patterns) {
-    for (const match of code.matchAll(pattern)) {
-      const specifier = match[1];
-      if (
-        specifier &&
+/**
+ * Runtime specifiers a module loads, parsed by Bun's own transpiler.
+ *
+ * A regex cannot do this honestly on minified bundles: `from"typebox"` has no
+ * whitespace, and loosening it to `\s*` makes minified string literals report
+ * bogus specifiers (`","`, `,g.resumeFrom);else…`). `scanImports` is the real
+ * parser: it reports static imports, re-exports and dynamic imports, and it
+ * erases type-only imports exactly like the runtime does.
+ */
+const TRANSPILERS = new Map([
+  ["js", new Bun.Transpiler({ loader: "js" })],
+  ["ts", new Bun.Transpiler({ loader: "ts" })],
+  ["tsx", new Bun.Transpiler({ loader: "tsx" })],
+]);
+
+function runtimeImports(
+  file: string,
+): { path: string; kind: string; line: number }[] {
+  const loader = file.endsWith(".tsx")
+    ? "tsx"
+    : file.endsWith(".ts")
+      ? "ts"
+      : "js";
+  const source = readFileSync(file, "utf-8");
+  const transpiler = TRANSPILERS.get(loader);
+  if (!transpiler) throw new Error(`no transpiler for ${loader}`);
+  return transpiler.scanImports(source).map((item) => ({
+    path: item.path,
+    kind: item.kind,
+    // scanImports carries no line numbers; the first occurrence of the
+    // specifier is close enough for the failure message this feeds.
+    line: source.slice(0, Math.max(0, source.indexOf(item.path))).split("\n")
+      .length,
+  }));
+}
+
+/** Bare specifiers a module loads at runtime (static, re-export, dynamic). */
+function runtimeSpecifiers(file: string): string[] {
+  return runtimeImports(file)
+    .map((item) => item.path)
+    .filter(
+      (specifier) =>
         !specifier.startsWith(".") &&
-        !specifier.startsWith("node:")
-      ) {
-        found.push(specifier);
-      }
-    }
-  }
-  return found;
+        !specifier.startsWith("node:") &&
+        !specifier.startsWith("bun:"),
+    );
 }
 
 function barePackageName(specifier: string): string {
@@ -137,25 +157,26 @@ function barePackageName(specifier: string): string {
 function importsByFile(root: string): Map<string, string[]> {
   const map = new Map<string, string[]>();
   for (const file of moduleFiles(root)) {
-    map.set(file, runtimeSpecifiers(readFileSync(file, "utf-8")));
+    map.set(file, runtimeSpecifiers(file));
   }
   return map;
 }
 
-/** A `@earendil-works/*` value import sitting at module evaluation scope. */
+/**
+ * A `@earendil-works/*` value import at module evaluation scope: any static
+ * `import`/`export ... from` the parser reports. Dynamic `import()` is
+ * `dynamic-import` and stays allowed; type-only imports are erased by the
+ * parser and never appear here.
+ */
 function staticHostValueImports(root: string): string[] {
   const hits: string[] = [];
-  const hostValueImport =
-    /\b(?:import|export)\s+(?!type\b)(?:[^;]*?\bfrom\s+)?["'](@earendil-works\/[^"']+)["']/g;
-  const staticHostNamespace =
-    /\bimport\s+\*\s+as\s+\w+\s+from\s+["'](@earendil-works\/[^"']+)["']/g;
   for (const file of moduleFiles(root)) {
-    const source = readFileSync(file, "utf-8");
-    for (const pattern of [hostValueImport, staticHostNamespace]) {
-      for (const match of source.matchAll(pattern)) {
-        const line = source.slice(0, match.index).split("\n").length;
-        hits.push(`${file.slice(REPO_ROOT.length + 1)}:${line} → ${match[1]}`);
-      }
+    for (const item of runtimeImports(file)) {
+      if (item.kind !== "import-statement") continue;
+      if (!item.path.startsWith("@earendil-works/")) continue;
+      hits.push(
+        `${file.slice(REPO_ROOT.length + 1)}:${item.line} → ${item.path}`,
+      );
     }
   }
   return hits;
@@ -203,6 +224,17 @@ describe("manifest → import agreement (S1/S2)", () => {
     }
     expect(undeclared).toEqual([]);
     expect(staticHostValueImports(DIST_ROOT)).toEqual([]);
+  });
+
+  test("the dist scanner sees static imports in minified bundles", () => {
+    // Minified output writes `from"typebox"` / `from"react"` with no
+    // whitespace; the manifest agreement above is only a guarantee if the
+    // scanner actually finds those specifiers.
+    const scanned = importsByFile(DIST_ROOT);
+    const all = new Set([...scanned.values()].flat());
+    expect(all.has("typebox")).toBe(true);
+    expect(all.has("react")).toBe(true);
+    expect(all.has("@earendil-works/pi-ai")).toBe(true);
   });
 });
 

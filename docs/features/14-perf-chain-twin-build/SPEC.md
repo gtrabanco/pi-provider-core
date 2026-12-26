@@ -451,3 +451,25 @@ changeset fragment is formatted (`bun fmt` added its trailing newline).
   and `bun run bench:check` right after reports `snapshot: identical`.
 - Remaining repo-wide note: `bun fmt --check` still lists those 8 pre-existing
   unformatted docs; they are outside this unit.
+
+### M3 — manifest scanner missed static imports in the minified dist
+
+`runtimeSpecifiers` / `staticHostValueImports` used regexes requiring
+whitespace after `from`/`import`; minified bundles write `from"typebox"`,
+`from"react"`, `import"…"`, so the dist agreement held only for dynamic
+imports. Simply loosening to `\s*` was tested and rejected: minified string
+literals then report bogus specifiers (`","`,
+`,g.resumeFrom);else{if(g.model)…`) that are not declared, breaking the
+suite. The scanner now uses Bun's own parser:
+`Bun.Transpiler({ loader }).scanImports(source)`.
+
+- It reports static imports, re-exports and dynamic imports with their kind,
+  and erases type-only imports the same way the runtime does (so `import type`
+  of a pi peer is not a value import).
+- `runtimeSpecifiers` filters relative, `node:` and `bun:` specifiers;
+  `staticHostValueImports` keeps `kind === "import-statement"` of
+  `@earendil-works/*` (dynamic `import()` stays allowed).
+- RED → GREEN: new test "the dist scanner sees static imports in minified
+  bundles" asserts the scanned dist includes `typebox`, `react` and the
+  dynamic `@earendil-works/pi-ai`; RED with the old regexes (typebox false),
+  GREEN after the parser swap (9 pass, 26 expects).
