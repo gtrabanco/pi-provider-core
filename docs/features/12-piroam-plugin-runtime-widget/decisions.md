@@ -15,12 +15,15 @@ Decision: none
 - **D1** — 2026-12-26 · Q · owner — the issue's adoption-timing clause: the
   nan harness "will keep experimenting until its layout/plugin surface is
   settled"; extraction is gated on the harness's widget/layout passes. Is
-  the nan harness's layout settled NOW? — **"Decide for me"**: treat the
-  harness as NOT yet settled; the lane reviews the harness and builds the
-  machinery here in parametric form now (the issue orders moving machinery
-  regardless), while any harness-side copy-over (its adoption PR) waits for
-  the owner's explicit call, recorded in this ledger when it comes. Reason:
-  the issue orders the machinery into `./pi-roam` unconditionally ("this
-  package owns the pi-roam plugin machinery"); only the harness sync is
-  timing-gated, and the settled-check is the owner's call, not the lane's
-  invention. Seated in Non-goals ("the harness's own migration lane").
+  the nan harness's layout settled NOW? — **Owner answer (ask 0e7b9142,
+  2026-12-26): SETTLED.** The harness is accepted as-is as the extraction
+  source: the review step mines it for the nan-exclusive data list now, and
+  the lane builds the machinery here in parametric form the issue orders.
+  Still nothing harness-side: the harness's own copy-over/adoption PR stays
+  its repo's lane (Non-goals unchanged) — "settled" unblocks the review
+  side, it does not open a harness-side work item in this unit.
+- **D2** — 2026-12-26 · route · owner — execution route for unit 12: **relay
+  legs** (owner answer to the triage block's `relay-seam: ask`, ask
+  0e7b9142, 2026-12-26). Baton seeds `State: Active`, leg 1 dispatches via
+  `agentic_workflow_dispatch_relay` as the turn's final operational action;
+  phases one leg each (23 = 22 phases + 1 coherence review per triage).

@@ -189,8 +189,9 @@ regeneration, its PR) is the harness repo's own lane, not this unit's.
 ## Future
 
 none — nothing deferred by the owner in issue #12 (its adoption-timing clause
-is a sequencing input to tasks, recorded in decisions D1; the harness's own
-widget/layout passes are its repo's work, seated in Non-goals).
+was answered by the owner 2026-12-26: the harness is settled as the
+extraction source; the harness-side copy-over remains that repo's lane, per
+decisions D1 — seated in Non-goals).
 
 ## Future cost
 
@@ -358,6 +359,11 @@ One entry per step taken. Format exactly:
   `unit/12-piroam-plugin-runtime-widget/doc`; commit of the lane's opening
   state — next: hand-off decision (relay legs vs inline), per the triage
   block's relay-seam: ask.
+- 2026-12-26 07:35 — owner answers (ask 0e7b9142): route **relay legs**;
+  harness **settled** (D1 superseded — review mines the harness now, nothing
+  harness-side); bootstrap: packet created + `relay check` PASS, baton
+  `State: Active`, leg 1 dispatch via `agentic_workflow_dispatch_relay` —
+  next: dispatch (final operational action).
 
 ## Next
 
