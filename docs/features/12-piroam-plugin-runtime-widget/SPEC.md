@@ -325,6 +325,7 @@ reviewer re-runs it.
 
 | AC  | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
 | --- | ------------ | ------------- | ----------------- | ----------- |
+| RED (P1) | `bun test test/pi-roam-plugin-kit.test.ts` | exit 1 · 0 pass / 1 error | `SyntaxError: Export named defineRoamProviderPlugin not found in module src/pi-roam/index.ts` — the suite was written to drive the missing wire-up | leg 1 (P1) |
 | —   | unit not yet executed | — | — | — |
 
 ### Triaged steps
@@ -364,6 +365,12 @@ One entry per step taken. Format exactly:
   harness-side); bootstrap: packet created + `relay check` PASS, baton
   `State: Active`, leg 1 dispatch via `agentic_workflow_dispatch_relay` —
   next: dispatch (final operational action).
+- 2026-12-26 08:10 — P1 RED-first suite `test/pi-roam-plugin-kit.test.ts`
+  written (7 pins: plugin identity `id`/`thing`/`thingValue` names, three facet
+  inputs kind/server/worker, definition as the single surface, validateDefinition
+  at wire-up, foreign-profile refusal, capability-less acceptance, profile
+  activation) and observed failing on a tree without the wire-up (commit 1c97c678) —
+  next: P2.
 
 ## Next
 
