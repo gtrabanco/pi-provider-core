@@ -8,7 +8,7 @@
  * turns that declaration into the three services a worker's image facet
  * needs: validating a size, resolving an aspect ratio to a canvas, and the
  * `ProviderImages` implementation itself. Nothing here names a provider: the
- * envelope arrives injected, so the NaN table stays in the harness and a
+ * envelope arrives injected, so a provider keeps its own canvas table and a
  * second provider supplies its own without touching `src/core`.
  *
  * No host specifier is resolved at evaluation: the types are structural

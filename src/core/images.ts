@@ -50,9 +50,9 @@ export { imageApiId as NAN_IMAGE_API };
  * them out of the chat catalog, and this list is the image-side counterpart.
  */
 export interface ProviderImageModelDefinition {
-  /** Stable model id, e.g. "flux-2-klein". */
+  /** Stable model id, e.g. "acme-image-1". */
   id: string;
-  /** Human-readable model name, e.g. "FLUX 2 Klein". */
+  /** Human-readable model name, e.g. "Acme Image 1". */
   name: string;
   /** Input modalities the model accepts. */
   input: ("text" | "image")[];
@@ -61,49 +61,6 @@ export interface ProviderImageModelDefinition {
   /** Source notes citing the origin of every capability claim. */
   notes: string[];
 }
-
-/**
- * All image models known to this provider. Two entries, ordered:
- * flux-2-klein (text+image input), qwen-image-2.1 (text-only).
- */
-export const PROVIDER_IMAGE_MODELS: readonly ProviderImageModelDefinition[] = [
-  {
-    id: "flux-2-klein",
-    name: "FLUX 2 Klein",
-    input: ["text", "image"],
-    output: ["image"],
-    notes: [
-      "Image generation endpoint (text-to-image and image-to-image). " +
-        "Documented in https://nan.builders/docs/models and " +
-        "https://nan.builders/openapi.json (checked 2026-10-01): POST " +
-        "/v1/images/generations and POST /v1/images/edits (1-4 reference " +
-        "images; mask unsupported). Requires inference-tier membership " +
-        "(403 otherwise); image endpoints are rate-limited separately " +
-        "from chat (20 req/min, 100 req/month shared with qwen-image-2.1) " +
-        "and do not consume the chat token budget. models.dev provider " +
-        "models.dev does not list flux-2-klein (checked 2026-10-01), so this is " +
-        "a manual entry; per-token cost is 0 because the gateway bills image " +
-        "generation by request quota on the same membership model as chat.",
-    ],
-  },
-  {
-    id: "qwen-image-2.1",
-    name: "Qwen-Image-2.1",
-    input: ["text"],
-    output: ["image"],
-    notes: [
-      "Image generation endpoint (text-to-image only). Documented in " +
-        "https://nan.builders/docs/models and " +
-        "https://nan.builders/openapi.json (checked 2026-10-01): POST " +
-        "/v1/images/generations. models.dev lists it " +
-        "(checked 2026-10-01) with cost 0/0 and limit.output 0 (it " +
-        "returns image bytes, not tokens). Same inference-tier " +
-        "requirement and 100 req/month quota shared with " +
-        "flux-2-klein; image-to-image (/images/edits) is not documented " +
-        "for this model.",
-    ],
-  },
-] as const;
 
 // ── Baseline models ────────────────────────────────────────────────────────
 
@@ -119,15 +76,45 @@ interface ImageCatalogSource {
 }
 
 /**
- * Map every entry in PROVIDER_IMAGE_MODELS to a pi-ai ImageModel for our custom
- * API id. Per-token cost is 0: the gateway bills image generation by request
- * quota on the membership model, the same convention the generated chat
- * catalog uses for the gateway's quota-based pricing.
+ * The image models a provider installs at boot.
+ *
+ * The core ships no catalog rows of its own: the model list is provider data,
+ * so a provider calls `setImageModels(definitions)` with its own entries and
+ * `baselineImageModels` maps those to pi-ai `ImageModel`s for the provider's
+ * custom API id. Per-token cost is 0: the gateway bills image generation by
+ * request quota on the membership model, the same convention the generated
+ * chat catalog uses for the gateway's quota-based pricing.
  */
+let configuredImageModels: readonly ProviderImageModelDefinition[] = [];
+
+/**
+ * Install the provider's own image-model definitions for the core baseline.
+ *
+ * Like `setAspectRatioSizes`, the core carries no default list: a boot that
+ * installs none answers an empty baseline rather than inheriting a catalog
+ * that was never the provider's own.
+ */
+export function setImageModels(
+  models: readonly ProviderImageModelDefinition[],
+): void {
+  configuredImageModels = models.map((model) => ({
+    ...model,
+    input: [...model.input],
+    output: [...model.output],
+    notes: [...model.notes],
+  }));
+}
+
+/** The image-model definitions a provider installed, in declared order. */
+export function imageModels(): readonly ProviderImageModelDefinition[] {
+  return configuredImageModels;
+}
+
+/** Map the installed image-model definitions to pi-ai `ImageModel`s. */
 export function baselineImageModels(
   source: ImageCatalogSource,
 ): ImageModel<string>[] {
-  return PROVIDER_IMAGE_MODELS.map((model) => {
+  return configuredImageModels.map((model) => {
     const entry: ImageModel<string> = {
       id: model.id,
       name: model.name,
@@ -390,8 +377,8 @@ export function createProviderImagesApi(
           );
         }
 
-        // Reference images need a model that accepts image input
-        // (flux-2-klein); qwen-image-2.1 is text-to-image only.
+        // Reference images need a model that accepts image input; a
+        // text-to-image-only model rejects the edit.
         if (referenceImages.length > 0 && !model.input.includes("image")) {
           throw new Error("Model " + model.id + " does not accept image input");
         }

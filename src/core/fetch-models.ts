@@ -109,9 +109,9 @@ export function isDedicatedModelId(id: string): boolean {
  * model set. Keys are model ids; values are reasons citing the
  * source that designated the endpoint as non-chat.
  *
- * Source: https://nan.builders/docs/models (checked 2026-10-01), plus
- * qwen-image-2.1: https://models.dev API `limit.output: 0` (checked 2026-09-29),
- * and minimax-h3: live `GET /v1/models` + models.dev output modality video
+ * Source: https://nan.builders/docs/models (checked 2026-10-01), plus an
+ * image row whose models.dev `limit.output` is 0 (checked 2026-09-29), and a
+ * video row: live `GET /v1/models` + models.dev output modality video
  * (checked 2026-11-10).
  * These are MCP-bridge territory (embedding / rerank / TTS / STT / image or
  * video generation), not chat catalog models — see AGENTS.md classification notes
@@ -305,10 +305,9 @@ export interface LiveModelCapabilities {
  * `NON_CHAT_MODEL_IDS`.
  *
  * `image_generation` and `video_generation` were missing until issue #101: the
- * endpoint classifies `flux-2-klein`/`qwen-image-2.1` and `minimax-h3` with
- * them, and only their individual `NON_CHAT_MODEL_IDS` rows kept them out — so
- * a new image or video model would have surfaced as a chat model with a
- * 128K/4K placeholder.
+ * endpoint classifies image and video rows with them, and only their
+ * individual `NON_CHAT_MODEL_IDS` rows kept them out — so a new image or
+ * video model would have surfaced as a chat model with a 128K/4K placeholder.
  */
 export const NON_CHAT_MODES: ReadonlySet<string> = new Set([
   "embedding",
