@@ -92,3 +92,23 @@ Decision: none
   the 0.85/0.85 ladder at P12 is unchanged. Supersedes D4's
   `coverageThreshold` mechanism only — its intent (green on day one, each
   move a phase deliverable) stands.
+- **D7** — 2026-12-26 · R · review — **review attempt 1 (cycle 1, fresh
+  context, head 032e4d33, base main 716d7343): REVIEW-FAIL.** The unit doc's
+  `## Review` R1/V1/G1 record holds the 11 confirmed fix-now rows F1–F11
+  (F1 BLOCKER: the pre-push hook inherits `coverage = true` from bunfig and
+  violates AC10's "never coverage"; F2 CRITICAL: `bun run setup:hooks`
+  crashes with ENOTDIR in a linked worktree/submodule; F3–F11 WARNING:
+  the stream-idle-guard suite contradicts its header and the SPEC repeats a
+  false measured fact, AC5 has no evidence rows, the adoption checklist's
+  `Full gate` pin claim is false, the 0.85 default and the hook's `localTsc`
+  branch are unpinned/untested, three suites leak `/tmp` dirs, four dead
+  exports, evidence counts contradict re-runs, and `setup-hooks.test.ts` is
+  the new suite-time hotspot 9.03 s). Five report-notes stay non-blocking
+  (coverage-gate functions-total guard, `--base` missing-value fallback,
+  `renderHookScript` shell quoting, action-tag pinning, AC10 wording
+  drift). No PR was opened and no receipt was emitted — the close-out
+  ladder stays owed. Disposition: the findings are in-scope source/doc
+  corrections; one correction leg folds all 11 rows (per `/fold-findings`,
+  gate run as producer), then a fresh review attempt 2 within the 3-attempt
+  budget, then the close-out ladder. The two AC9 test-code/duration GAPS and
+  the AC10 hook-duration GAP stay recorded as gaps, not green.

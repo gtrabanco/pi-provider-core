@@ -818,6 +818,129 @@ One entry per step taken. Format exactly:
   (fingerprint 262d4a11…). Evidence rows `AC11 adoption checklist (P15)` /
   `AC11 gate (P15)`; O12 records the checklist half done and the close-out
   ladder half pending P16 — next: P16 (coherence review + close-out ladder).
+
+## Review
+
+**R1** — 2026-12-26 · R · review-change cycle 1 (attempt 1 of max 3) · HEAD
+032e4d33d5876caca7327ba23c6c0f07ef700140 (branch
+`feat/13-suite-consolidacion-cobertura`; base `main` @ 716d7343) · axes code,
+security, verify, perf · design/a11y/brand/seo skipped (library/SDK, no UI
+surface) · acceptance artifact: this doc's `## Acceptance criteria` (AC1–AC11) ·
+reviewed work: the whole unit result (62 changed files, +16,786/−1,586; the
+head delta from the frozen review worktree `6616045c` is three docs/LOGS.md
+commits) · findings: 11 fix-now rows confirmed against the bytes (F1–F11) +
+5 report-notes · disposition in decisions.md D7 · Decision: **REVIEW-FAIL**.
+
+| id | S# / file:line | axis | severity | impact | class | route |
+| --- | --- | --- | --- | --- | --- | --- |
+| F1 | S1 · `scripts/setup-hooks.ts:279` + `bunfig.toml:3` | correctness | BLOCKER | blocking | source | fold |
+| F2 | S2 · `scripts/setup-hooks.ts:173` | correctness | CRITICAL | blocking | source | fold |
+| F3 | S3 · `test/stream-idle-guard-behavioral.test.ts:16` + `SPEC.md:670` | verify | WARNING | blocking | source | fold |
+| F4 | S4 · `SPEC.md:391` (AC5 rows absent) | verify | WARNING | docs-only | source | fold |
+| F5 | S5 · `test/tests-workflow.test.ts:90` + `SPEC.md:430` | verify | WARNING | blocking | source | fold |
+| F6 | S6 · `test/coverage-gate.test.ts:141` | verify | WARNING | blocking | source | fold |
+| F7 | S7 · `test/setup-hooks.test.ts:228` | verify | WARNING | blocking | source | fold |
+| F8 | S8 · `test/setup-hooks.test.ts:102` · `test/coverage-gate.test.ts:25` · `test/feedback-flow.test.ts:83` | perf | WARNING | blocking | source | fold |
+| F9 | S9 · `test/helpers/index.ts:144` · `test/dummy-provider/fixtures.ts:38` | residue | WARNING | blocking | source | fold (delete) |
+| F10 | S10 · `SPEC.md:402` | verify | WARNING | docs-only | source | fold |
+| F11 | S11 · `test/setup-hooks.test.ts` | perf | WARNING | blocking | source | fold |
+
+- **F1 — AC10's "never coverage" clause is violated by the pre-push hook.**
+  `scripts/setup-hooks.ts:279` spawns `bun test --changed=<merge-base>` from the
+  repo root, and `bunfig.toml:3` sets `coverage = true` (`coverageReporter =
+  ["text","lcov"]`), so every push's selective run instruments coverage and
+  rewrites `coverage/lcov.info`. Reproduced: `bun test test/coverage-gate.test.ts`
+  under the repo bunfig printed the coverage table; with
+  `bun --config=<coverage=false bunfig> test …` it printed none. Fix: run the
+  selective suite coverage-off through a dedicated bunfig (keeping the preload
+  lines) and pin it in `test/setup-hooks.test.ts`.
+- **F2 — `bun run setup:hooks` crashes in a linked worktree / submodule.**
+  `scripts/setup-hooks.ts:173` hard-codes `join(root, ".git", "hooks")` (the
+  refusal path at `:154` and `--check` use `resolve(cwd)` instead of `root`); in
+  a worktree `.git` is a file, so `installPrePushHook` throws
+  `ENOTDIR: not a directory, mkdir '…/wt/.git/hooks'`. Reproduced over a scratch
+  `git worktree add`; the repo's own agents create worktrees under
+  `.git/worktrees`. Fix: resolve the hooks dir with `git rev-parse --git-path
+  hooks`, one resolution for install / `--check` / diagnostics, plus a
+  scratch-worktree row in the contract suite.
+- **F3 — the stream-idle-guard suite contradicts its own header and records a
+  false measured fact.** The header (`test/stream-idle-guard-behavioral.test.ts:16`)
+  claims the caller's `AbortSignal` rejects a parked read with the idle wording;
+  `guardableApi` (`:82-88`) drops `streamOptions.signal`, so the test at `:343`
+  asserts the read stays parked, and the SPEC progress log (`:670-672`) repeats
+  the misdiagnosis as "the guard's abort listener settles its OWN timer only … the
+  delegate never receives the signal". The production guard does forward
+  `init.signal` (`src/core/stream-idle-guard.ts:282`) and honours it (`:142-151`):
+  a probe with a signal-forwarding api rejects the parked read with
+  `timed out: idle`. Fix: forward the signal in the fixture, assert the real
+  abort rejection, correct the comment and the SPEC measured-fact.
+- **F4 — AC5 has no evidence rows.** `rg "^\| AC5"` over the Evidence table
+  returns no match (rows jump from AC4 to AC6), yet the P6 progress line
+  (`:791-792`) claims four AC5 rows exist and AC11 requires one row per AC with
+  the measured module-coverage table. The leg-6 duration numbers
+  (2.45/2.05/2.11 s over six files vs 2.97/2.41/4.79 s + 3.48/3.98/4.55 s over
+  two files) read as an increase and must be stated honestly against AC5's
+  "not increased" wording. Fix: add the AC5 rows (wave 3, DOM isolation,
+  duration pair, gate).
+- **F5 — the adoption checklist's `Full gate` pin claim is false.** `SPEC.md:430`
+  and the checklist (`:436-452`) say `test/tests-workflow.test.ts` pins the
+  `Full gate` job name the owner's branch-protection rule selects; the suite
+  asserts only `workflow.name === "Tests"` and that one job exists (`:90-117`),
+  and renaming the job name keeps the suite 11 pass / 0 fail (`rg "Full gate"`
+  over the suite has no match). Fix: assert `jobs.gate.name === "Full gate"`
+  (plus the job key) and keep the checklist claim true.
+- **F6 — the 0.85 default threshold is not pinned.**
+  `test/coverage-gate.test.ts:141-157` uses a 50%/50% fixture that fails under
+  any default above 0.50; changing `DEFAULT_THRESHOLD` 0.85 → 0.55 leaves the
+  suite green, so the AC9 threshold-move row's "repinned to the 0.85 default"
+  claim is not load-bearing. Fix: pin the 0.85 boundary (an 84%/86% fixture or
+  an explicit threshold output assertion).
+- **F7 — the hook's `localTsc` branch is untested.**
+  `scripts/setup-hooks.ts:215-236` prefers `node_modules/typescript/bin/tsc` when
+  it exists — the branch the real repo takes — but the scratch repos in
+  `test/setup-hooks.test.ts:228` create only `@types/bun`, so the suite exercises
+  only the fallback; neutering the `localTsc` branch keeps the suite 16 pass /
+  0 fail. Fix: exercise that branch in a scratch repo with a `typescript` entry
+  (or inject the runner).
+- **F8 — three new suites leak scratch temp dirs unbounded.**
+  `test/setup-hooks.test.ts:102-130`, `test/coverage-gate.test.ts:25,55,128`, and
+  `test/feedback-flow.test.ts:83-89` create `mkdtemp`/`randomBytes` dirs with no
+  cleanup; the host held 4,303 `/tmp` entries (`pi-core-hook-*`,
+  `pi-provider-core-covgate-*`, `pi-provider-core-feedback-*`). Fix: track
+  created dirs and remove them in `afterEach`/`afterAll`.
+- **F9 — dead exports introduced by this unit.** `profileFixture` /
+  `catalogFixture` (`test/helpers/index.ts:144-145`) and `dummyCatalogSource` /
+  `drainDummyStream` (`test/dummy-provider/fixtures.ts:38-40,117-123`) have zero
+  consumers (`rg` finds only their declarations). Fix: delete them.
+- **F10 — evidence-row counts contradict re-runs.** AC1 gate tests: 20 expect
+  (`:402` says 19); AC4 sweeps: 6 `unit-12-closeout` rows (`:408` says 7); AC4
+  suites retired: `manifest-contract.test.ts` is 5 pass / 12 expect (`:409` says
+  8 tests / 23 expect; the pre-P5 file was 8 tests / 21 expect); AC6
+  dummy-provider failure suite: 21 pass / 78 expect (`:413` says 63); AC8
+  public-surface: 4 pass / 8 expect (`:419` says 41 expect); `:425` cites AC5
+  duration pairs that do not exist. Fix: re-run the cited commands and correct
+  the counts and citation.
+- **F11 — `test/setup-hooks.test.ts` is the new suite-time hotspot.** 16 tests
+  take 9.03 s standalone (7.2–12.5 s in the perf pass) because the suite spawns
+  `bun check` 3–4 times over scratch repos, in a suite already recorded over the
+  AC9 < 5 s target. Fix: reuse one scratch repo and/or stub the typecheck spawn.
+
+**V1** — 2026-12-26 · V · FINDING-VERIFY at 032e4d33 · candidates confirmed 11,
+refuted 0. The reproducers held at the reviewed bytes: F1 (`bun test` prints the
+coverage table under the repo bunfig; a coverage-off `--config` prints none),
+F2 (scratch-worktree `ENOTDIR`), F3 (signal-forwarding probe rejects with
+`timed out: idle`), F4 (`rg "^\| AC5"` empty), F5 (suite passes after renaming
+`Full gate`), F6 (50% fixture fails 0.55 too), F7 (scratch repo has no
+`typescript`), F8 (4,303 `/tmp` dirs observed), F9 (`rg` declarations only), F10
+(re-run counts above), F11 (measured 9.03 s).
+
+**G1** — 2026-12-26 · G · GATE-RAN | HEAD 032e4d33 | `bun run check` | exit 0 —
+880 pass / 0 fail, 3,273 expect(), 61 files; coverage-gate: PASS (lines 85.11%
+12869/15120, functions 85.81% 1064/1240 vs 85.00% gate); no type errors in 244
+files; suite 18.22 s; `bun run tools/doc-sweeps.ts` exit 0 (20 rows,
+`doc-sweeps: PASS`). The gate is green at the reviewed head — which does not
+refute F1–F11, all of which sit in the delivery's test/evidence surface.
+
 ## Next
 
 The closing `→ Next:` block is the lane's chat output, not a stored section:
