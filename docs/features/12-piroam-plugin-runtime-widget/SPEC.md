@@ -361,6 +361,9 @@ reviewer re-runs it.
 | AC9e | `bun test test/widget-contract.test.tsx` | exit 0 · 4 pass / 0 fail · 12 expect() calls | `widgetPromptSection()` answers key `widget_artifacts` and text teaching the artifact convention (both markdown forms, local paths, svg/html stay text, the 25 MiB cap); it is provider-parametric (`providerName: "Acme"` renders Acme, no NaN) and `extensionExamples` overrides the examples without rewriting the rules | leg 12 (P20) |
 | AC9f | `bun test test/widget-contract.test.tsx test/widget-page.test.tsx` | exit 0 · 12 pass / 0 fail · 42 expect() calls | one `componentOf` contribution for the `AnswerFoot` token (`answerFootEntry(componentOf)` calls it once with `{ replaces: true }` and token name `answer-foot`); the foot draws the media then the built-in row; a media-less answer still draws the built-in; the page suite loads through `/v1/testing/page` (window + document present), draws all six kinds from one gallery mount, and pins each kind's markup and a11y attributes | leg 12 (P20) |
 | AC9 gate | `bun run check` | exit 0 · 379 pass / 0 fail · no type errors in 211 files | `bun run build` emits 8 entry points (`dist/pi-roam/gallery.js`, `theme.js`, `prompt-section.js`); `test/manifest-contract.test.ts` 8/8 green (the host-free jiti probe holds with `react` absent — the namespace reaches the renderers through `loadWidgetGallery`/`loadAnswerFoot`); `react` is an optional peer + devDep, `@testing-library/*` + `jsdom` are dev-only; `tsc` runs with `--jsx react-jsx` and `tsconfig.build.json` emits `.tsx`; `bun fmt --check` clean on the touched files | leg 12 (P20) |
+| RED (P17) | `bun test test/pi-roam-catalog-tooling.test.ts` | exit 1 · 0 pass / 6 fail | the suite fails to resolve `../src/pi-roam/catalog-tooling.ts` (module absent — every pin fails to import) | leg 13 (P17) |
+| AC8 | `bun test test/pi-roam-catalog-tooling.test.ts` | exit 0 · 6 pass / 0 fail · 36 expect() calls | `applyOverrides` folds an override table over a snapshot (declared fields replaced one-for-one, a new id enters as a full entry, an undeclared field refused); `deriveTwins` copies a base entry's capability fields onto its twin and leaves the twin's own (`name`/`note`) alone, refusing an unknown base; `validateCatalog` answers `{ ok, problems }` with `missing-field`/`orphan-override`/`no-provenance`/`duplicate-id` and never throws; `generateCatalog` emits a byte-stable module (`// header` + `export const <name> = { entries }`), refuses a catalog that would not validate, and `parseCatalogSource` reads the emitted artifact back; the module names no provider and resolves no `@earendil-works/*` at evaluation | leg 13 (P17) |
+| AC8 gate | `bun run check` | exit 0 · 385 pass / 0 fail · no type errors in 214 files | `bun run build` emits 8 entry points (`dist/pi-roam/catalog-tooling.js`); `test/manifest-contract.test.ts` 8/8 green (host-free jiti probe holds); `bun fmt --check` clean on the touched source/suite files; changeset fragment `.changesets/2026-12-26-feature-piroam-catalog-tooling.md` | leg 13 (P17) |
 
 ### Triaged steps
 
@@ -605,6 +608,28 @@ check` 257 pass / 0 fail, 0 type errors in 168 files; changeset fragment
   (seven pre-existing docs files drift untouched). Record: SPEC evidence rows
   (RED P19, AC9c, AC9d, RED P19b, AC9e, AC9f, AC9 gate) — next: AC8 catalog
   tooling or AC10 (P21 vendor sweep + P22 close-out).
+
+- 2026-12-26 23:55 — P17 (AC8 catalog tooling) as the phase list's remaining
+  unstarted piece: RED-first `test/pi-roam-catalog-tooling.test.ts` (6 pins:
+  `applyOverrides` folds an override table over a snapshot — declared fields
+  one-for-one, a new id as a full entry, an undeclared field refused rather
+  than guessed; `deriveTwins` copies a base entry's capability fields onto its
+  twin and refuses an unknown base; `validateCatalog` answers `{ ok, problems }`
+  with `missing-field`/`orphan-override`/`no-provenance`/`duplicate-id` and
+  never throws; `generateCatalog` is byte-stable, carries the header, refuses
+  an invalid catalog, and `parseCatalogSource` reads the emitted artifact
+  back; the module names no provider and resolves no `@earendil-works/*`)
+  observed failing on the missing module (commit db8dc763).
+  `src/pi-roam/catalog-tooling.ts` + `./pi-roam` exports (commit 8768b0c3):
+  provider-parametric tooling so a catalog update is a data PR — the field
+  list, override table, twin bases, export name and header all arrive
+  injected. Suite 6/6 (`bun test test/pi-roam-catalog-tooling.test.ts` →
+  6 pass / 0 fail, 36 expect() calls); `bun run check` 385 pass / 0 fail, 0
+  type errors in 214 files; `bun run build` 8 entry points
+  (`dist/pi-roam/catalog-tooling.js`); `test/manifest-contract.test.ts` 8/8
+  green; `bun fmt --check` clean on the touched files; changeset fragment
+  `.changesets/2026-12-26-feature-piroam-catalog-tooling.md` — next: AC10
+  (P21 vendor sweep + P22 close-out).
 
 ## Next
 
