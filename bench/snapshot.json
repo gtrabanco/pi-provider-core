@@ -30958,5 +30958,6 @@
    "retryAfterSeconds": null,
    "xShouldRetry": null
   }
- ]
+ ],
+ "jsonlSink": "{\"i\":3,\"kind\":\"attempt\",\"note\":\"y\"}\n{\"i\":4,\"kind\":\"ray\",\"note\":\"xxxxxxxxxxxxxxxxxxxxxxxx\"}\n{\"i\":5,\"kind\":\"ray\",\"note\":\"y\"}\n{\"i\":6,\"kind\":\"attempt\",\"note\":\"xxxxxxxxxxxxxxxxxxxxxxxx\"}\n{\"i\":7,\"kind\":\"ray\",\"note\":\"y\"}\n{\"i\":8,\"kind\":\"ray\",\"note\":\"xxxxxxxxxxxxxxxxxxxxxxxx\"}\n"
 }
