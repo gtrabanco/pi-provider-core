@@ -17,3 +17,11 @@ export type {
   ChatCompletionsToolPolicy,
 } from "../core/catalog-registry.ts";
 export type { DefenseChainOptions } from "../core/defense-chain.ts";
+export {
+  defineRoamProviderPlugin,
+  roamPluginMaker,
+  type RoamFacetInput,
+  type RoamPluginIdentity,
+  type RoamPluginMaker,
+  type RoamProviderPluginKit,
+} from "./plugin-kit.ts";
