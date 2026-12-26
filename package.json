@@ -42,6 +42,7 @@
     "test": "bun test",
     "typecheck": "bun check --incremental --jsx react-jsx",
     "check": "bun test && bun run typecheck",
+    "bench:check": "sh tools/snapshot-diff.sh",
     "fmt": "bun fmt",
     "fmt:check": "bun fmt --check",
     "changeset": "bun run scripts/add-changeset.ts",
