@@ -26,6 +26,27 @@ export {
   type RoamProviderPluginKit,
 } from "./plugin-kit.ts";
 export {
+  defineModelProviderContract,
+  MODEL_PROVIDER_METHODS,
+  MODEL_PROVIDER_VALUES,
+  type RoamModelProviderContract,
+  type RoamModelProviderDeclaration,
+  type RoamModelProviderIdentity,
+  type RoamProviderValueSpec,
+} from "./contract-blueprint.ts";
+export {
+  connectionPatch,
+  usageSnapshotSchema,
+  type ConnectionPatch,
+  type RoamProviderApi,
+  type UsageCredits,
+  type UsageDay,
+  type UsageModelLimit,
+  type UsageSnapshot,
+  type UsageSnapshotStatus,
+  type UsageTotals,
+} from "./contract-schemas.ts";
+export {
   defineRoamWorkerFacet,
   requestComposition,
   workerHarnessPart,

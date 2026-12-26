@@ -38,37 +38,48 @@ const IDENTITY = {
 
 describe("the contract blueprint is parametric in the provider identity (AC2)", () => {
   test("the connection patch schema is built from the pi-roam schema grammar", async () => {
-    const { connectionPatch } = await import("../src/pi-roam/contract-schemas.ts");
-    const schema = connectionPatch();
+    const { connectionPatch } =
+      await import("../src/pi-roam/contract-schemas.ts");
+    const schema = await connectionPatch();
     // An object schema: its fields are the patch's documented keys.
     expect(typeof schema).toBe("object");
-    const fields = Object.keys(schema as Record<string, unknown>);
+    const fields = Object.keys((schema as { properties: object }).properties);
     expect(fields).toContain("baseUrl");
     expect(fields).toContain("api");
     expect(fields).toContain("authHeader");
   });
 
   test("the usage snapshot schema carries the documented rows", async () => {
-    const { usageSnapshotSchema } = await import("../src/pi-roam/contract-schemas.ts");
-    const schema = usageSnapshotSchema();
+    const { usageSnapshotSchema } =
+      await import("../src/pi-roam/contract-schemas.ts");
+    const schema = await usageSnapshotSchema();
     expect(typeof schema).toBe("object");
-    const fields = Object.keys(schema as Record<string, unknown>);
-    for (const key of ["status", "at", "days", "totals", "credits", "byModel", "byDay"]) {
+    const fields = Object.keys((schema as { properties: object }).properties);
+    for (const key of [
+      "status",
+      "at",
+      "days",
+      "totals",
+      "credits",
+      "byModel",
+      "byDay",
+    ]) {
       expect(fields).toContain(key);
     }
   });
 
   test("the contract answer carries the kind declaration and its per-thing values", async () => {
-    const { defineModelProviderContract } = await import(
-      "../src/pi-roam/contract-blueprint.ts"
-    );
+    const { defineModelProviderContract } =
+      await import("../src/pi-roam/contract-blueprint.ts");
     const contract = defineModelProviderContract(IDENTITY);
     expect(contract.kindLabel).toBe("acme.model-provider");
     expect(contract.identity).toEqual(IDENTITY);
     // The declaration handed to `plugin().thing(kindLabel, declaration)`.
     expect(contract.declaration.version).toBe(1);
     expect(Object.keys(contract.declaration.state)).toContain("baseUrl");
-    expect(Object.keys(contract.declaration.methods)).toContain("setConnection");
+    expect(Object.keys(contract.declaration.methods)).toContain(
+      "setConnection",
+    );
     // The values the server facet serves: credential, connection, api choice,
     // prompt cache, usage, refresh stamp — named from the identity's own kind.
     const values = Object.keys(contract.values);
@@ -81,9 +92,8 @@ describe("the contract blueprint is parametric in the provider identity (AC2)", 
   });
 
   test("a second identity produces a second, independent contract", async () => {
-    const { defineModelProviderContract } = await import(
-      "../src/pi-roam/contract-blueprint.ts"
-    );
+    const { defineModelProviderContract } =
+      await import("../src/pi-roam/contract-blueprint.ts");
     const other = defineModelProviderContract({
       providerId: "globex",
       providerName: "Globex",
@@ -110,7 +120,12 @@ describe("the blueprint modules are server-safe (AC2)", () => {
       const probe = join(dir, "probe.mjs");
       // The source path itself: a static import of the module must not pull a
       // host peer at evaluation (the u03 lazy-host shield).
-      const entry = resolve(REPO_ROOT, "src", "pi-roam", "contract-blueprint.ts");
+      const entry = resolve(
+        REPO_ROOT,
+        "src",
+        "pi-roam",
+        "contract-blueprint.ts",
+      );
       writeFileSync(
         probe,
         `await import(${JSON.stringify(pathToFileURL(entry).href)});\n` +
