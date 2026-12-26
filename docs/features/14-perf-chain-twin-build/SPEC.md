@@ -431,3 +431,23 @@ field); (c) make attribution resolve `packageVersion` from the core and keep
 the header as is; or (d) keep main's effective behavior (header omitted) by
 not resolving the manifest in the bundle. The fix here only makes the value
 well-formed if it is sent.
+
+### M2 — golden baseline was not formatter-stable
+
+`bun fmt` rewrote `bench/snapshot.json` (2-space indent, collapsed short
+arrays, trailing newline) — 2,575,567 byte positions differ — so a routine
+`bun fmt` per AGENTS.md would silently break `bench:check`. A formatter-stable
+generator is not a small change (bun fmt also collapses arrays), so the
+smallest correct fix is a formatter ignore: `.prettierignore` (read by
+`bun fmt` by default) lists `bench/snapshot.json` with the reason. The
+changeset fragment is formatted (`bun fmt` added its trailing newline).
+
+- RED → GREEN: new contract test in `test/bench-check.test.ts` runs
+  `bun fmt --check bench/snapshot.json`; without `.prettierignore` it exits 1
+  (file needs formatting); with it exit 0.
+- Proof required by the task: `bun fmt` with no arguments (which formats the
+  8 pre-existing unformatted docs — reverted here as unrelated) leaves
+  `bench/snapshot.json` byte-identical (sha256 `055d6892…` before and after),
+  and `bun run bench:check` right after reports `snapshot: identical`.
+- Remaining repo-wide note: `bun fmt --check` still lists those 8 pre-existing
+  unformatted docs; they are outside this unit.

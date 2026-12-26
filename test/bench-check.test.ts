@@ -56,6 +56,19 @@ describe("bench comparator contract (#26)", () => {
     expect(output).toContain("snapshot");
   }, 60_000);
 
+  test("the committed baseline is formatter-stable (bun fmt --check passes)", () => {
+    // .prettierignore keeps bench/snapshot.json out of the formatter: the
+    // generator emits JSON.stringify(..., null, 1) bytes that bun fmt would
+    // rewrite (2-space indent, collapsed arrays, trailing newline), which
+    // would break the byte-for-byte gate after a routine `bun fmt`.
+    const proc = Bun.spawnSync([process.execPath, "fmt", "--check", BASELINE], {
+      cwd: REPO_ROOT,
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    expect(proc.exitCode).toBe(0);
+  }, 60_000);
+
   test("a drifted baseline fails with exit 1 and a bounded readable diff", () => {
     expect(existsSync(TOOL)).toBe(true);
     expect(existsSync(BASELINE)).toBe(true);
