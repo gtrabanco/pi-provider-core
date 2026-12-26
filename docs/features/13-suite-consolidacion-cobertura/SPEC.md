@@ -380,7 +380,7 @@ re-focus).
 | O3 | AC2 | helpers own the shared fixtures; later suites consume them, no duplicate fixtures | P3 | test/helpers/ builders | execute-phase | helpers import + consumer suites green | suite output | verified |
 | O4 | AC3 | wave 1 merge reorganizes only — every former assertion still runs | P4 | suite merge | execute-phase | merged suite + `bun run check` green; assertion count reconciled | before/after duration pair | verified |
 | O5 | AC4 | vendor-sweep guarantees survive the move out of `bun test` (script + CI + close-out invocation) | P5 | tools/doc-sweeps.ts | execute-phase | script exit 0 + suites retired + check green | script output digest | verified |
-| O6 | AC5 | widget suites 6→2, DOM isolated from non-DOM; duration not worse than P5 | P6 | widget suite merge | execute-phase | merged suites green + duration pair recorded | duration pair | planned |
+| O6 | AC5 | widget suites 6→2, DOM isolated from non-DOM; duration not worse than P5 | P6 | widget suite merge | execute-phase | merged suites green + duration pair recorded | duration pair | verified |
 | O7 | AC6 | dummy provider e2e + failure taxonomy under an injected fetch, zero network | P7–P8 | test/dummy-provider/ | execute-phase | dummy suites green | suite output | planned |
 | O8 | AC7 | the nine hollow modules carry behavioral micro-tests with a declared error taxonomy; no happy-path-only suite | P9–P10 | micro-test suites | execute-phase | suites green + taxonomy table in Evidence | suite output + table | planned |
 | O9 | AC8 | engines.node declared; README floor; public-surface snapshot committed and re-derived by a test | P11 | engines+floor+snapshot | execute-phase | snapshot test green + fragment | suite output + file listing | planned |
@@ -408,6 +408,8 @@ re-focus).
 | AC4 sweeps (P5) | `bun run tools/doc-sweeps.ts` | exit 0 · 20 rows · 1 summary line | `doc-sweeps: PASS` over the four retired sweeps: 10 core-vendor-marks rows (AC3 named hard marks + seam tolerances), 2 profile-identity-sweep textual rows, 7 unit-12-closeout rows (14 fragments / header docs / README), 2 manifest-contract textual rows (peer pins + retired re-exports); a planted `qdiv0` literal in `src/core/cli.ts` flipped its row to FAIL (`1 of 20 rows`, exit 1), a `typebox` range change flipped the peer row — the script is load-bearing, not vacuous | leg 5 (P5) |
 | AC4 suites retired (P5) | `bun test` | exit 0 · 412 pass / 0 fail · 1755 expect() calls · 39 files | `test/core-vendor-marks.test.ts` (10 tests / 30 expect) and `test/unit-12-closeout.test.ts` (6 tests / 93 expect) `git rm`-ed; `manifest-contract.ts` lost its 3 textual rows (13 → 8 tests, 23 expect), `profile.test.ts` keeps its 22 behavioral tests and the textual half is gone; tests 431 → 412, expect 1889 → 1755, files 41 → 39; the `pi-roam-vendor-freedom` seam row now reads the script's `SEAM_FILES` (7 pass / 306 expect) | leg 5 (P5) |
 | AC4 gate (P5) | `bun run check` | exit 0 · 412 pass / 0 fail · 1755 expect() calls · 39 files · no type errors in 219 files | coverage-gate: PASS (lines 38.76% 5637/14545, functions 51.43% 520/1011 vs 38.00% floor); four consecutive runs green, total test lines 10,665 → 10,339 (−326) while the documentary rows keep running in `tools/doc-sweeps.ts` | leg 5 (P5) |
+| AC6 dummy provider e2e (P7) | `bun test test/dummy-provider/` | exit 0 · 10 pass / 0 fail · 30 expect() calls | RED first (the fixtures module absent → 0 pass / 1 fail / 1 error) then GREEN; `createDummyProfile` off the shared builder (`dummyProfile`, `signals` `{}`, no provider marks), `createDummyFetch` records every call and answers through the injected responder, `makeDummySseStream` emits `text_delta`s + terminal `done`, `dummyModel` carries the `dummy` provider identity; the composed chain walks factory → chain → admission → watchdog over one stream: the sanitizer calls `onPayload` and the injected fetch once (`/chat/completions`), the HTTP-attempt tap records `attempt` + `response` rows for `dummy-chat-1`, the admission layer records its `post` shadow row before the request lands, and the preloaded network-guard refuses any global fetch | leg 7 (P7) |
+| AC6 gate (P7) | `bun run check` | exit 0 · 422 pass / 0 fail · 1784 expect() calls · 36 files · no type errors in 218 files | coverage-gate: PASS (lines 40.87% 6038/14772, functions 54.15% 567/1047 vs 38.00% floor); two consecutive runs green; `bun run tools/doc-sweeps.ts` exit 0 (`doc-sweeps: PASS`, 20 rows unchanged); `bun fmt --check test/dummy-provider/` clean; test lines 10,259 → 10,847 (+588 for the new package), 35 → 36 files | leg 7 (P7) |
 
 ## Triaged steps
 
@@ -547,6 +549,29 @@ One entry per step taken. Format exactly:
   520/1011 vs 38.00% floor), no type errors in 219 files, four consecutive
   runs green. Evidence rows `AC4 sweeps (P5)` / `AC4 suites retired (P5)` /
   `AC4 gate (P5)`, O5 → verified — next: P6 (wave 3 widget merge).
+- 2026-12-26 22:10 — leg 7 (P7): `test/dummy-provider/` lands the dummy
+  provider package — `fixtures.ts` (dummy profile off the shared
+  `dummyProfile` builder, a `createDummyFetch` that records every call and
+  answers through an injected responder, `makeDummySseStream` text deltas +
+  terminal `done`, `dummyModel`, an in-memory `recordDummySink`) and
+  `index.ts` (`withDummyProvider`: activates the dummy profile, installs a
+  dummy catalog adapter, composes the real defense chain with injectable
+  sinks/clock/fetch, `run()` walks factory → chain → admission → watchdog,
+  `watchdog()` drives the real idle watchdog over the dummy profile, dispose
+  restores catalog + profile). RED-first `e2e.test.ts` (10 pass / 30 expect):
+  RED on the absent fixtures module (0 pass / 1 fail / 1 error), GREEN after
+  the package landed; every failure-path taxonomy row (generic 400, hung
+  stream, oversize) is P8's. The fixture api does what pi-ai's own does —
+  `onPayload` hooks then the injected `fetch` — and answers with a real
+  `createAssistantMessageEventStream`; the composed chain records `attempt`
+  + `response` HTTP rows, the admission `post` shadow row, and a global
+  fetch still hits the preload guard. Checks: `bun run check` exit 0 — 422
+  pass / 0 fail, 1784 expect(), 36 files, coverage-gate: PASS (lines 40.87%
+  6038/14772, functions 54.15% 567/1047 vs 38.00% floor), no type errors in
+  218 files, two consecutive runs green; `bun run tools/doc-sweeps.ts` exit 0
+  (20 rows); test lines 10,259 → 10,847. Evidence rows `AC6 dummy provider
+  e2e (P7)` / `AC6 gate (P7)`, O6 → verified — next: P8 (dummy-provider
+  failure paths).
 - 2026-12-26 20:35 — leg 6 (P6): wave 3 — the six widget suites merge
   into two: `test/widget-detection.test.ts` (file-kinds registry, filesIn
   walk, per-kind loaders — Vite-free of React and DOM) and
