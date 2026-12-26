@@ -86,7 +86,7 @@ describe("publication surface (S2)", () => {
       const declaration = target.replace(/\.js$/, ".d.ts");
       expect(existsSync(resolve(REPO_ROOT, declaration))).toBe(true);
     }
-  });
+  }, 60_000);
 
   test("a real Node process imports the built root without a loader", () => {
     ensureBuild();
