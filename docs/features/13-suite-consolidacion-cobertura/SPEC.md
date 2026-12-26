@@ -381,7 +381,7 @@ re-focus).
 | O4 | AC3 | wave 1 merge reorganizes only — every former assertion still runs | P4 | suite merge | execute-phase | merged suite + `bun run check` green; assertion count reconciled | before/after duration pair | verified |
 | O5 | AC4 | vendor-sweep guarantees survive the move out of `bun test` (script + CI + close-out invocation) | P5 | tools/doc-sweeps.ts | execute-phase | script exit 0 + suites retired + check green | script output digest | verified |
 | O6 | AC5 | widget suites 6→2, DOM isolated from non-DOM; duration not worse than P5 | P6 | widget suite merge | execute-phase | merged suites green + duration pair recorded | duration pair | verified |
-| O7 | AC6 | dummy provider e2e + failure taxonomy under an injected fetch, zero network | P7–P8 | test/dummy-provider/ | execute-phase | dummy suites green | suite output | planned |
+| O7 | AC6 | dummy provider e2e + failure taxonomy under an injected fetch, zero network | P7–P8 | test/dummy-provider/ | execute-phase | dummy suites green | suite output | verified |
 | O8 | AC7 | the nine hollow modules carry behavioral micro-tests with a declared error taxonomy; no happy-path-only suite | P9–P10 | micro-test suites | execute-phase | suites green + taxonomy table in Evidence | suite output + table | planned |
 | O9 | AC8 | engines.node declared; README floor; public-surface snapshot committed and re-derived by a test | P11 | engines+floor+snapshot | execute-phase | snapshot test green + fragment | suite output + file listing | planned |
 | O10 | AC9 | final gate 0.85/0.85; test-code ≤25% hard (target ≤20%); duration measured and recorded per wave | P12 | threshold move | execute-phase | `bun test` exit 0 at 0.85/0.85 + counts + duration line | gate output + counts | planned |
@@ -410,6 +410,8 @@ re-focus).
 | AC4 gate (P5) | `bun run check` | exit 0 · 412 pass / 0 fail · 1755 expect() calls · 39 files · no type errors in 219 files | coverage-gate: PASS (lines 38.76% 5637/14545, functions 51.43% 520/1011 vs 38.00% floor); four consecutive runs green, total test lines 10,665 → 10,339 (−326) while the documentary rows keep running in `tools/doc-sweeps.ts` | leg 5 (P5) |
 | AC6 dummy provider e2e (P7) | `bun test test/dummy-provider/` | exit 0 · 10 pass / 0 fail · 30 expect() calls | RED first (the fixtures module absent → 0 pass / 1 fail / 1 error) then GREEN; `createDummyProfile` off the shared builder (`dummyProfile`, `signals` `{}`, no provider marks), `createDummyFetch` records every call and answers through the injected responder, `makeDummySseStream` emits `text_delta`s + terminal `done`, `dummyModel` carries the `dummy` provider identity; the composed chain walks factory → chain → admission → watchdog over one stream: the sanitizer calls `onPayload` and the injected fetch once (`/chat/completions`), the HTTP-attempt tap records `attempt` + `response` rows for `dummy-chat-1`, the admission layer records its `post` shadow row before the request lands, and the preloaded network-guard refuses any global fetch | leg 7 (P7) |
 | AC6 gate (P7) | `bun run check` | exit 0 · 422 pass / 0 fail · 1784 expect() calls · 36 files · no type errors in 218 files | coverage-gate: PASS (lines 40.87% 6038/14772, functions 54.15% 567/1047 vs 38.00% floor); two consecutive runs green; `bun run tools/doc-sweeps.ts` exit 0 (`doc-sweeps: PASS`, 20 rows unchanged); `bun fmt --check test/dummy-provider/` clean; test lines 10,259 → 10,847 (+588 for the new package), 35 → 36 files | leg 7 (P7) |
+| AC6 dummy provider failure paths (P8) | `bun test test/dummy-provider/` | exit 0 · 21 pass / 0 fail · 63 expect() calls | RED first (6 fail / 4 pass on the absent `runStream` + failure-aware fixture api) then GREEN; generic 400 stays unrewritten on the signal-free dummy profile (admission `post` row recorded, 1 fetch); a 429 names quota vs throttle through `classifyAdmission429` and records its `rate_limit` row; enforce mode refuses on `admission_wait_exceeded` with zero extra fetch calls; a hung SSE body trips `withStreamIdleGuard` (`timed out: idle`); the idle watchdog abort level fires once per silence window; an oversize payload is refused by the request-size guard with zero fetch calls and spills the text; cold-jump retry exhausts at `COLD_JUMP_MAX_RETRIES` and recovers on attempt 2; a global fetch still hits the preload guard | leg 8 (P8) |
+| AC6 gate (P8) | `bun run check` | exit 0 · 433 pass / 0 fail · 1833 expect() calls · 37 files · no type errors in 219 files | coverage-gate: PASS (lines 44.08% 6554/14868, functions 56.78% 620/1092 vs 38.00% floor); two consecutive runs green; `bun run tools/doc-sweeps.ts` exit 0 (`doc-sweeps: PASS`, 20 rows unchanged); `bun fmt --check test/dummy-provider/` clean; test lines 10,847 → 11,174 (+327 for the failure suite + package seams), 36 → 37 files | leg 8 (P8) |
 
 ## Triaged steps
 
@@ -572,6 +574,35 @@ One entry per step taken. Format exactly:
   (20 rows); test lines 10,259 → 10,847. Evidence rows `AC6 dummy provider
   e2e (P7)` / `AC6 gate (P7)`, O6 → verified — next: P8 (dummy-provider
   failure paths).
+- 2026-12-26 23:40 — leg 8 (P8): `test/dummy-provider/failure.test.ts`
+  lands the failure taxonomy over the same injected fetch (zero network) and
+  the dummy package learns to answer failures: `fixtures.ts` gains
+  `dummyErrorAssistant`/`dummyOkAssistant` (fully-typed `AssistantMessage`
+  builders over the pi-ai `Usage` shape), `index.ts` gains `runStream()`
+  (explicit transcript + fetch, rejects a terminal error unless
+  `continueOnError`) and maps a non-2xx answer / thrown payload hook onto the
+  stream's terminal `error` message so the chain's classifiers see the
+  gateway text; `withDummyProvider` also takes `maxRequestBytes`, `spillDir`,
+  `idleTimeoutMs` and composes `withStreamIdleGuard` when an idle window is
+  asked for. Taxonomy pinned: **4xx generic 400** (signal-free dummy profile →
+  no overflow rewrite, admission `post` row + 1 fetch; 429 quota vs throttle
+  through `classifyAdmission429` with its `rate_limit` row; enforce mode
+  refuses `admission_wait_exceeded` at zero extra fetch calls); **timeout /
+  hung stream** (a body that never emits a byte trips the idle guard's
+  `timed out: idle`; the idle watchdog abort level fires once per silence
+  window); **oversize** (request-size guard refuses with zero fetch calls and
+  spills the user text — `RequestSizeLimitError`); **cold-jump retry**
+  (exhausts at `COLD_JUMP_MAX_RETRIES` keeping the terminal error, recovers on
+  attempt 2 hiding the retries). RED first (6 fail / 4 pass on the absent
+  `runStream` seam), GREEN 21 pass / 63 expect(); a planted neutralised non-2xx
+  branch flipped 2 rows to FAIL, so the suite is load-bearing. Checks:
+  `bun run check` exit 0 — 433 pass / 0 fail, 1833 expect(), 37 files,
+  coverage-gate: PASS (lines 44.08% 6554/14868, functions 56.78% 620/1092 vs
+  38.00% floor), no type errors in 219 files, two consecutive runs green;
+  `bun run tools/doc-sweeps.ts` exit 0 (20 rows); `bun fmt --check
+  test/dummy-provider/` clean; test lines 10,847 → 11,174. Evidence rows
+  `AC6 dummy provider failure paths (P8)` / `AC6 gate (P8)`, O7 → verified —
+  next: P9 (micro-tests part 1).
 - 2026-12-26 20:35 — leg 6 (P6): wave 3 — the six widget suites merge
   into two: `test/widget-detection.test.ts` (file-kinds registry, filesIn
   walk, per-kind loaders — Vite-free of React and DOM) and
