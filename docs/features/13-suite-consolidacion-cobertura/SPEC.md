@@ -427,7 +427,30 @@ re-focus).
 | AC10 hook duration (P13) | `bun run scripts/setup-hooks.ts run --base main`, three runs on this clone | 33.05 s / 34.73 s / 33.88 s (first measurement with `bun check`: 86.38 s / 74.16 s / 60.24 s) | GAP — not met: the < 10 s clean-clone target. Breakdown measured: `bun test --changed` 20.7–27.5 s (the branch changed 41 test files so `--changed` selects 33 of 60 files) + typecheck 6.1–7.4 s through `tsc` (`bun check` alone is ~36 s and was replaced by the tsc path inside the hook). On an untouched clone the same hook is 0 files / 0 tests and returns in well under a second | leg 13 (P13) |
 | AC10 gate (P13) | `bun run check` | exit 0 · 869 pass / 0 fail · 3,233 expect() calls · 60 files · no type errors in 243 files | coverage-gate: PASS (lines 85.18% 12822/15053, functions 85.81% 1064/1240 vs 85.00% gate); `bun run tools/doc-sweeps.ts` exit 0 (`doc-sweeps: PASS`, 20 rows unchanged); `bun fmt --check` clean on the five P13 files; suite duration 53.84 s; test lines 20,654 → 20,999 (+345 for the hook contract suite), 59 → 60 files | leg 13 (P13) |
 | AC10 tests.yml (P14) | `bun test test/tests-workflow.test.ts` | exit 0 · 11 pass / 0 fail · 40 expect() calls | RED first (workflow absent: 0 pass / 11 fail) then GREEN; the yaml is parsed with `Bun.YAML.parse` (bun 1.5.1) and the contract reads the parsed tree: `on.pull_request.types` is `[labeled]` alone with no `push` trigger, `workflow_dispatch.inputs.pr` is a required string, the job `if:` admits only `github.event.action == 'labeled' && github.event.label.name == 'ci:full'` or `github.event_name == 'workflow_dispatch' && inputs.pr != ''` (no `contains()` loose match), `concurrency.group` is per-PR (`github.event.pull_request.number OR inputs.pr`) with `cancel-in-progress: true`, the gate steps are `bun install --frozen-lockfile` + `bun run check` + `bun run tools/doc-sweeps.ts` with no `--changed` narrowing, permissions `contents: read`, and the file text documents the refresh path (remove/re-add the label, re-run, re-dispatch) and the new-push behavior. Probes reverted: adding a `push` trigger flipped 1 row, loosening the label guard to `contains(...)` flipped 1 row | leg 14 (P14) |
-| AC10 gate (P14) | `bun run check` | exit 0 · 880 pass / 0 fail · 3,273 expect() calls · 61 files · no type errors in 244 files | coverage-gate: PASS (lines 85.11% 12869/15120, functions 85.81% 1064/1240 vs 85.00% gate); `bun run tools/doc-sweeps.ts` exit 0 (`doc-sweeps: PASS`, 20 rows unchanged); `bun fmt --check` clean on the four P14 files; `.changesets/2026-12-26-feature-on-demand-tests-gate.md` (type: feature, issue 25) covers the workflow + README note; suite duration 49.80 s; test lines 20,999 → 21,214 (+215 for the workflow contract suite), 60 → 61 files | leg 14 (P14) |
+| AC11 adoption checklist (P15) | `rg -n "^## " docs/features/13-suite-consolidacion-cobertura/SPEC.md` and `rg "setup:hooks" README.md` | `## Adoption checklist (owner's manual step)` heading present; README hook note exits 0 | the checklist names the owner's forge-side branch-protection step (require status checks → `Full gate` job of `tests.yml`), the per-clone `bun run setup:hooks`, the per-push re-ask behavior and the merge rule; the README two-speed section states the required-check dependency beside the hook note; `test/tests-workflow.test.ts` pins the `Full gate` job name the branch-protection rule selects | leg 15 (P15) |
+| AC11 gate (P15) | `bun run check` | exit 0 · 880 pass / 0 fail · 3,273 expect() calls · 61 files · no type errors in 244 files | coverage-gate: PASS (lines 85.11% 12869/15120, functions 85.81% 1064/1240 vs 85.00% gate); `bun run tools/doc-sweeps.ts` exit 0 (20 rows, `doc-sweeps: PASS`); `bun fmt --check` clean on the two P15 files (README + this doc); the checklist heading is present in `rg "^## "` output and `rg "setup:hooks" README.md` exits 0 — the P15 validator pair | leg 15 (P15) |
+
+## Adoption checklist (owner's manual step)
+
+The two-speed policy is code-complete after P14: the opt-in blocking
+`pre-push` hook (P13) and the on-demand `tests.yml` full gate (P14). What
+remains is the one act this unit cannot execute — a forge setting change
+on `main`, which belongs to the owner by rule 13 of issue #25.
+
+| # | step | who | status |
+| --- | --- | --- | --- |
+| 1 | `bun run setup:hooks` in your clone (opt-in per clone, never versioned) | each developer | manual, per clone |
+| 2 | Forge → Settings → Branches → add a branch protection rule for `main` → **Require status checks to pass before merging** → select the `Full gate` job of `Tests` (`.github/workflows/tests.yml`) | owner | manual, forge-side — not executable from this repository |
+| 3 | After a new push to a PR: re-ask the gate (remove/re-add `ci:full`, re-run, or re-dispatch with the `pr` input) — a later push never re-triggers it | PR author | manual, per push |
+| 4 | Merge only with the `Full gate` check green at the head being merged | owner | enforce via step 2 |
+
+Checklist evidence: the README hook note is the command surface
+(`rg "setup:hooks" README.md` exits 0, `## Two-speed testing (opt-in
+pre-push hook)`), and the workflow contract suite
+`test/tests-workflow.test.ts` pins the `Full gate` job name the
+branch-protection rule selects. The branch-protection rule itself is a
+forge setting: this unit documents and evidences it, it does not change it
+(non-goal: "The owner's manual branch-protection step is the owner's").
 
 ## Triaged steps
 
@@ -772,6 +795,29 @@ One entry per step taken. Format exactly:
 2026-12-26 23:10 — leg 13 (P13): the opt-in blocking `pre-push` hook landed — the two-speed policy's local half. `scripts/setup-hooks.ts` carries the whole gate in ONE implementation (`runPrePushHook`): merge-base against `main` (or `origin/main`), affected tests through `bun test --changed=<merge-base>`, then the typecheck gate; the installed `.git/hooks/pre-push` is a marker-carrying shim that `exec`s `scripts/setup-hooks.ts run --base main`, so a shell copy of the rules cannot drift from the contract suite. `bun run setup:hooks` installs (executable 0755, idempotent refresh), `--check` reports, a foreign hook is never overwritten (exit 1), outside a repository exit 2 with nothing written, and a missing base branch refuses at exit 2 instead of silently running the full suite. `package.json` gains `setup:hooks`; README documents the hook and its exit codes beside the verify block. RED-first contract suite `test/setup-hooks.test.ts` (16 pass / 43 expect) over scratch git repositories: green affected test passes, red affected test blocks (exit 1), red typecheck blocks (exit 1), an untouched tree is a pass with zero files, foreign-hook guard, installer CLI exit codes. Probes reverted: neutering the typecheck gate flipped 2 rows; neutering the foreign-hook guard flipped 2 rows. Measured duration GAP, recorded honestly: the hook run is 33.05/34.73/33.88 s vs the <10 s clean-clone target — `bun test --changed` selects 33 of 60 files on this branch (20.7-27.5 s; 41 changed test files) plus 6.1-7.4 s of `tsc` (`bun check` alone is ~36 s and is replaced by the local tsc path inside the hook); an untouched clone is 0 files / 0 tests in well under a second. Checks: `bun run check` exit 0 — 869 pass / 0 fail, 3233 expect(), 60 files, coverage-gate: PASS (lines 85.18% 12822/15053, functions 85.81% 1064/1240 vs 85.00% gate), no type errors in 243 files; `bun run tools/doc-sweeps.ts` exit 0 (20 rows); `bun fmt --check` clean on the five P13 files → SPEC evidence rows AC10 hook / AC10 hook duration / AC10 gate (P13), O11 → verified (hook half) — next: P14 (`tests.yml`).
 
 2026-12-26 23:40 — leg 14 (P14): the on-demand full gate landed — `.github/workflows/tests.yml`, the two-speed policy's CI half. Triggers are two and both explicit: `pull_request: types: [labeled]` (the applied label is the whole activation) and `workflow_dispatch` with a required `pr` string input; there is NO `push` trigger and no unattended `synchronize` type, so an ordinary push or PR costs zero minutes. The job-level guard admits only `github.event.action == 'labeled' && github.event.label.name == 'ci:full'` or `github.event_name == 'workflow_dispatch' && inputs.pr != ''` — an equality on the activation label, never a loose `contains()`. The gate itself is the whole gate and nothing narrower: `bun install --frozen-lockfile` → `bun run check` (suite + coverage gate at the current 0.85/0.85 + typecheck) → `bun run tools/doc-sweeps.ts`; no `--changed` narrowing anywhere. Concurrency is per PR (`tests-${{ github.event.pull_request.number || inputs.pr }}`) with `cancel-in-progress: true`, so a refresh cancels the in-flight run instead of stacking one; permissions are `contents: read`. The workflow file documents its own refresh path (remove and re-add `ci:full`, re-run, re-dispatch) and the new-push behavior (a later push does not re-trigger the gate — ask again), which is the AC10 clause that keeps an on-demand gate from being a silent no-run policy. The README two-speed section gains the CI paragraph; fragment `.changesets/2026-12-26-feature-on-demand-tests-gate.md` (type: feature, issue 25) covers the workflow + README note. RED-first contract suite `test/tests-workflow.test.ts` (11 pass / 40 expect) parses the yaml with `Bun.YAML.parse` and asserts the parsed tree, not the file text (the text is read only for the documentation row); probes reverted: adding a `push:` trigger flipped 1 row, loosening the label guard to `contains(...)` flipped 1 row. Checks: `bun run check` exit 0 — 880 pass / 0 fail, 3,273 expect(), 61 files, coverage-gate: PASS (lines 85.11% 12869/15120, functions 85.81% 1064/1240 vs 85.00% gate), no type errors in 244 files; `bun run tools/doc-sweeps.ts` exit 0 (20 rows, `doc-sweeps: PASS` — the README row still holds with the CI paragraph added); `bun fmt --check` clean on the four P14 files; suite duration 49.80 s; test lines 20,999 → 21,214 (+215), 60 → 61 files → SPEC evidence rows AC10 tests.yml (P14) / AC10 gate (P14), O11 → verified (both halves) — next: P15 (adoption checklist + branch-protection step).
+
+2026-12-26 23:59 — leg 15 (P15): the adoption checklist landed in this doc as
+  `## Adoption checklist (owner's manual step)` and the README two-speed
+  section states the required-check dependency beside the hook note. The
+  checklist names the four steps: `bun run setup:hooks` per clone (opt-in,
+  never versioned), the owner's forge-side branch-protection rule on `main`
+  requiring the `Full gate` job of `.github/workflows/tests.yml`, the per-push
+  re-ask behavior (a later push never re-triggers the gate), and the merge
+  rule (merge only with `Full gate` green at the head being merged) — the
+  branch-protection rule itself is the owner's manual act, documented and
+  evidenced here, never executed from this repository. The `Full gate` job
+  name the rule selects is already pinned by `test/tests-workflow.test.ts`
+  (`jobs.gate.name`), so the checklist is checkable rather than prose. P15
+  validator pair: `rg "setup:hooks" README.md` exits 0 and `rg "^## "` over
+  this doc lists `## Adoption checklist (owner's manual step)`. Checks:
+  `bun run check` exit 0 — 880 pass / 0 fail, 3,273 expect(), 61 files,
+  coverage-gate: PASS (lines 85.11% 12869/15120, functions 85.81% 1064/1240
+  vs 85.00% gate), no type errors in 244 files; `bun run tools/doc-sweeps.ts`
+  exit 0 (20 rows, `doc-sweeps: PASS`); `bun fmt --check` clean on README.md
+  and this doc; `unit-doc validate` ok:true (0 violations); `phase-lint` PASS
+  (fingerprint 262d4a11…). Evidence rows `AC11 adoption checklist (P15)` /
+  `AC11 gate (P15)`; O12 records the checklist half done and the close-out
+  ladder half pending P16 — next: P16 (coherence review + close-out ladder).
 ## Next
 
 The closing `→ Next:` block is the lane's chat output, not a stored section:

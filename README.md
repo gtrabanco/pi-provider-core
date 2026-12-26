@@ -196,6 +196,13 @@ label the PR `ci:full` or dispatch the workflow with its `pr` input. It runs
 `cancel-in-progress`, and it never reacts to a new push — ask again after one
 (remove/re-add the label, re-run, or re-dispatch).
 
+The required check is the merge guarantee, the hook is only the local loop:
+the owner's branch-protection rule on `main` must require the `Full gate` job
+of this workflow before merging (forge-side setting, documented in the unit doc
+as `## Adoption checklist (owner's manual step)`). A clone that skips
+`bun run setup:hooks` still gates at merge time; a clone that installs it
+gates locally first.
+
 ## Release freshness (soft guard)
 
 ```bash
