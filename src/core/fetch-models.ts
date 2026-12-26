@@ -338,7 +338,10 @@ export function measuredPinFor(
   }
   const pins = adapter.measuredPins;
   if (!pins) return undefined;
-  const raw = pins instanceof Map ? pins.get(modelId) : (pins as Record<string, unknown>)[modelId];
+  const raw =
+    pins instanceof Map
+      ? pins.get(modelId)
+      : (pins as Record<string, unknown>)[modelId];
   return isMeasuredPin(raw) ? { ...raw } : undefined;
 }
 

@@ -32,7 +32,8 @@ export interface CatalogAdapter {
    * boundary it does not enforce, and the provider's own measurement wins over
    * the wire. A provider installs its own table; the core carries none.
    */
-  measuredPins?: ReadonlyMap<string, unknown> | Readonly<Record<string, unknown>>;
+  measuredPins?:
+    ReadonlyMap<string, unknown> | Readonly<Record<string, unknown>>;
 }
 
 /** The installed adapter. */

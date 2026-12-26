@@ -18,13 +18,18 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { clearCatalogAdapter, setCatalogAdapter } from "../src/core/catalog-registry.ts";
+import {
+  clearCatalogAdapter,
+  setCatalogAdapter,
+} from "../src/core/catalog-registry.ts";
 import { measuredPinFor } from "../src/core/fetch-models.ts";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
 
 function coreSources(): string[] {
-  return [...new Bun.Glob("*.ts").scanSync(join(REPO_ROOT, "src", "core"))].sort();
+  return [
+    ...new Bun.Glob("*.ts").scanSync(join(REPO_ROOT, "src", "core")),
+  ].sort();
 }
 
 describe("measured pins are provider data (AC10)", () => {
