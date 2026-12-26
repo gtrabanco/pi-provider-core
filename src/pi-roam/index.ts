@@ -189,3 +189,16 @@ export {
   type WidgetPromptOptions,
   type WidgetPromptSection,
 } from "./prompt-section.ts";
+export {
+  applyOverrides,
+  deriveTwins,
+  generateCatalog,
+  parseCatalogSource,
+  validateCatalog,
+  type CatalogOverride,
+  type CatalogProblem,
+  type CatalogSnapshotEntry,
+  type CatalogValidation,
+  type CatalogValidationOptions,
+  type GenerateCatalogInput,
+} from "./catalog-tooling.ts";

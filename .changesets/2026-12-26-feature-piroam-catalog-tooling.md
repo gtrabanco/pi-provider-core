@@ -1,0 +1,6 @@
+---
+type: feature
+issue: 12
+---
+
+`./pi-roam` gana el tooling de catálogo (AC8): `src/pi-roam/catalog-tooling.ts` genera y valida el par snapshot + overrides con el que un proveedor publica sus modelos. `applyOverrides(snapshot, overrides)` pliega la tabla de overrides sobre el snapshot (campo declarado sustituido uno a uno, id nuevo entra como entrada completa, campo que la entrada no declara se rechaza en vez de adivinarse); `deriveTwins(overrides, twinBases)` copia los campos de capacidad de la entrada base a su gemela dejando los propios (`name`, `note`, claves de transporte) intactos y rechaza una base desconocida; `validateCatalog(snapshot, overrides, { fields })` devuelve un veredicto `{ ok, problems }` con código estable (`missing-field`, `orphan-override`, `no-provenance`, `duplicate-id`) sin lanzar nunca; `generateCatalog(input)` emite el texto del módulo snapshot — byte a byte estable para la misma entrada, con cabecera, ids en orden de override y negándose a emitir un catálogo que no valide; `parseCatalogSource(source, name?)` lee una fuente emitida de vuelta a entradas. Todo llega inyectado (campos, tabla, bases gemelas, nombre de export, cabecera): el módulo no nombra proveedor ni dato de catálogo y se importa sin resolver ningún `@earendil-works/*`.
