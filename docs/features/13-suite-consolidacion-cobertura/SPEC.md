@@ -395,6 +395,7 @@ re-focus).
 | RED (P1) | `bun test test/coverage-entry.test.ts` (entry pin pointing at a renamed core entry) | exit 1 · 9 pass / 1 fail | the entry pin fails to resolve its module — the suite is load-bearing, not vacuous | leg 1 (P1) |
 | AC1 entry | `bun test test/coverage-entry.test.ts` | exit 0 · 10 pass / 0 fail · 14 expect() calls | four entrypoints import (./, ./core, ./pi, ./pi-roam) · every module of src/core (60), src/pi (2), src/pi-roam (20) imports · lazy mid-convo set (mid-convo-system, host-lazy, pi-ai-loader) and both widget doors resolve | leg 1 (P1) |
 | AC1 gate | `bun run check` | exit 0 · 411 pass / 0 fail · 1831 expect() calls · no type errors in 218 files | suite 41 files green with the entry suite added; coverage block lands in P2 | leg 1 (P1) |
+| AC1 gate probe (P2, BLOCKED) | `bun test` with `coverage = true` + `coverageThreshold = { lines = 0.55 }` (bun 1.5.1-canary.1) | exit 1 · 411 pass / 0 fail · All files 57.75% funcs / 58.01% lines | the object form exits 1 with the `lines` key alone at ANY value (0.0 included, 100% measured lines) and with two keys is enforced per file — 23 files sit at 0.00% functions so no threshold > 0 can pass | leg 2 (P2, blocked) |
 
 ## Triaged steps
 
@@ -456,6 +457,15 @@ One entry per step taken. Format exactly:
   pin (9 pass / 1 fail); GREEN 10 pass / 0 fail, 14 expect() calls —
   `bun run check` exit 0, 411 pass, no type errors in 218 files — next: P2
   (bunfig coverage block at lines=0.55).
+- 2026-12-26 21:40 — leg 2 (P2): coverage gate probed live and NOT shipped —
+  bun 1.5.1-canary.1's `coverageThreshold` object form exits 1 whenever the
+  `lines` key is present at any value (0.0 included, 100% measured lines),
+  single-key objects exit 1 for both keys, and the two-key object enforces
+  **per file** so the 23 files at 0.00% functions / lowest line 1.46% make
+  every threshold > 0 red on this tree (aggregate 57.75% funcs / 58.01%
+  lines is irrelevant to the gate). `coverage = true` alone exits 0.
+  bunfig.toml left unchanged; blocker raised as a Needs-help state —
+  next: owner decision on the gate shape (see relay status.md).
 
 ## Next
 
