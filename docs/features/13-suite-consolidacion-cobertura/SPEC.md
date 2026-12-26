@@ -373,7 +373,7 @@ re-focus).
 
 | obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| O1 | AC1 | coverage entry imports every public module incl. the lazy mid-convo set; gate measures the real surface | P1 | RED→GREEN entry suite | execute-phase | `bun test test/coverage-entry.test.ts` exit 0 | suite output in Evidence row | planned |
+| O1 | AC1 | coverage entry imports every public module incl. the lazy mid-convo set; gate measures the real surface | P1 | RED→GREEN entry suite | execute-phase | `bun test test/coverage-entry.test.ts` exit 0 | suite output in Evidence row | verified |
 | O2 | AC1 | bunfig gate at lines=0.55 green from day one over the measured 56.75% | P2 | bunfig coverage block | execute-phase | `bun test` exit 0 with coverage table | gate output in Evidence row | planned |
 | O3 | AC2 | helpers own the shared fixtures; later suites consume them, no duplicate fixtures | P3 | test/helpers/ builders | execute-phase | helpers import + consumer suites green | suite output | planned |
 | O4 | AC3 | wave 1 merge reorganizes only — every former assertion still runs | P4 | suite merge | execute-phase | merged suite + `bun run check` green; assertion count reconciled | before/after duration pair | planned |
@@ -389,6 +389,12 @@ re-focus).
 ## Evidence
 
 (One row per AC at execution: `| AC | command | exit/digest | output ≤2 lines | verified-by |` — filled by the legs.)
+
+| AC | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
+| --- | --- | --- | --- | --- |
+| RED (P1) | `bun test test/coverage-entry.test.ts` (entry pin pointing at a renamed core entry) | exit 1 · 9 pass / 1 fail | the entry pin fails to resolve its module — the suite is load-bearing, not vacuous | leg 1 (P1) |
+| AC1 entry | `bun test test/coverage-entry.test.ts` | exit 0 · 10 pass / 0 fail · 14 expect() calls | four entrypoints import (./, ./core, ./pi, ./pi-roam) · every module of src/core (60), src/pi (2), src/pi-roam (20) imports · lazy mid-convo set (mid-convo-system, host-lazy, pi-ai-loader) and both widget doors resolve | leg 1 (P1) |
+| AC1 gate | `bun run check` | exit 0 · 411 pass / 0 fail · 1831 expect() calls · no type errors in 218 files | suite 41 files green with the entry suite added; coverage block lands in P2 | leg 1 (P1) |
 
 ## Triaged steps
 
@@ -440,6 +446,16 @@ One entry per step taken. Format exactly:
   unit 09/12 precedent) — next: leg 1 dispatched
   (session 01a2b39a, deepseek-flash cheap tier),
   conductor awaits leg reports; next leg after P1 = P2.
+- 2026-12-26 20:10 — leg 1 (P1): RED-first
+  `test/coverage-entry.test.ts` — dynamic import of the four published
+  entrypoints (./ · ./core · ./pi · ./pi-roam) plus every module of
+  `src/core/*.ts` (60), `src/pi/*.ts` (2) and `src/pi-roam/*.ts{,x}` (20),
+  the lazy mid-convo set (mid-convo-system · host-lazy · pi-ai-loader) and
+  the two widget doors (`loadWidgetGallery` · `loadAnswerFoot`); the
+  `./pi-roam` namespace shield re-pinned. RED observed with a renamed entry
+  pin (9 pass / 1 fail); GREEN 10 pass / 0 fail, 14 expect() calls —
+  `bun run check` exit 0, 411 pass, no type errors in 218 files — next: P2
+  (bunfig coverage block at lines=0.55).
 
 ## Next
 
