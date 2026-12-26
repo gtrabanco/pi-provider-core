@@ -14,6 +14,11 @@
  *   - sidecar names and log marks derive from the profile, never a vendor
  *     literal;
  *   - the provider packages' env semantics survive byte-for-byte.
+ *
+ * P5 (AC4): the textual half of the identity sweep — the source rows the
+ * behavioral tests below exercise — moved out of `bun test` into
+ * `tools/doc-sweeps.ts`. What stays here is behavioral: activate a profile and
+ * read the sidecar, the log tag, the settings file.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";

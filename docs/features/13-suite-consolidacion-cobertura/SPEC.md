@@ -379,7 +379,7 @@ re-focus).
 | O2 | AC1 | project-level coverage gate green from day one over the measured weighted baseline (38.52% lines / 50.95% functions; D6) | P2 | coverage-gate script + lcov wiring | execute-phase | `bun run coverage-gate` exit 0 with both rows printed, exit 1 below floor, exit 2 on a missing/empty report | gate output in Evidence row | verified |
 | O3 | AC2 | helpers own the shared fixtures; later suites consume them, no duplicate fixtures | P3 | test/helpers/ builders | execute-phase | helpers import + consumer suites green | suite output | verified |
 | O4 | AC3 | wave 1 merge reorganizes only — every former assertion still runs | P4 | suite merge | execute-phase | merged suite + `bun run check` green; assertion count reconciled | before/after duration pair | verified |
-| O5 | AC4 | vendor-sweep guarantees survive the move out of `bun test` (script + CI + close-out invocation) | P5 | tools/doc-sweeps.ts | execute-phase | script exit 0 + suites retired + check green | script output digest | planned |
+| O5 | AC4 | vendor-sweep guarantees survive the move out of `bun test` (script + CI + close-out invocation) | P5 | tools/doc-sweeps.ts | execute-phase | script exit 0 + suites retired + check green | script output digest | verified |
 | O6 | AC5 | widget suites 6→2, DOM isolated from non-DOM; duration not worse than P5 | P6 | widget suite merge | execute-phase | merged suites green + duration pair recorded | duration pair | planned |
 | O7 | AC6 | dummy provider e2e + failure taxonomy under an injected fetch, zero network | P7–P8 | test/dummy-provider/ | execute-phase | dummy suites green | suite output | planned |
 | O8 | AC7 | the nine hollow modules carry behavioral micro-tests with a declared error taxonomy; no happy-path-only suite | P9–P10 | micro-test suites | execute-phase | suites green + taxonomy table in Evidence | suite output + table | planned |
@@ -405,6 +405,9 @@ re-focus).
 | AC3 wave 1 (P4) | `bun test test/profile.test.ts` (merged suite; the two other files removed) | exit 0 · 22 pass / 0 fail · 37 expect() calls | assertion count reconciled 12 + 3 + 7 = 22 tests, 18 + 6 + 13 = 37 expect() calls — every former assertion still runs; the two dropped files are gone (`git rm`); `src/` untouched | leg 4 (P4) |
 | AC3 duration pair (P4) | `bun test <wave 1 files>` before vs after, three runs each | before 2.61 / 2.52 / 3.23 s (3 files) · after 3.31 / 3.07 / 2.95 s (1 file) | no increase beyond host noise: the suite's time is one lazy-import case (~2.8–3.2 s) that dominates both shapes | leg 4 (P4) |
 | AC3 gate (P4) | `bun run check` | exit 0 · 431 pass / 0 fail · 1889 expect() calls · 41 files · no type errors in 220 files | coverage-gate: PASS (lines 38.76% 5637/14545, functions 51.43% 520/1011 vs 38.00% floor); counts unchanged, file count 43 → 41 | leg 4 (P4) |
+| AC4 sweeps (P5) | `bun run tools/doc-sweeps.ts` | exit 0 · 20 rows · 1 summary line | `doc-sweeps: PASS` over the four retired sweeps: 10 core-vendor-marks rows (AC3 named hard marks + seam tolerances), 2 profile-identity-sweep textual rows, 7 unit-12-closeout rows (14 fragments / header docs / README), 2 manifest-contract textual rows (peer pins + retired re-exports); a planted `qdiv0` literal in `src/core/cli.ts` flipped its row to FAIL (`1 of 20 rows`, exit 1), a `typebox` range change flipped the peer row — the script is load-bearing, not vacuous | leg 5 (P5) |
+| AC4 suites retired (P5) | `bun test` | exit 0 · 412 pass / 0 fail · 1755 expect() calls · 39 files | `test/core-vendor-marks.test.ts` (10 tests / 30 expect) and `test/unit-12-closeout.test.ts` (6 tests / 93 expect) `git rm`-ed; `manifest-contract.ts` lost its 3 textual rows (13 → 8 tests, 23 expect), `profile.test.ts` keeps its 22 behavioral tests and the textual half is gone; tests 431 → 412, expect 1889 → 1755, files 41 → 39; the `pi-roam-vendor-freedom` seam row now reads the script's `SEAM_FILES` (7 pass / 306 expect) | leg 5 (P5) |
+| AC4 gate (P5) | `bun run check` | exit 0 · 412 pass / 0 fail · 1755 expect() calls · 39 files · no type errors in 219 files | coverage-gate: PASS (lines 38.76% 5637/14545, functions 51.43% 520/1011 vs 38.00% floor); four consecutive runs green, total test lines 10,665 → 10,339 (−326) while the documentary rows keep running in `tools/doc-sweeps.ts` | leg 5 (P5) |
 
 ## Triaged steps
 
@@ -525,6 +528,25 @@ One entry per step taken. Format exactly:
   (lines 38.76% 5637/14545, functions 51.43% 520/1011 vs 38.00% floor), no type
   errors in 220 files. Evidence rows `AC3 wave 1 (P4)` / `AC3 duration pair
   (P4)` / `AC3 gate (P4)`, O4 → verified — next: P5 (tools/doc-sweeps.ts).
+- 2026-12-26 19:40 — leg 5 (P5): wave 2 — the four documentary sweeps leave
+  `bun test`. `tools/doc-sweeps.ts` carries all 20 rows the retired suites
+  asserted (10 core-vendor-marks rows with their seam tolerances, 2
+  profile-identity-sweep textual rows, 7 unit-12-closeout rows, 2
+  manifest-contract textual rows); `test/core-vendor-marks.test.ts` and
+  `test/unit-12-closeout.test.ts` are `git rm`-ed, `manifest-contract.ts`
+  keeps its 5 behavioral rows (13 → 8 tests) and `profile.test.ts` its 22
+  behavioral tests — 431 → 412 pass, 1889 → 1755 expect(), 41 → 39 files,
+  test lines 10,665 → 10,339 (−326) while the script keeps the guarantees
+  running. The `pi-roam-vendor-freedom` seam row now reads the script's
+  `SEAM_FILES` instead of the deleted suite. Load-bearing check: a planted
+  `qdiv0` literal in `src/core/cli.ts` flipped its row (`1 of 20 rows`, exit
+  1) and a `typebox` range change flipped the peer row, both reverted.
+  Checks: `bun run tools/doc-sweeps.ts` exit 0 (`doc-sweeps: PASS` over 20
+  rows) · `bun run check` exit 0 — 412 pass / 0 fail, 1755 expect(), 39
+  files, coverage-gate: PASS (lines 38.76% 5637/14545, functions 51.43%
+  520/1011 vs 38.00% floor), no type errors in 219 files, four consecutive
+  runs green. Evidence rows `AC4 sweeps (P5)` / `AC4 suites retired (P5)` /
+  `AC4 gate (P5)`, O5 → verified — next: P6 (wave 3 widget merge).
 
 ## Next
 
