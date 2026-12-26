@@ -101,3 +101,29 @@ gateway limit/` — the same regex both recognizers (`isRequestSizeLimitMessage`
   `working` when the chained hook yields `undefined` (an observer answers
   nothing; pi-ai then sends whatever the hook returned, so the guard must
   return its decision). Both fixes are additive and pinned by AC9.
+- **D8** — 2026-12-26 · leg 3 · review finding (CRITICAL, fix-now) —
+  AC2's user-attachment protection is inert for the shape it exists to
+  protect. `userAttachments(context)` (`src/core/request-size-guard.ts:293`)
+  builds its protected-URL set from transcript `image` parts only
+  (`part.type === "image" && typeof part.data === "string"` →
+  `data:${mimeType};base64,${data}`), while the wire-shape branch prunes on
+  `image_url` parts (`protectedUrls.has(p.image_url.url)`,
+  `request-size-guard.ts:364-370`). The payload the guard prunes is the
+  serialized message list (media as `image_url` parts) and the context it
+  receives carries the same attachment as `image` parts or carries nothing
+  (`shipThroughGuard` passes `context = {}`), so the URL never matches and the
+  guard prunes a genuine user attachment in the ambiguous caption shape.
+  Reproducer: `pruneToolResultMedia(<lookalike wire payload>, {})` → image
+  PRUNED; `<lookalike>, <same messages in wire shape>` → image PRUNED;
+  protection engages only for a mixed shape the guard never receives
+  (context `image` parts + payload `image_url` url for the same bytes).
+  The AC2 pin does not cover it: its fixture attaches the image as a
+  transcript `image` part on a plain `user` message with no caption lead, so
+  it is never a pruning candidate. **Fix (declared for the correction leg)**:
+  build the protected set from the same part shape the wire prune compares —
+  collect `image_url` URLs (`image_url.url`) as well as transcript `image`
+  data — so the ambiguity check holds for the payload the guard actually
+  receives, and add the missing pin (a caption-shaped user attachment in wire
+  shape must survive the first remedy). Rejected: dropping the protection
+  (AC2 requires it), and widening the prune to skip the caption branch
+  (would re-open the wedge for synthesized tool media).

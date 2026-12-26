@@ -344,12 +344,76 @@ One entry per step: `YYYY-MM-DD HH:MM — <what was done> → <commit sha or evi
   (PATCH, issue 1), the docs/LOGS.md session entry, and the api-facts ledger
   entry for the guard + pruning contract. → commit (pending) — next: coherence
   review + close-out ladder (push, PR `Closes #1`, receipt at head, relay check)
+- 2026-12-26 — leg 3 (coherence review, attempt 1 of max 3): whole-relay result
+  read at ac616a5e (branch `feat/09-size-guard-tool-media-pruning`, base
+  `main` @ 729da299), axes code/security/verify/perf, design/a11y/brand/seo
+  skipped (library/SDK) → 1 CRITICAL finding **REVIEW-FAIL**: AC2's
+  user-attachment protection is inert for the wire shape it exists to protect
+  (`userAttachments()` builds its protected set from transcript `image` parts
+  while the wire prune compares `image_url` urls; the guard's context carries
+  the attachment as `image` parts or not at all) — D8, marks R1/V1/G1 recorded
+  in `## Review`. The gate is green at the reviewed head (`bun run check` 233
+  pass / 0 fail, typecheck clean, phase-lint PASS) while the AC2 claim is
+  refuted by the walks. → commit (pending) → next: correction leg (D8 fix +
+  the missing AC2 pin), then review attempt 2 of max 3 + close-out ladder
+
+## Review
+
+- **R1** — 2026-12-26 · R · review-change cycle 1 (attempt 1 of max 3) · HEAD
+  ac616a5e5c39d64858f273234bce2e0e7a19a1be (branch
+  `feat/09-size-guard-tool-media-pruning`; base `main` @ 729da299) · axes
+  code, security, verify, perf · design/a11y/brand/seo skipped (library/SDK,
+  no UI surface) · worktree clean at pass time · acceptance artifact: the
+  unit doc's `## Acceptance criteria` (AC1–AC13) · Findings: 1 CRITICAL routed
+  fix-now, confirmed against the bytes and dispositioned in decisions.md D8 ·
+  Decision: **REVIEW-FAIL**.
+- **V1** — 2026-12-26 · V · FINDING-VERIFY at ac616a5e · candidate → confirmed
+  1, refuted 0: **AC2's user-attachment protection is inert for the shape it
+  exists to protect.** `userAttachments(context)`
+  (`src/core/request-size-guard.ts:293`) builds its protected set from
+  `image` parts ONLY (`part.type === "image" && typeof part.data === "string"`
+  → `data:${mimeType};base64,${data}`), while the wire-shape branch prunes on
+  `image_url` parts (`protectedUrls.has(p.image_url.url)`,
+  `request-size-guard.ts:364-370`). The payload the guard prunes is the
+  SERIALIZED message list, where media are `image_url` parts; the context the
+  guard receives carries the same attachment as an `image` part (or nothing at
+  all: `shipThroughGuard` passes `context = {}`, and `streamSimple(model,
+{ messages }, …)` in the AC9/case passes a context whose media are `image`
+  parts while the payload's are `image_url`). Reproducer:
+  `pruneToolResultMedia(<lookalike wire payload>, {})` → image PRUNED (not
+  protected); `pruneToolResultMedia(<lookalike wire payload>, <same messages
+in wire shape>)` → image PRUNED; protection engages ONLY when the context
+  happens to carry the media as transcript `image` parts AND the payload
+  carries the matching `image_url` url — the one combination the guard never
+  receives in production. The AC2 pin does not cover it: the suite's AC2
+  fixture attaches its image as a transcript `image` part on a plain `user`
+  message WITHOUT the caption lead, so it is never a pruning candidate and
+  the protection is never exercised there. Net: a genuine user attachment in
+  the ambiguous caption shape is pruned by the first remedy, contradicting
+  AC2's "user-attached images survive untouched (the PR #26 protection: the
+  protectedUrls set + adjacency guard)". Reachability is the composed chain:
+  `withRequestSizeGuard` is the only caller (`pruneToolResultMedia(working,
+context)` at `request-size-guard.ts:566`) and the context it knows about is
+  the transcript the caller passed to `streamSimple`.
+- **G1** — 2026-12-26 · G · GATE-RAN | HEAD ac616a5e | `bun run check` | exit 0
+  — 233 pass / 0 fail across 22 files (653 expect() calls); `✓ No type errors
+in 161 files`; `bun fmt --check` flags only the 3 pre-existing docs files
+  (unit 08 decisions/SPEC, docs/pre-spec/2026-12-25-core-completion.md);
+  `unit-doc 09-size-guard-tool-media-pruning validate` → `{"ok": true}`;
+  `phase-lint` → PASS, P1/P2/P3 6/6. The gate is green at the reviewed head —
+  which is not a claim of the ACs: the suite is green while AC2's protection
+  claim is refuted by the walks above (same pattern as unit 08's R1/V1).
 
 ## Next
 
-Planning turn: the triage block lands under Evidence as `### Triaged steps`;
-then the first unfinished phase runs as `/execute-phase
-09-size-guard-tool-media-pruning P1` (tier from the triage block).
+Correction leg: fix the D8 finding (make the protected-set builder read the
+same part shape the wire prune reads — `image_url` urls — so the ambiguous
+caption protection actually holds for the payload the guard receives; the
+context transcript `image` form stays covered), add the pin the AC2 row
+lacks (a caption-shaped user attachment in wire shape must survive the first
+remedy), then review attempt 2 of max 3 in a fresh context and the close-out
+ladder (push, PR `Closes #1`, receipt at head, relay check PASS, `State:
+Complete`).
 
 ## References
 
