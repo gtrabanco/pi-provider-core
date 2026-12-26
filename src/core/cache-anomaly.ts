@@ -294,6 +294,9 @@ export function withCacheAnomalyCapture(
     opts.onPayload = (payload: unknown, model: unknown) => {
       // Keep the reference only: hashing here would cost a full stringify +
       // SHA-256 on every turn for evidence that is written only on a duplicate.
+      // The wrapped hook's return value is forwarded untouched: an inner layer
+      // (the size guard) returns the payload it means to send, and dropping it
+      // would silently ship the un-pruned bytes instead.
       state.payload = { value: payload, sha: undefined };
       if (typeof userOnPayload === "function") {
         return (userOnPayload as (p: unknown, m: unknown) => unknown)(

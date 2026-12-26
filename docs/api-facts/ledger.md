@@ -64,6 +64,29 @@
 - **Drop condition:** upstream `isContextOverflow()` matching the gateway's
   opaque bodies, or a compaction that retries on non-matching 400/524.
 
+# Request-size guard + tool-result media pruning (issue #1, unit 09)
+
+- pi-ai's `onPayload` returns the params to send (`await options?.onPayload?.(params, model)`
+  in `openai-completions.js`, `nextParams` replaces `params` when not undefined).
+  A chained observer hook that answers `undefined` therefore leaves the params
+  pi-ai already built — so a guard that decides to prune MUST return its pruned
+  payload, never the chained hook's `undefined`. Same contract for every
+  wrapper in the chain (`onPayload` chain return values are forwarded).
+- The measured wedge (2026-12-24, sessions 01a2a8d1/01a2a8c0): a session whose
+  request grew past the gateway byte limit fails identically every turn because
+  pi's compaction is token-based and keeps tool-result media; the pruner
+  (`pruneToolResultMedia`, `WITHOUT_MEDIA_LIMIT_MARKER`) replaces already-read
+  tool-result media with a marker before the terminal throw, covering both the
+  transcript shape and the real wire shape (a synthesized `user` message led by
+  "Attached image(s) from tool result:" right after the `tool` message).
+- Recognition: `classifyErrorMessage` carries the additive `size_limit` class
+  keyed on the marker SHAPE (`exceeds <name> gateway limit`), so the historical
+  pre-rename phrase keeps classifying without a vendor literal in `src/core`
+  (vendor-mark sweep, unit 02).
+- **Drop condition:** upstream pi-ai compacting by bytes or pruning tool-result
+  media itself, or a model-metadata `maxRequestBytes` capability (issue #1 Part 6,
+  separate follow-up on the pi side).
+
 # Mid-conversation system repair (issues #58/#59)
 
 - The one opaque generic-400 whose request really carried mid-conversation

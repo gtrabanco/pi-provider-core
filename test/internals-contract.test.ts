@@ -33,6 +33,11 @@ import {
   REASONING_ONLY_STREAM_REASON,
 } from "../src/core/reasoning-only-stream-guard.ts";
 import { createBoundedJsonlSink } from "../src/core/jsonl-sink.ts";
+import {
+  isRequestSizeLimitMessage,
+  requestSizeLimitMarkerText,
+} from "../src/core/request-size-guard.ts";
+import { classifyErrorMessage } from "../src/core/debug-report.ts";
 import { readFileSync } from "node:fs";
 
 /** NaN's measured generic 400 body (issue #7: profile data, not a core constant). */
@@ -161,6 +166,54 @@ describe("reasoning-only marker contract", () => {
         nan_truncation: { reason: REASONING_ONLY_STREAM_REASON },
       }),
     ).toBe(false);
+  });
+});
+
+describe("size-limit recognition contract", () => {
+  test("the active profile's marker recognizes", () => {
+    expect(
+      isRequestSizeLimitMessage(
+        `request ${requestSizeLimitMarkerText()} (10 bytes > 5)`,
+      ),
+    ).toBe(true);
+  });
+
+  test("the pre-rename marker still recognizes on any profile", () => {
+    expect(
+      isRequestSizeLimitMessage(
+        "request exceeds QDivZero gateway limit (4964768 bytes > 4500000)",
+      ),
+    ).toBe(true);
+  });
+
+  test("non-matching and empty messages answer false", () => {
+    expect(isRequestSizeLimitMessage("context window exceeded")).toBe(false);
+    expect(isRequestSizeLimitMessage("rate limit exceeded")).toBe(false);
+    expect(isRequestSizeLimitMessage("exceeds  gateway limit")).toBe(false);
+    expect(isRequestSizeLimitMessage("")).toBe(false);
+    expect(isRequestSizeLimitMessage(undefined)).toBe(false);
+    expect(isRequestSizeLimitMessage(null)).toBe(false);
+  });
+
+  test("classifyErrorMessage maps a marker-bearing message to size_limit", () => {
+    expect(
+      classifyErrorMessage(
+        `request ${requestSizeLimitMarkerText()} (10 bytes > 5)`,
+      ),
+    ).toBe("size_limit");
+    expect(
+      classifyErrorMessage(
+        "request exceeds QDivZero gateway limit (4964768 bytes > 4500000)",
+      ),
+    ).toBe("size_limit");
+    // The other classes keep their meaning.
+    expect(classifyErrorMessage("context window exceeded")).toBe("overflow");
+    expect(classifyErrorMessage("rate limit exceeded")).toBe("rate_limited");
+    expect(
+      classifyErrorMessage("Invalid request. Check your request parameters."),
+    ).toBe("invalid_request");
+    expect(classifyErrorMessage("socket hang up")).toBe("transport");
+    expect(classifyErrorMessage("something else entirely")).toBe("other");
   });
 });
 
