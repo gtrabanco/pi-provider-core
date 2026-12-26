@@ -542,3 +542,27 @@ same action, unpinned, and are outside this unit). Triggers stay
 `pull_request` + `workflow_dispatch` as issue #26 asked (own workflow, no
 push to main); a baseline that drifts on `main` after merge is caught by the
 next PR or a manual dispatch, not by a post-merge push run.
+
+### L3 — parallel `dist/` rebuild race
+
+`bun test` runs test files in parallel and four suites invoke
+`scripts/build.ts` (`publication`, `manifest-contract`, `dual-target`,
+`bundle-runtime`); each build removed `dist/` and `dist-bun/` while another
+file could be importing them (pre-existing between publication and
+manifest-contract; this branch had added two more callers).
+
+Fix in `scripts/build.ts`: a cross-process lock (`.build.lock`, created with
+`O_EXCL`, stale after 30 s, 60 s wait timeout) plus a freshness stamp
+(`.build-stamp.json`: sha256 over `src/**`, `package.json`, both tsconfigs and
+`scripts/build.ts`, plus the bun version). A caller that finds a matching
+stamp and both targets' entries skips and prints `build: up to date (<hash>)`;
+the first caller after a source change holds the lock, rebuilds and writes the
+stamp. Both files are gitignored, so a fresh checkout always builds. `fail()`
+now throws so `finally` releases the lock instead of `process.exit` skipping
+it.
+
+Proof: from a cold tree (no `dist/`, no stamp) three concurrent builds →
+one built (`dist/` 669.2 KB + `dist-bun/` 301.6 KB), two printed
+`build: up to date`, all exit 0, every entry present, lock removed
+(385 ms total). Suite test: two concurrent builds from the fresh state exit
+0 and report fresh; `test/bundle-runtime-contract.test.ts` 3 pass, 42 expects.

@@ -42,14 +42,23 @@
  * a file on disk, or when the Node bundle references a Bun API (the Node
  * runtime has no `Bun` global; a target-conditional branch must disappear in
  * this bundle, never survive as dead code).
+ *
+ * Parallel callers (`bun test` runs files in parallel and several suites call
+ * this build) serialize on `.build.lock` and skip when `.build-stamp.json`
+ * matches the current inputs, so one suite cannot `rm -rf dist/` while
+ * another is importing it (issue #26, L3). The stamp is gitignored: a fresh
+ * checkout always builds.
  */
 
 import {
+  closeSync,
   existsSync,
+  openSync,
   readdirSync,
   readFileSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import { join, relative } from "node:path";
 
@@ -57,6 +66,10 @@ const root = join(import.meta.dir, "..");
 const dist = join(root, "dist");
 const distBun = join(root, "dist-bun");
 const tsc = join(root, "node_modules", ".bin", "tsc");
+const lockPath = join(root, ".build.lock");
+const stampPath = join(root, ".build-stamp.json");
+const LOCK_STALE_MS = 30_000;
+const LOCK_TIMEOUT_MS = 60_000;
 
 const ENTRIES = [
   "index.ts",
@@ -75,9 +88,86 @@ const EXTERNALS = [
   "@earendil-works/*",
 ];
 
+/** Thrown instead of process.exit so `finally` releases the build lock. */
+class BuildFailure extends Error {}
+
 function fail(message: string): never {
-  console.error(`build: ${message}`);
-  process.exit(1);
+  throw new BuildFailure(message);
+}
+
+function acquireBuildLock(): void {
+  const started = Date.now();
+  for (;;) {
+    try {
+      const fd = openSync(lockPath, "wx");
+      closeSync(fd);
+      return;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      try {
+        // A crashed build leaves the marker; after the stale window another
+        // caller may break it and build.
+        if (Date.now() - statSync(lockPath).mtimeMs > LOCK_STALE_MS) {
+          rmSync(lockPath, { force: true });
+          continue;
+        }
+      } catch {
+        continue;
+      }
+      if (Date.now() - started > LOCK_TIMEOUT_MS)
+        fail(`timed out waiting for ${relative(root, lockPath)}`);
+      Bun.sleepSync(20);
+    }
+  }
+}
+
+/** Hash of everything the build output is derived from. */
+function sourceFingerprint(): string {
+  const hasher = new Bun.CryptoHasher("sha256");
+  const files = [
+    "package.json",
+    "tsconfig.json",
+    "tsconfig.build.json",
+    "scripts/build.ts",
+  ];
+  const walk = (dir: string): void => {
+    for (const name of readdirSync(join(root, dir)).sort()) {
+      const rel = join(dir, name);
+      if (statSync(join(root, rel)).isDirectory()) walk(rel);
+      else files.push(rel);
+    }
+  };
+  walk("src");
+  for (const file of files) {
+    hasher.update(file);
+    hasher.update("\0");
+    hasher.update(readFileSync(join(root, file)));
+    hasher.update("\0");
+  }
+  return hasher.digest("hex");
+}
+
+function outputsPresent(): boolean {
+  for (const entry of ENTRY_JS) {
+    if (!existsSync(join(dist, entry))) return false;
+    if (!existsSync(join(distBun, entry))) return false;
+  }
+  return existsSync(join(dist, "index.d.ts"));
+}
+
+function isFresh(fingerprint: string): boolean {
+  if (!existsSync(stampPath) || !outputsPresent()) return false;
+  try {
+    const stamp = JSON.parse(readFileSync(stampPath, "utf8")) as {
+      fingerprint?: string;
+      bun?: string;
+    };
+    return (
+      stamp.fingerprint === fingerprint && stamp.bun === process.versions.bun
+    );
+  } catch {
+    return false;
+  }
 }
 
 function run(argv: string[], what: string): void {
@@ -119,84 +209,115 @@ function dirBytes(dir: string): number {
   return total;
 }
 
-if (!existsSync(tsc)) fail(`missing TypeScript compiler at ${tsc}`);
-for (const dir of [dist, distBun])
-  rmSync(dir, { recursive: true, force: true });
+function main(): void {
+  if (!existsSync(tsc)) fail(`missing TypeScript compiler at ${tsc}`);
+  acquireBuildLock();
+  try {
+    const fingerprint = sourceFingerprint();
+    if (isFresh(fingerprint)) {
+      console.log(`build: up to date (${fingerprint.slice(0, 12)})`);
+      return;
+    }
+    rmSync(stampPath, { force: true });
+    if (!existsSync(tsc)) fail(`missing TypeScript compiler at ${tsc}`);
+    for (const dir of [dist, distBun])
+      rmSync(dir, { recursive: true, force: true });
 
-function bundle(target: "node" | "bun", outdir: string): void {
-  const argv = [
-    process.execPath,
-    "build",
-    ...ENTRIES.map((entry) => join("src", entry)),
-    `--outdir=${relative(root, outdir)}`,
-    `--target=${target}`,
-    "--splitting",
-    "--root=src",
-    "--minify",
-    // Keep original exported function/class names: Function.name is public
-    // and observable (stack traces, logs, consumers). Measured cost of the
-    // flag: +19.4 KB per target JS (+6.7%) — the unit doc, L1.
-    "--keep-names",
-  ];
-  for (const external of EXTERNALS) argv.push(`--external=${external}`);
-  run(argv, `bun build (--target=${target})`);
+    function bundle(target: "node" | "bun", outdir: string): void {
+      const argv = [
+        process.execPath,
+        "build",
+        ...ENTRIES.map((entry) => join("src", entry)),
+        `--outdir=${relative(root, outdir)}`,
+        `--target=${target}`,
+        "--splitting",
+        "--root=src",
+        "--minify",
+        // Keep original exported function/class names: Function.name is public
+        // and observable (stack traces, logs, consumers). Measured cost of the
+        // flag: +19.4 KB per target JS (+6.7%) — the unit doc, L1.
+        "--keep-names",
+      ];
+      for (const external of EXTERNALS) argv.push(`--external=${external}`);
+      run(argv, `bun build (--target=${target})`);
+    }
+
+    const startedBundle = performance.now();
+    bundle("node", dist);
+    bundle("bun", distBun);
+    const bundleMs = performance.now() - startedBundle;
+
+    const startedDeclarations = performance.now();
+    run(
+      [tsc, "-p", join(root, "tsconfig.build.json"), "--emitDeclarationOnly"],
+      "tsc --emitDeclarationOnly",
+    );
+    const declarationsMs = performance.now() - startedDeclarations;
+
+    // Every entry must exist in both targets: a missing file means the export
+    // conditions would resolve a package that cannot be imported.
+    for (const [target, dir] of [
+      ["node", dist],
+      ["bun", distBun],
+    ] as const) {
+      const missing = ENTRY_JS.filter((entry) => !existsSync(join(dir, entry)));
+      if (missing.length > 0)
+        fail(`target ${target} is missing entries: ${missing.join(", ")}`);
+    }
+
+    // A package.json-visible target (main + every exports condition) must resolve
+    // to a file on disk — for `types` that is the declaration, for `node`/`import`
+    // the dist bundle, for `bun` the dist-bun bundle.
+    const pkg = JSON.parse(
+      readFileSync(join(root, "package.json"), "utf8"),
+    ) as {
+      main?: string;
+      exports?: Record<string, unknown>;
+    };
+
+    const targets = new Set<string>();
+    if (typeof pkg.main === "string") targets.add(pkg.main);
+    const collect = (value: unknown): void => {
+      if (typeof value === "string") targets.add(value);
+      else if (value && typeof value === "object")
+        for (const nested of Object.values(value)) collect(nested);
+    };
+    for (const value of Object.values(pkg.exports ?? {})) collect(value);
+
+    const missingTargets = [...targets].filter(
+      (target) => !existsSync(join(root, target)),
+    );
+    if (missingTargets.length > 0)
+      fail(`exports point outside the build: ${missingTargets.join(", ")}`);
+
+    // Node has no `Bun` global: the node target must not even reference a Bun API.
+    // A target-conditional branch has to be gone from this bundle, not dead code.
+    for (const file of jsFiles(dist)) {
+      const source = readFileSync(file, "utf8");
+      const hit = source.match(/\bBun\.[A-Za-z]/);
+      if (hit) fail(`node bundle ${relative(dist, file)} references ${hit[0]}`);
+    }
+
+    console.log(
+      `build: dist/ ${human(dirBytes(dist))} (node), dist-bun/ ${human(dirBytes(distBun))} (bun), declarations ${declarationsMs.toFixed(0)} ms, bundles ${bundleMs.toFixed(0)} ms`,
+    );
+    console.log(`build: ${targets.size} package entry targets resolve`);
+    writeFileSync(
+      stampPath,
+      `${JSON.stringify({ fingerprint, bun: process.versions.bun })}\n`,
+    );
+  } finally {
+    rmSync(lockPath, { force: true });
+  }
 }
 
-const startedBundle = performance.now();
-bundle("node", dist);
-bundle("bun", distBun);
-const bundleMs = performance.now() - startedBundle;
-
-const startedDeclarations = performance.now();
-run(
-  [tsc, "-p", join(root, "tsconfig.build.json"), "--emitDeclarationOnly"],
-  "tsc --emitDeclarationOnly",
-);
-const declarationsMs = performance.now() - startedDeclarations;
-
-// Every entry must exist in both targets: a missing file means the export
-// conditions would resolve a package that cannot be imported.
-for (const [target, dir] of [
-  ["node", dist],
-  ["bun", distBun],
-] as const) {
-  const missing = ENTRY_JS.filter((entry) => !existsSync(join(dir, entry)));
-  if (missing.length > 0)
-    fail(`target ${target} is missing entries: ${missing.join(", ")}`);
+try {
+  main();
+} catch (error) {
+  if (error instanceof BuildFailure) {
+    console.error(`build: ${error.message}`);
+    process.exitCode = 1;
+  } else {
+    throw error;
+  }
 }
-
-// A package.json-visible target (main + every exports condition) must resolve
-// to a file on disk — for `types` that is the declaration, for `node`/`import`
-// the dist bundle, for `bun` the dist-bun bundle.
-const pkg = (await Bun.file(join(root, "package.json")).json()) as {
-  main?: string;
-  exports?: Record<string, unknown>;
-};
-
-const targets = new Set<string>();
-if (typeof pkg.main === "string") targets.add(pkg.main);
-const collect = (value: unknown): void => {
-  if (typeof value === "string") targets.add(value);
-  else if (value && typeof value === "object")
-    for (const nested of Object.values(value)) collect(nested);
-};
-for (const value of Object.values(pkg.exports ?? {})) collect(value);
-
-const missingTargets = [...targets].filter(
-  (target) => !existsSync(join(root, target)),
-);
-if (missingTargets.length > 0)
-  fail(`exports point outside the build: ${missingTargets.join(", ")}`);
-
-// Node has no `Bun` global: the node target must not even reference a Bun API.
-// A target-conditional branch has to be gone from this bundle, not dead code.
-for (const file of jsFiles(dist)) {
-  const source = readFileSync(file, "utf8");
-  const hit = source.match(/\bBun\.[A-Za-z]/);
-  if (hit) fail(`node bundle ${relative(dist, file)} references ${hit[0]}`);
-}
-
-console.log(
-  `build: dist/ ${human(dirBytes(dist))} (node), dist-bun/ ${human(dirBytes(distBun))} (bun), declarations ${declarationsMs.toFixed(0)} ms, bundles ${bundleMs.toFixed(0)} ms`,
-);
-console.log(`build: ${targets.size} package entry targets resolve`);

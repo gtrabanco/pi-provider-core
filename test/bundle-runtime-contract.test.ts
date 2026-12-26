@@ -26,7 +26,7 @@
  */
 
 import { beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -174,6 +174,34 @@ describe("built bundle runtime contract (#26 H1)", () => {
     const probe = runProbe("bun", resolve(DIST_BUN, "index.js"));
     expect(probe.runtime).toBe("bun");
     expectWellFormed(probe);
+  }, 60_000);
+
+  test("concurrent builds serialize and a fresh build is a no-op", async () => {
+    // `bun test` runs files in parallel and four suites call the build: the
+    // lock serializes them and the freshness stamp makes later callers skip
+    // instead of `rm -rf dist/` under another suite's feet (issue #26, L3).
+    const spawnBuild = () =>
+      Bun.spawn([process.execPath, "run", "scripts/build.ts"], {
+        cwd: REPO_ROOT,
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+    const first = spawnBuild();
+    const second = spawnBuild();
+    const codes = await Promise.all([first.exited, second.exited]);
+    expect(codes).toEqual([0, 0]);
+    const outputs = [
+      await new Response(first.stdout).text(),
+      await new Response(second.stdout).text(),
+    ];
+    // beforeAll already built: neither caller rebuilds, both report fresh or
+    // (if the stamp was missing) one builds and the other waits then skips.
+    for (const output of outputs) {
+      expect(output).toMatch(/build: (up to date|dist\/)/);
+    }
+    expect(outputs.some((output) => output.includes("up to date"))).toBe(true);
+    expect(existsSync(resolve(DIST_NODE, "index.js"))).toBe(true);
+    expect(existsSync(resolve(DIST_BUN, "index.js"))).toBe(true);
   }, 60_000);
 
   test("node bundle (dist/) reports the real attribution and version", () => {
