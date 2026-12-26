@@ -55,3 +55,17 @@ export {
   type WorkerHarnessPart,
   type WorkerPromptSection,
 } from "./worker-facet.ts";
+export {
+  authorizeRequest,
+  connectionPatchGuard,
+  defineRoamServerFacet,
+  hasCredentialKey,
+  modelsRefreshedAtOf,
+  modelRowsConstant,
+  providerInfo,
+  sortedModelRows,
+  type RoamConnectionPatch,
+  type RoamCredentialRow,
+  type RoamModelRow,
+  type RoamSecretsHandle,
+} from "./server-facet.ts";

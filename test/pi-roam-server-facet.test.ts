@@ -129,9 +129,8 @@ describe("the server facet answers the plugin's server facet input (AC3)", () =>
   test("the facet input is named <plugin>.server and carries the contract's values", async () => {
     const { defineModelProviderContract } =
       await import("../src/pi-roam/index.ts");
-    const { defineRoamServerFacet } = await import(
-      "../src/pi-roam/server-facet.ts"
-    );
+    const { defineRoamServerFacet } =
+      await import("../src/pi-roam/server-facet.ts");
     const contract = defineModelProviderContract(IDENTITY);
     const recorder = recordingHost();
     const facetInput = defineRoamServerFacet(
@@ -158,9 +157,8 @@ describe("the server facet answers the plugin's server facet input (AC3)", () =>
   test("a server facet refuses a contract that is not the profile's own kind", async () => {
     const { defineModelProviderContract } =
       await import("../src/pi-roam/index.ts");
-    const { defineRoamServerFacet } = await import(
-      "../src/pi-roam/server-facet.ts"
-    );
+    const { defineRoamServerFacet } =
+      await import("../src/pi-roam/server-facet.ts");
     const foreign = defineModelProviderContract({
       providerId: "globex",
       providerName: "Globex",
@@ -185,9 +183,8 @@ describe("the model rows come from the declared catalogue (AC3)", () => {
   });
 
   test("modelRowsConstant answers the whole list with no page behind", async () => {
-    const { modelRowsConstant, sortedModelRows } = await import(
-      "../src/pi-roam/server-facet.ts"
-    );
+    const { modelRowsConstant, sortedModelRows } =
+      await import("../src/pi-roam/server-facet.ts");
     const list = modelRowsConstant(sortedModelRows(CATALOG));
     expect(list.moreAfter).toBe(false);
     expect(list.rows.length).toBe(3);
@@ -204,10 +201,11 @@ describe("the model rows come from the declared catalogue (AC3)", () => {
 
 describe("the connection is https-validated and the api choice recorded (AC3)", () => {
   test("setConnection refuses an http address and keeps the stored one", async () => {
-    const { connectionPatchGuard } = await import(
-      "../src/pi-roam/server-facet.ts"
-    );
-    const refused = connectionPatchGuard({ baseUrl: "http://api.acme.test/v1" });
+    const { connectionPatchGuard } =
+      await import("../src/pi-roam/server-facet.ts");
+    const refused = connectionPatchGuard({
+      baseUrl: "http://api.acme.test/v1",
+    });
     expect(refused).toBeDefined();
     expect(String(refused)).toMatch(/https/);
     const accepted = connectionPatchGuard({
@@ -217,23 +215,18 @@ describe("the connection is https-validated and the api choice recorded (AC3)", 
   });
 
   test("setConnection accepts an api choice and refuses an unknown one", async () => {
-    const { connectionPatchGuard } = await import(
-      "../src/pi-roam/server-facet.ts"
-    );
+    const { connectionPatchGuard } =
+      await import("../src/pi-roam/server-facet.ts");
+    expect(connectionPatchGuard({ api: "openai-responses" })).toBeUndefined();
     expect(
-      connectionPatchGuard({ api: "openai-responses" }),
-    ).toBeUndefined();
-    expect(String(connectionPatchGuard({ api: "openai-chat" as never }))).toMatch(
-      /api/i,
-    );
+      String(connectionPatchGuard({ api: "openai-chat" as never })),
+    ).toMatch(/api/i);
   });
 });
 
 describe("the credential and one request's auth (AC3)", () => {
   test("authorize refuses a thing with no stored key", async () => {
-    const { authorizeRequest } = await import(
-      "../src/pi-roam/server-facet.ts"
-    );
+    const { authorizeRequest } = await import("../src/pi-roam/server-facet.ts");
     const ctx = {
       get: () => Promise.resolve({}),
     };
@@ -243,9 +236,7 @@ describe("the credential and one request's auth (AC3)", () => {
   });
 
   test("authorize reads the key from Secrets inside the call and zeroes the bytes", async () => {
-    const { authorizeRequest } = await import(
-      "../src/pi-roam/server-facet.ts"
-    );
+    const { authorizeRequest } = await import("../src/pi-roam/server-facet.ts");
     const bytes = new TextEncoder().encode(
       JSON.stringify({ apiKey: "sk-acme-test" }),
     );
@@ -283,9 +274,8 @@ describe("the contract members answer from the identity and the sign-in state (A
   });
 
   test("modelsRefreshedAtOf answers the three contract states", async () => {
-    const { modelsRefreshedAtOf } = await import(
-      "../src/pi-roam/server-facet.ts"
-    );
+    const { modelsRefreshedAtOf } =
+      await import("../src/pi-roam/server-facet.ts");
     expect(modelsRefreshedAtOf({ at: 0 }, false)).toEqual({ kind: "none" });
     expect(modelsRefreshedAtOf({ at: 0 }, true)).toEqual({ kind: "never" });
     expect(modelsRefreshedAtOf({ at: 1234 }, true)).toEqual({
