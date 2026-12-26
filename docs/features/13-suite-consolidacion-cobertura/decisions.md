@@ -112,3 +112,21 @@ Decision: none
   gate run as producer), then a fresh review attempt 2 within the 3-attempt
   budget, then the close-out ladder. The two AC9 test-code/duration GAPS and
   the AC10 hook-duration GAP stay recorded as gaps, not green.
+- **D8** — 2026-12-26 · C · correction — **F1–F11 folded (commit 8ba9770d);
+  review attempt 2 is the next gate.** The correction leg implemented every
+  row as a real repair, not a test-appeasing patch: the selective pre-push
+  run is coverage-off through a throwaway bunfig that keeps the repo's
+  `preload` lines and sets `coverage = false` (the alternative — a committed
+  `bunfig.hook.toml` — was rejected because a `--config` file's relative
+  `preload` entries resolve against the config file's own directory, so a
+  copy outside the tree breaks the preloads); the hooks dir resolves through
+  `git rev-parse --git-path hooks` (one resolution for install, `--check`
+  and diagnostics); the AC5 duration pair is recorded as NOT met rather
+  than smoothed; the `localTsc` branch is exercised by a stub compiler that
+  records its argv (no real second compiler run); the hook suite reuses one
+  scratch repo reset per row (2.7–3.0 s vs 9.03 s). F4/F10 are evidence
+  corrections re-measured with the cited commands. Recorded gaps (AC9
+  test-code share 79.1%, AC9 suite duration, AC10 hook duration) stay
+  recorded as gaps. The gate-receipt producer stays degraded (the repo has
+  no `scripts/local-gate.ts` handshake — its gate is `bun run check` per
+  AGENTS.md; the receipt is not fabricated).

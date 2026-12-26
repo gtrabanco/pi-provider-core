@@ -829,6 +829,41 @@ One entry per step taken. Format exactly:
   (fingerprint 262d4a11…). Evidence rows `AC11 adoption checklist (P15)` /
   `AC11 gate (P15)`; O12 records the checklist half done and the close-out
   ladder half pending P16 — next: P16 (coherence review + close-out ladder).
+- 2026-12-26 — leg 17 (P16 correction pass): the 11 fix-now rows of review
+  attempt 1 (R1, D7) are folded (commit 8ba9770d). F1: the selective
+  pre-push run is coverage-off — `runAffectedTests` writes a throwaway
+  bunfig that keeps the repo's `preload` lines and sets `coverage = false`,
+  and hands it to `bun --config <file> test --changed=<sha>` (verified: the
+  hook run at this head printed no coverage table and left
+  `coverage/lcov.info` untouched; a new row proves the old behaviour would
+  fail). F2: the hooks dir resolves through `git rev-parse --git-path hooks`
+  in install, `--check` and diagnostics — a linked worktree installs
+  instead of throwing ENOTDIR (scratch-worktree row added). F3:
+  `guardableApi` forwards `streamOptions.signal` and the row asserts the real
+  `timed out: idle` rejection; the false P9 measured fact in this doc is
+  corrected. F4: the four AC5 evidence rows are in the table — and the
+  duration pair is stated honestly: the merged pair's high end (4.79 s)
+  exceeds the pre-merge ceiling (2.45 s), so the "not increased" clause is
+  recorded as NOT met, not smoothed. F5: the workflow contract pins the lone
+  job key `gate` and its `Full gate` job name the branch protection
+  selects. F6: the 0.85 default boundary is pinned (84% fails / 86% passes /
+  threshold row printed). F7: the `localTsc` branch runs through a stub
+  `node_modules/typescript/bin/tsc` that records its argv. F8: scratch dirs
+  are tracked and removed in `afterAll`/`afterEach` (0 new `/tmp` entries
+  across the three suites after the fix, 255 before). F9: the four dead
+  exports are deleted. F10: the five contradicted counts are re-measured and
+  corrected (coverage-gate 9/24, doc-sweeps unit-12-closeout 6,
+  manifest-contract 5/12, dummy-provider failure 78 expect, public-surface
+  8 expect) plus the AC5 pair citation. F11: the hook suite reuses one
+  scratch repo — 19 tests in 2.7–3.0 s vs 16 in 9.03 s. Checks:
+  `bun run check` exit 0 — 885 pass / 0 fail, 3,291 expect(), 61 files,
+  coverage-gate PASS (lines 85.29% 12929/15158, functions 85.94%
+  1070/1245 vs 85.00% gate), no type errors in 244 files; `bun run
+  tools/doc-sweeps.ts` exit 0 (`doc-sweeps: PASS`, 20 rows); `bun fmt`
+  clean on the changed suites and `scripts/setup-hooks.ts`. Evidence rows
+  updated in place (AC1 gate tests, AC4 sweeps, AC5 ×4, AC6 failure paths,
+  AC8 release surface, AC10 hook, AC10 tests.yml, AC9 duration citation).
+  O12 stays `planned` — the close-out ladder is still owed.
 
 ## Review
 
@@ -951,6 +986,18 @@ F2 (scratch-worktree `ENOTDIR`), F3 (signal-forwarding probe rejects with
 files; suite 18.22 s; `bun run tools/doc-sweeps.ts` exit 0 (20 rows,
 `doc-sweeps: PASS`). The gate is green at the reviewed head — which does not
 refute F1–F11, all of which sit in the delivery's test/evidence surface.
+
+**C1** — 2026-12-26 · C · correction pass (leg 17) at HEAD 8ba9770d · rows
+folded: F1–F11 all closed in one commit (see the progress-log entry above).
+Re-verified by the project gate: `bun run check` exit 0 — 885 pass / 0 fail,
+3,291 expect(), 61 files; coverage-gate: PASS (lines 85.29% 12929/15158,
+functions 85.94% 1070/1245 vs 85.00% gate); no type errors in 244 files; `bun
+run tools/doc-sweeps.ts` exit 0 (20 rows, `doc-sweeps: PASS`). F1 re-probed
+at this head: `bun run scripts/setup-hooks.ts run --base main` is green and
+`coverage/lcov.info` mtime is unchanged (the hook never writes coverage);
+the scratch-worktree rows install instead of throwing ENOTDIR; the F8
+temp-dir counter stays flat across the three suites. Review attempt 2 is
+pending (fresh context, budget 2 of max 3).
 
 ## Next
 
