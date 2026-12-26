@@ -62,3 +62,88 @@ not found in module 'node:module'` — bun 1.5.0 lacks `registerHooks`
 ## P4 measurement
 
 See the "P4" section appended when the measurement landed.
+
+## P4 — seam and measured switches
+
+Harness: `bun bench/target-apis.bench.ts` (bun 1.5.0, macOS arm64, Node not
+involved). Every run prints speed and the semantics probes; the numbers below
+are one run of it. The issue's rule is applied literally: a switch lands only
+with a measured A/B **and** unchanged observable output; otherwise it is
+reverted.
+
+### Switch 1 — JSONL sink append: `appendFileSync` → `Bun.file().writer`
+
+5,000 records of 207 bytes (1,035,000 bytes), 5 interleaved rounds:
+
+| mode                                      | median   | vs appendFileSync | per-record visibility                          |
+| ----------------------------------------- | -------- | ----------------- | ---------------------------------------------- |
+| `appendFileSync` (current)                | 180.9 ms | 1.0×              | yes (synchronous write)                        |
+| cached writer + `flush()` per record      | 16.1 ms  | **11.2×**         | yes (flush is effective before it resolves)    |
+| cached writer, flush every 100 / no flush | 0.90 ms  | 202×              | **no** — read back before flush is empty       |
+| writer opened per record                  | 145.4 ms | 1.2×              | no — only the last record survives (207 bytes) |
+
+Semantics probes (`Bun.file(path).writer()` opens the file **without
+`O_APPEND`** — it writes at offset 0):
+
+- existing sidecar content is **overwritten from offset 0** (`"existing\n"` +
+  `"new\n"` → `"new\nting\n"`); the sink must append to the history on disk;
+- two processes writing the same sidecar (normal with two pi sessions): the
+  second writer overwrites the first's flushed records — `"A1\n"` + `"B1\n"` +
+  `"A2\n"` ends as `"B1\nA2\n"`, `A1` lost;
+- a cached writer across the compaction rewrite (`writeFileSync` truncates
+  and rewrites the file) writes at its stale offset and pads with NUL bytes:
+  `"kept\n\u0000…\u0000after-compact\n"` — a corrupt sidecar;
+- process dies (SIGKILL) before a flush: the buffered records are lost
+  (file exists, 0 bytes). `appendFileSync` returned before the kill already
+  wrote them.
+
+Verdict: **not migrated (reverted)**. The only mode that keeps the sink's
+current contract (append, cross-process safety, immediate visibility,
+compaction interleaving) would have to close and reopen the writer around
+every compaction, and even then the missing `O_APPEND` still loses concurrent
+processes' records. The measured 11× does not buy a weaker evidence sidecar.
+
+Finding for a design decision (not invented here): keeping one `O_APPEND`
+descriptor per sink (`openSync(path, "a")` + `writeSync(fd, line)`) measured
+170 ms → 16.5 ms (~10×) for the same 5,000 records with append semantics
+intact. It is a Node API, not the Bun API the issue names, and it adds an fd
+lifecycle (close on compaction, on failure, at exit) the sink does not own
+today. Left out pending the owner's decision.
+
+### Switch 2 — digests: sha256 → `Bun.hash` (wyhash)
+
+Measured on the real call-site inputs (`sha256` via `node:crypto`,
+`Bun.hash` 64-bit):
+
+| call site                               | input         | sha256  | wyhash  | ratio                                  |
+| --------------------------------------- | ------------- | ------- | ------- | -------------------------------------- |
+| `admission.ts` `fingerprintApiKey`      | 59-char key   | 0.25 µs | 0.03 µs | 9.6× (absolute: 0.2 µs saved per call) |
+| `cache-anomaly.ts` `fingerprintPayload` | 28 KB payload | 14.5 µs | 1.59 µs | 9.1×                                   |
+| `request-size-guard.ts` spill hash      | 50 KB text    | 24.9 µs | 2.73 µs | 9.1×                                   |
+
+Not 37× on this machine, and all five digest call sites are observable
+outputs, so a target-conditional hash breaks the issue's own byte-identity
+rule:
+
+- `fingerprintApiKey` is the admission ledger key (persisted, compared
+  across processes; hashing a credential with a non-cryptographic hash would
+  also be a security regression) — `src/core/admission.ts:177`;
+- `fingerprintPayload` is `payload_sha256`, persisted in `anomalies.jsonl`
+  and compared between records (`previousSha`/`currentSha`) across processes
+  — `src/core/cache-anomaly.ts:213`;
+- the spill hash is the file name inside the returned pointer — `src/core/request-size-guard.ts:237`;
+- `md5Short` anonymizes debug-report labels (returned report output) — `src/core/debug-report.ts:937`;
+- `operations.ts:626` is a real sha256 compared against the CLI receipt.
+
+Verdict: **not migrated (kept in `node:crypto`)**. `Bun.hash` exists only
+under bun; a `BUILD_TARGET` switch would make the node bundle and the bun
+bundle emit different bytes for the same input, which contradicts P6's
+"outputs byte-identical between targets" and the persisted identities above.
+
+### Seam
+
+`src/core/runtime.ts` with `declare const BUILD_TARGET` is **not
+introduced**: with both switches reverted nothing consumes it, and a
+compile-time constant with no reader is dead code. The twin-target build
+(P5) still emits both targets and P6 proves the node bundle references no Bun
+API at all, so the next measured switch only has to add the seam.
