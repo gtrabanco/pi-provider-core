@@ -131,9 +131,28 @@ Owner answer (2026-12-24): relay legs — "make it using relays". Design and pla
 
 - 2026-12-26 (close-out reconciliation, conductor) — forge-verified: issue #13 closed, PR #17 merged (head 5d60a0db), relay Complete (relay check PASS). Receipt at the merged head verifies stale (stale-review-receipt; receipt at 384155bf) — attribution shows branch-substantive: 0 (main-integration + bookkeeping only); no receipt re-emit on a merged PR, /review-change stays the route if the owner wants currency on #17. unit-lineage close unblocked by re-leveling the pasted triage block's heading to H2 (block content unchanged) and adding the obligation ledger (AC1–AC4 verified rows). Pre-existing posture recorded and routed to the owner, not fixed here: roadmap-settle FAIL with 8 violations across the whole index (NN-prefixed link text vs the gate's slug parse; 03/04 rows live under § Fixes where the gate does not look — closed units 01/03/04/07/08/12 carry the same mismatch); retention-debt DEBT (mode keep-all, pending 0 — no trim offered; nan-exclusive-data-list.md of unit 12 unclassified). Memory probe degraded (session-ambiguity findings) recorded per probe verdict.
 
+- 2026-12-26 (successor leg R2, coherence re-review) — fresh-context review of
+  the merged state at the settled head e9da3266 with the unit doc as the durable
+  plan: materiality scope since 09c8f70e, branch-substantive delta since the
+  reviewed head = 0. Verification re-run fresh: `bun run check` exit 0 (401 pass
+  / 0 fail, typecheck ✓ 303 files — first run exposed AC4's "suite stays green"
+  breach: the AC2 build test timed out at 5.05s once unit 12's ~30 files joined
+  the gate; folded the one-line correction — explicit 60s budget mirroring its
+  two sibling probes, expectations unchanged, commit e9da3266; gate re-run
+  green twice), `bun run build` dist/ 8 entry points, `npm pack --dry-run` =
+  dist + README + LICENSE + package.json only, publish.yml builds before
+  publishing. AC1–AC4 verified with evidence: lazy usage line / root import
+  (7 pass), dist export targets + real Node probe + shipped-`.d.ts` strict tsc
+  all pass. Verdict REVIEW-PASS (attempt 2/3); receipt re-established at the
+  settled head (--scope-base main) and posted to #17. Report-notes carried:
+  optional-peer resolution on isolated consumers, journal.ts fsync EMFILE
+  path (pre-existing), tsbuildinfo churn (now gitignored) — none in scope.
+
 ## Next
 
-Forge-verified finish line: issue #13 closed, PR #17 merged (head 5d60a0db), relay Complete. Close-out receipt stage ran at the merged state: audit-pr-gate evaluate → BLOCKED (route /review-change) — the receipt was current at the merge moment (384155bf), the head moved only by main-integration + bookkeeping (branch-substantive: 0). `/review-change 02-paquete-consumible` re-establishes a current receipt on #17 if the owner wants one; no /audit-pr until then; nothing else is pending.
+None — finish line met for the continuation lane too: issue #13 closed, PR #17
+merged, review receipt current at the settled head e9da3266, `runner relay
+check 02-paquete-consumible` PASS. State: Complete; no further legs.
 
 ## References
 
