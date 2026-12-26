@@ -110,3 +110,30 @@ export {
   type UsageReport,
   type UsageWindow,
 } from "./usage.ts";
+export {
+  AUDIO_TIMEOUT_MS,
+  defineRoamAudioEngine,
+  isAudioContainer,
+  knownVoice,
+  MAX_AUDIO_BYTES,
+  sniffSpeechMimeType,
+  speakAudio,
+  SPEECH_SPEED_MAX,
+  SPEECH_SPEED_MIN,
+  speechFileName,
+  transcribeAudio,
+  type AudioCallOptions,
+  type AudioEngineConfig,
+  type RoamAudioEngine,
+  type SpeakOptions,
+  type SpeechFormat,
+  type TranscribeOptions,
+} from "./audio.ts";
+export {
+  audioTools,
+  AudioToolError,
+  type AudioThing,
+  type AudioToolHost,
+  type AudioToolSource,
+  type SpokenAudio,
+} from "./audio-tools.ts";

@@ -15,7 +15,6 @@
 import { describe, expect, test } from "bun:test";
 import { join, resolve } from "node:path";
 import {
-  audioTools,
   defineRoamAudioEngine,
   isAudioContainer,
   knownVoice,
@@ -26,6 +25,11 @@ import {
   transcribeAudio,
   type AudioEngineConfig,
 } from "../src/pi-roam/audio.ts";
+import {
+  audioTools,
+  type AudioThing,
+  type AudioToolHost,
+} from "../src/pi-roam/audio-tools.ts";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
 
@@ -361,7 +365,7 @@ describe("defineRoamAudioEngine", () => {
     const engine = defineRoamAudioEngine(acmeAudio);
     expect(engine.config).toBe(acmeAudio);
     const spoken = await engine.speak(
-      { text: "hello", voice: "en_bob" },
+      { text: "hello", voice: "en_bob", format: "wav" },
       {
         apiKey: "sk-test",
         fetchImpl: (async () =>
@@ -383,49 +387,83 @@ describe("defineRoamAudioEngine", () => {
 });
 
 describe("the worker audio tools", () => {
+  const source = {
+    session: () => "session-1",
+    uploads: async () => "/uploads",
+  };
+
+  /** The host toolkit the tools are built with: a throwaway in-memory grammar. */
+  const host: AudioToolHost = {
+    defineTool: (definition: unknown) => definition,
+    getThingWith: async (): Promise<AudioThing> => ({
+      transcribe: async () => ({ text: "ok" }),
+      speak: async () => ({ audio: new Uint8Array(4), mimeType: "mp3" }),
+    }),
+    chord: async <T>(
+      call: (context: unknown) => Promise<T>,
+      context: unknown,
+    ): Promise<T> => call(context),
+    answered: (value: unknown) => value,
+    grammar: {
+      obj: (...args: unknown[]) => args[0],
+      str: (...args: unknown[]) => args[0],
+      opt: (...args: unknown[]) => args[0],
+      oneOf: (...args: unknown[]) => args,
+      described: (...args: unknown[]) => args[0],
+      bytes: (...args: unknown[]) => args[0],
+    },
+  };
+
   test("the tools answer transcribe and speak over the injected catalog", () => {
-    const source = {
-      session: () => "session-1",
-      uploads: async () => "/uploads",
-    };
-    const tools = audioTools(source, acmeAudio);
+    const tools = audioTools(source, acmeAudio, host) as { name: string }[];
     expect(tools.map((tool) => tool.name)).toEqual(["transcribe", "speak"]);
   });
 
-  test("speak writes its audio beside the session's uploads with a known voice", async () => {
-    const tools = audioTools(
-      { session: () => "session-1", uploads: async () => "/uploads" },
-      acmeAudio,
-    );
+  test("speak names the provider's own catalog, never another's", () => {
+    const tools = audioTools(source, acmeAudio, host) as {
+      name: string;
+      description: string;
+    }[];
     const speak = tools.find((tool) => tool.name === "speak");
     expect(speak).toBeDefined();
-    expect(typeof speak?.execute).toBe("function");
+    expect(typeof (speak as unknown as { execute: unknown }).execute).toBe(
+      "function",
+    );
     expect(speak?.description).toContain("Acme");
+    expect(speak?.description).toContain("mp3");
   });
 
   test("the speak tool refuses a voice off the injected catalog before it touches the machine", async () => {
-    const tools = audioTools(
-      { session: () => "s", uploads: async () => "/uploads" },
-      acmeAudio,
-    );
+    const tools = audioTools(source, acmeAudio, host) as {
+      name: string;
+      execute: (
+        args: unknown,
+        api: unknown,
+        context: unknown,
+      ) => Promise<unknown>;
+    }[];
     const speak = tools.find((tool) => tool.name === "speak");
     await expect(
-      (speak as { execute: Function }).execute(
+      speak!.execute(
         { provider: "acme", text: "hi", voice: "af_heart" },
-        { env: undefined },
+        { env: {} },
         {},
       ),
     ).rejects.toThrow(/no voice Acme lists/);
   });
 
   test("neither tool reaches the machine without one", async () => {
-    const tools = audioTools(
-      { session: () => "s", uploads: async () => "/uploads" },
-      acmeAudio,
-    );
+    const tools = audioTools(source, acmeAudio, host) as {
+      name: string;
+      execute: (
+        args: unknown,
+        api: unknown,
+        context: unknown,
+      ) => Promise<unknown>;
+    }[];
     const transcribe = tools.find((tool) => tool.name === "transcribe");
     await expect(
-      (transcribe as { execute: Function }).execute(
+      transcribe!.execute(
         { provider: "acme", path: "/tmp/clip.wav" },
         { env: undefined },
         {},
