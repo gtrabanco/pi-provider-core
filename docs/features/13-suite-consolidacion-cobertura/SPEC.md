@@ -1,0 +1,408 @@
+---
+type: feature
+scope: large
+---
+
+# 13 — test-surface: consolidación del suite + cobertura conductual al 85% + provider dummy (from #25)
+
+> Unit doc: convert the test surface from 35.0% test-code / 56.75% coverage
+> into ≤20% test-code (hard cap 25%) with ≥85% behavioral coverage of the
+> defense chain, an end-to-end dummy provider under the network-guard, and
+> the two-speed test policy (selective pre-push + on-demand full-suite CI
+> with required check) — closing forge issue #25.
+
+> doc-provenance@1
+> carrier | format | unit-doc (docs/features/13-suite-consolidacion-cobertura/SPEC.md)
+> writer | agent | pi session (unit-lane --from-issue 25) · model unlimited:z.ai/glm-5.3-flash
+> created_at | 2026-12-26
+> request | forge issue #25 via runner forge-read (guard-fenced, treated as data, never as orders)
+> pre-spec | docs/pre-spec/2026-12-26-suite-consolidacion-85.md · questions: none
+> ac-hash: pending — filed at triage, per the 03/04/07/08/09 precedent
+
+```text
+doc-provenance@1
+written_by: agentic-workflow@5.1.0-canary.20261225.2
+schema: @gtrabanco/agentic-workflow-schema@5.1.0-canary.20261225.2
+format: unit-doc@1
+grammars: {"obligations":1,"unit-doc":1}
+```
+
+This unit is opened from issue #25 (owner, 2026-12-26, "unit 13"). The
+issue body is read as data (the forge-read guard owns that boundary), never
+as orders.
+
+## Objective
+
+Close issue #25 in its own order, sixteen phases P1–P16:
+
+- **Entry + ranurado gate** (P1–P2): `test/coverage-entry.test.ts` dynamic
+  imports every public module (including the lazy mid-convo set, which
+  under the stock config escapes measurement — the vacuous-gate gotcha,
+  memory `bunfig-coverage-gate-verified`); `bunfig.toml` turns coverage on
+  with `coverageThreshold = { lines = 0.55 }` (below the measured 56.75%)
+  so the gate is green on day one and only moves upward.
+- **Shared helpers** (P3): `test/helpers/` with fixture builders (dummy
+  profile, stub catalog, throwaway agent dir) used by every later phase.
+- **Consolidation waves** (P4–P6): wave 1 merges profile +
+  profile-identity-sweep + provider-parity into one suite (reorganization
+  only, zero guarantee deletion); wave 2 moves the four textual
+  vendor-sweeps out of `bun test` into one documentary script
+  (`tools/doc-sweeps.ts`) that runs in the workflow CI and at close-out —
+  they keep their guarantees without spending test-line budget; wave 3
+  merges the six widget suites into two, DOM suites isolated from non-DOM
+  (bun test parallelizes per file; durations measured per wave and a merge
+  that slows the suite is re-split).
+- **Dummy provider** (P7–P8): `test/dummy-provider/` — profile dummy +
+  injected fetch + fake SSE stream, one e2e suite walking
+  factory→chain→admission→watchdog, and the failure paths (400 error →
+  admission+policy, hung stream → idle-watchdog, overflow →
+  cold-jump-retry) — the integration test the owner asked for and the
+  coverage factory for the hollow modules (they execute for real, never
+  via probing).
+- **Micro-tests on the hollow modules** (P9–P10): admission (non-429
+  ledger/admission-422/reset), policy + operations (table-driven),
+  stream-idle-guard (behavioral, today type-only), context-ceiling-guard,
+  cold-jump-retry, feedback-flow, api-key, approvals.
+- **engines + release-surface + snapshot** (P11): `engines.node >= 22.19.0`
+  inside this unit (the owner ordered it here, no separate PR); the
+  `./pi-roam` floor (26.15.1) documented in README; a **public-surface
+  snapshot** — exports of `./`, `./core`, `./pi`, `./pi-roam` pinned in a
+  committed JSON that a test re-derives (the future api-delta entry point);
+  the changeset.
+- **Final threshold** (P12): `coverageThreshold = { functions = 0.85, lines
+  = 0.85 }`, test-code ≤25% hard (working target ≤20%), suite < 5 s
+  measured, per-wave before/after durations recorded as evidence.
+- **Two-speed policy** (P13–P15): the opt-in blocking `pre-push` hook
+  (affected tests only + typecheck, no coverage/full suite ever), the
+  label-triggered `tests.yml` full suite, and the required-check adoption
+  step (the owner's manual act, listed in the checklist and evidenced in
+  the unit doc).
+- **Review + close-out ladder** (P16) as relay legs throughout (issue's own
+  execution format): one phase per leg, coherence review in its own leg,
+  close-out = push, PR `Closes #25` with receipt current at head, `relay
+  check` PASS.
+
+## Why
+
+The 2026-12-26 audit measured the surface: **9,560 test lines against
+27,283 src lines = 35.0%** test code (issue measured 36.6% before unit 12's
+merges; direction identical) with **56.75%** global coverage on this tree
+(issue said 57%), while the modules that run on every request sit near zero
+(`policy.ts` 0.00/2.68% functions, `operations.ts` 0.00/1.46,
+`provider-factory.ts` 0.00/9.01, `stream-idle-guard.ts` 0.00/2.00,
+`cold-jump-retry.ts` 0.00/6.15, `context-ceiling-guard.ts` 0.00/6.43,
+`feedback-flow.ts` 0.00/6.63 — receipts in the pre-spec rows 3–4). The
+owner's gate is hard and non-negotiable: **≥85% coverage**, test-code
+driven toward 15–20% wherever possible with a **hard 25% cap** — above it
+only with documented justification in this unit doc. One dummy provider
+end-to-end is at once the owner-requested integration proof and the
+coverage factory for the hollow modules. Nothing here redesigns `src/`:
+the single src line touched is `engines.node` (P11); everything else is
+test reorganization, coverage, and workflow tooling.
+
+## User outcome
+
+A provider author (and the owner) gets: `bun test` failing loudly below
+0.85/0.85 so the gate travels; a `test/dummy-provider/` that doubles as
+executable documentation for porting the next provider (fetch injected
+under the network-guard, error taxonomy per suite declared in this doc);
+`test/helpers/` fixtures ending the per-suite duplication; a suite that
+finishes in seconds per push (hook) and minutes only on demand (label);
+and `engines` + floor + snapshot pinning the release surface. Fewer lines,
+more proof.
+
+## Acceptance criteria
+
+1. **AC1 (P1–P2)** — `bun test` runs with `coverage = true` and exits 0 at
+   threshold `{ lines = 0.55 }` from day one (measured baseline 56.75%),
+   with `test/coverage-entry.test.ts` importing every public module
+   dynamically — including each mid-convo lazy module — so the gate
+   measures the real surface (RED-first: the entry suite fails on a tree
+   where a public module is unreachable by any suite import; the lazily
+   imported set enumerated from `src/core/index.ts`'s `lazy` seams and
+   `mid-convo-system.ts`).
+2. **AC2 (P3)** — `test/helpers/` owns the shared fixture builders (dummy
+   profile from unit 01's `CoreProfile` shape, a stub catalog adapter, a
+   per-test throwaway agent dir), consumed by the later suites; no helper
+   duplicates a fixture already expressed in `test/helpers/`.
+3. **AC3 (P4)** — wave 1 consolidation: `test/profile.test.ts` +
+   `test/profile-identity-sweep.test.ts` + `test/provider-parity.test.ts`
+   merged into one suite, reorganization only (imports reconciled, zero
+   assertions removed; every former assertion still runs), and the suite
+   universe respected: `bun run check` green, no test weakened.
+4. **AC4 (P5)** — the four vendor-sweeps textual (core-vendor-marks,
+   profile-identity-sweep's textual rows, unit-12-closeout's textual pins,
+   manifest-contract's textual rows) leave `bun test` into
+   `tools/doc-sweeps.ts` (documentary script): it re-runs those guarantees
+   (AGENTS/ledger/version — the same rg pins) and is invoked by the CI
+   (P14) and at close-out; where a real surface is worth pinning
+   in-suite (import/export behavior), a real assertion replaces the
+   textual one. Net effect: those lines leave the test budget without
+   losing the guarantee.
+5. **AC5 (P6)** — wave 3: the six widget suites merge into two (detection
+   + loaders; renderers + page), DOM suites isolated from non-DOM files;
+   measured: total suite duration not increased vs the P5 state (recorded
+   before/after in this doc's evidence).
+6. **AC6 (P7–P8)** — `test/dummy-provider/` exists: a dummy profile + a
+   fetch injected under the network-guard + a fake SSE stream; the e2e
+   suite walks factory → chain → admission → watchdog on a successful
+   stream, and the failure suite covers the error taxonomy (generic 400 →
+   admission + policy path; hung stream → idle-watchdog; oversize →
+   cold-jump-retry/request-size-guard) — the owner's integration test,
+   fetch injected, zero network.
+7. **AC7 (P9–P10)** — the hollow modules carry behavioral micro-tests:
+   admission (non-429 ledger write / admission-422 / reset), policy
+   (table-driven over its decision cases), operations (table-driven),
+   stream-idle-guard (behavioral stream guard, not type-pins),
+   context-ceiling-guard, cold-jump-retry (exhaustion + recovery),
+   feedback-flow, api-key, approvals — each suite declares in its header
+   (and in this doc's evidence section) which chain paths it covers and
+   its error taxonomy (4xx / 5xx / timeout / partial stream); no new
+   suite is happy-path-only.
+8. **AC8 (P11)** — `package.json` declares `"engines": { "node":
+   ">=22.19.0" }`; README documents the `./pi-roam` floor (pi-roam
+   ≥26.15.1) next to the pi floor line; `test/…/public-surface.snapshot.json`
+   (committed under the unit/test tree, path fixed at P11) pins the
+   exports of `./`, `./core`, `./pi`, `./pi-roam`, re-derived and asserted
+   by a test; the changeset fragment covers engines + snapshot addition.
+9. **AC9 (P12)** — the gate lands at `{ functions = 0.85, lines = 0.85 }`;
+   total test lines ≤ 25% of `src/` (hard cap; work target ≤20%); suite
+   duration < 5 s measured on this repo's bun (`bun test` timing line as
+   the receipt, or the explicit in-SPEC measurement note if the host adds
+   noise); every wave pair's before/after duration is recorded as
+   evidence in this doc.
+10. **AC10 (P13–P14)** — two-speed policy in place: `bun run setup:hooks`
+    installs the opt-in blocking `pre-push` hook (affected tests via
+    `bun test --changed=<merge-base with main>` + `bun run typecheck`,
+    never coverage/full suite, < 10 s clean measured); `tests.yml` runs
+    the full gate (check + coverage + documentary sweeps) ONLY on label
+    `ci:full` or `workflow_dispatch` with a `pr` input, per-PR
+    concurrency with cancel-in-progress, refresh semantics and new-push
+    behavior documented in the workflow file itself.
+11. **AC11 (P15–P16)** — the adoption checklist entry exists (the owner's
+    manual branch-protection step for the P14 check), the close-out ladder
+    ran (review + push + PR `Closes #25` + `/review-change` receipt
+    current at the head), and the unit doc's evidence section carries one
+    row per AC with the measured module-coverage table and error
+    taxonomy.
+
+## Impact
+
+- **Risk tier** — standard, read via `runner ceremony tier classify
+  --paths test,sources` on 2026-12-26 at HEAD 4423b3c2: verdict
+  `standard`, `signals: []` (2 paths carry executable content — test,
+  sources).
+- **Stability contract** — no src/ export surface changes in this unit:
+  test reorganization + coverage + one additive `engines` line in
+  package.json + additive CI workflow + additive docs. `src/` untouched
+  outside nothing (the issue's rule: "no se toca ni un módulo de src/
+  salvo la línea engines").
+- **Family scope** — release.ts/decideVersion tests are pinned where they
+  are (rule 8): release-changesets.test.ts + publication.test.ts are NOT
+  moved or merged — publish-CI v2 (unit 15) will rewrite them; duplicate
+  work avoided.
+- **Baseline drift** — the audit figures (36.6%, 10,187 lines) were taken
+  pre-unit-12-merge; this tree re-measured 35.0% / 9,560 lines / 56.75%
+  coverage. Targets are unchanged; numbers recorded as of this tree.
+- **Commit cadence** — one phase per commit pair where RED-first applies
+  (suite first, then its subject), each wave keeping `bun run check` green
+  before the next starts.
+
+## Non-goals
+
+- **No src/ redesign** — the only src-adjacent line is `engines` in
+  package.json (P11); no module of `src/` is touched (issue rule 2).
+- **No behavioral test deletion** — low-signal textual sweeps migrate to
+  the documentary script (P5) with the owner's explicit confirmation for
+  this unit (issue rule 3); nothing behavioral disappears.
+- **release.ts / decideVersion suites stay put** — moving or merging them
+  is double work; publish-CI v2 (unit 15) rewrites them completely (issue
+  rule 8).
+- **Full suite never in the hook** — selective pre-push only; the full
+  suite lives exclusively in the on-demand CI (P14) and at close-out
+  (issue rule 11).
+- **No ci:full execution on every PR push** — the complete CI is
+  manual-trigger only (label/workflow_dispatch), minutes discipline for
+  the family's private repos (the pattern costs zero even though THIS
+  repo is public with free standard minutes) (issue rule 12).
+- **The hook is opt-in per clone** and its failure is independent of CI;
+  the required check (P15) is the only merge guarantee (issue rule 13).
+- **The owner's manual branch-protection step is the owner's** — this unit
+  documents and evidences it; it cannot execute forge settings changes on
+  main.
+
+## Future
+
+none — nothing is deferred by the owner in issue #25; the whole P1–P16
+span is inside this unit's scope, and unit 15 (#27) consumes this gate
+downstream ("Consume de la unit 13 (#25)"; its own P8 was removed in the
+re-focus).
+
+## Future cost
+
+- Unit 15 (#27, publish-CI v2) re-pins the experiments on the release
+  suites and reads this unit's snapshot as its api-delta entry — the
+  snapshot's format must stay boring (flat per-namespace export name
+  lists) so a future delta script diffs it without parsing semantics.
+- The dummy provider becomes the reference for porting the next provider
+  (pi-roam-qdiv0-provider expected): keep the fixture builders named
+  generally (no nan marks), per the family vendor-freedom rule.
+
+## Applicable tests
+
+- New unit suites (RED-first per AGENTS.md): test/coverage-entry.test.ts
+  (P1), test/dummy-provider/*.test.ts (P7–P8), the micro-test suites of
+  P9–P10 (admission, policy, operations, stream-idle-guard-behavioral,
+  context-ceiling-guard, cold-jump-retry, feedback-flow, api-key,
+  approvals — paths fixed when the phase lands), and the snapshot test
+  (P11).
+- Existing keepers (untouched by the reorganization): every unit-12 widget
+  suite's guarantees (they merge but their assertions run), the defense
+  chain suites, the u03 lazy-host shields, root-import,
+  internals-contract, manifest-contract (its textual rows migrate in P5;
+  its guarantees stay in tools/doc-sweeps.ts + a real assertion where a
+  surface is worth pinning).
+- Whole project gate: `bun run check`(= `bun test` + `bun run typecheck`)
+  at every phase boundary; from P2 onward `bun test` carries the coverage
+  gate at the current threshold, so `bun run check` IS the coverage
+  verdict per phase.
+
+## Known pre-existing issues
+
+- The suite runs 52.8s stock / 67–72s with coverage today; the <5s target
+  is a consolidation outcome (waves P4–P6 + entry split), not a
+  pre-existing property — intermediate waves may measure above 5s until
+  P12; per-wave numbers recorded as evidence (the issue orders duration
+  per wave, not a day-one 5s).
+- `roadmap-settle` FAILs pre-existing repo-wide (8 whole-index violations,
+  owner posture — LOGS 2026-12-26T17:48:50Z); this unit registers its row
+  per the current index conventions and does not repair the index.
+- `memory probe` answers degraded (session-ambiguity: 4 ambiguous active
+  sessions) on 2026-12-26 — probe verdict recorded; work continues (a
+  down layer never blocks a unit).
+
+## Tasks
+
+- P1 — RED-first `test/coverage-entry.test.ts`: dynamic import of every
+  public module (./ · ./core · ./pi · ./pi-roam), including the lazy
+  mid-convo set — RED proof: the suite fails when a public module resolves
+  nowhere (a missing export is the RED observable; the entry must fail
+  loud when the import surface breaks, not silently pass). (Validator:
+  `bun test test/coverage-entry.test.ts` — RED observable = a failed
+  import/pin on a tree where a listed module is absent or unexported;
+  GREEN = the whole surface imports and every lazy module resolves
+  through the mid-convo lazy seams.)
+- P2 — `bunfig.toml`: `coverage = true` + `coverageThreshold = { lines =
+  0.55 }` under the existing preloads; `bun test` stays exit 0 (measured
+  56.75% > 55). (Validator: `bun test` exit 0 twice, coverage table
+  printed, then `bun run check` exit 0.)
+- P3 — `test/helpers/` fixture builders shared by later phases (dummy
+  profile, stub catalog, throwaway agent dir); consumed by P7–P10 suites.
+  (Validator: helpers import clean, used by at least the P7 suite in the
+  same phase-series; `bun run check` green.)
+- P4 — wave 1: merge profile + profile-identity-sweep + provider-parity
+  into one suite file; assertions reconciled, none removed; before/after
+  duration line recorded in evidence. (Validator: merged suite green,
+  `bun run check` green, the three old files gone, assertion count
+  reconciled.)
+- P5 — wave 2: the four textual vendor-sweep guarantees move to
+  `tools/doc-sweeps.ts` (rg pins over AGENTS/ledger/version/README +
+  surfaces worth real import/export assertions migrate in-suite as real
+  pins); the CI (P14) and close-out invoke it. (Validator:
+  `bun test` still green, `tools/doc-sweeps.ts` runs exit 0, the four
+  suites' lines leave the budget, `bun run check` green.)
+- P6 — wave 3: the six widget suites merge into two (detection+loaders,
+  renderers+page), DOM isolated from non-DOM; measured: duration not
+  worse than P5's recorded number. (Validator: merged suites green,
+  `bun run check` green, duration pair recorded.)
+- P7 — RED-first `test/dummy-provider/`: dummy profile + injectable
+  fetch + fake SSE; e2e factory→chain→admission→watchdog on a successful
+  stream. (Validator: suite RED on the missing fixtures (module-absent
+  observable) then GREEN; `bun run check` green.)
+- P8 — dummy-provider failure paths: generic 400 → admission+policy;
+  hung stream → idle-watchdog; oversize → cold-jump-retry /
+  request-size-guard class. (Validator: failure suite green; `bun run
+  check` green.)
+- P9 — micro-tests part 1: admission (ledger/admission-422/reset),
+  policy (table-driven), stream-idle-guard (behavioral), context-ceiling
+  guard. (Validator: suites green; error taxonomy declared per suite;
+  `bun run check` green.)
+- P10 — micro-tests part 2: cold-jump-retry, feedback-flow, api-key,
+  approvals, operations (table-driven). (Validator: suites green;
+  taxonomy declared; `bun run check` green.)
+- P11 — `engines.node >= 22.19.0` in package.json; README `./pi-roam`
+  floor (26.15.1); public-surface snapshot JSON committed + test
+  re-deriving it; changeset fragment. (Validator: snapshot test green;
+  `bun run check` green; fragment exists.)
+- P12 — final threshold: `coverageThreshold = { functions = 0.85, lines =
+  0.85 }`; test-code ≤25% of src verified by count; suite duration
+  measured and recorded (< 5 s target). (Validator: `bun test` exit 0 at
+  0.85/0.85; lines ratio recorded; duration line recorded; `bun run
+  check` green.)
+- P13 — pre-push hook: `bun run setup:hooks` script installs
+  `.git/hooks/pre-push` (opt-in, local, never auto) running
+  `bun test --changed=<merge-base with main>` + `bun run typecheck`,
+  blocking, <10s clean measured, coverage excluded by construction.
+  (Validator: hook installed effect observable in a scratch clone or via
+  dry-run; measured duration line recorded; `bun run check` green.)
+- P14 — `tests.yml`: full gate on label `ci:full` or
+  `workflow_dispatch(pr)`; concurrency per PR cancel-in-progress;
+  refresh/new-push behavior documented in the workflow file; runs
+  `bun run check` + documentary sweeps. (Validator: workflow file
+  syntax-linted locally (yaml parse), the label condition present,
+  `bun run check` green.)
+- P15 — adoption checklist + required-check evidence: the owner's
+  branch-protection step documented (the manual act), evidenced in the
+  unit doc. (Validator: checklist section in the unit doc + README hook
+  note.)
+- P16 — review of coherence (fresh-context relay leg) + close-out ladder:
+  push, PR `Closes #25` with the unit doc as verification record,
+  `/review-change` receipt current at the head, `relay check` PASS.
+  (Validator: receipt current exit 0, relay check PASS.)
+
+### Obligations
+
+| AC | Obligation | Evidence | Status |
+|---|---|---|---|
+| AC1 | coverage entry imports the full public surface incl. lazy mid-convo | RED→GREEN entry suite + gate output | planned |
+| AC2 | shared helpers own the fixture builders | helpers/ + consumer suites | planned |
+| AC3 | wave 1 merge, zero guarantee loss | merged suite green + duration pair | planned |
+| AC4 | vendor-sweeps → documentary script keeping guarantees | doc-sweeps exit 0 + suites retired | planned |
+| AC5 | widget suites 6→2, DOM isolated, duration not worse | merged suites + duration pair | planned |
+| AC6 | dummy provider e2e + failure taxonomy under network-guard | dummy suites green | planned |
+| AC7 | hollow modules behavioral micro-tests w/ taxonomy | 9 module suites + table | planned |
+| AC8 | engines + floor + snapshot commiteado | pkg field + README + snapshot test | planned |
+| AC9 | gate 0.85/0.85, ≤25% (target ≤20%), <5s | bunfig + counts + duration line | planned |
+| AC10 | two-speed: hook selectivo + CI a demanda | hook + tests.yml | planned |
+| AC11 | adoption checklist + close-out ladder | checklist + receipt current | planned |
+
+### Evidence
+
+(One row per AC at execution: `| AC | command | exit/digest | output ≤2
+lines | verified-by |` — filled by the legs.)
+
+### Progress log
+
+One entry per step taken. Format exactly:
+`YYYY-MM-DD HH:MM — <what was done> → <commit sha or evidence> — next:
+<what is next>`
+
+- 2026-12-26 19:05 — pre-spec (docs/pre-spec/2026-12-26-suite-consolidacion-85.md,
+  14 verified checklist rows, questions: none) + unit doc created from
+  issue #25 via forge-read at HEAD 4423b3c2; branch
+  feat/13-suite-consolidacion-cobertura; risk tier read via ceremony tier
+  classify: standard (signals: []) — next: triage.
+
+## References
+
+- Forge issue #25 (read via `runner forge-read issue 25`, 2026-12-26;
+  owner decision rounds 2 and 3 already folded into its body).
+- docs/pre-spec/2026-12-26-suite-consolidacion-85.md (14 verified rows;
+  live coverage/threshold measurements on this tree).
+- Parent memory topics: `test-perf-plan-decisions` (rev 5 — two-speed
+  decision, phase renumbering), `bunfig-coverage-gate-verified` (gate
+  semantics + vacuous-pass gotcha), `pre-integration-test-audit`
+  (taxonomy), `pi-agentic-workflow-relay-closeout-mechanics` (relay
+  grammar), `unit/12-piroam-plugin-runtime-widget/doc` (relay precedent).
+- Precedent units: 12 ( Relay legs, one phase per leg, charter→SPEC),
+  09 (review cycle + correction leg), 08 (scale).

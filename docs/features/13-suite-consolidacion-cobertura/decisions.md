@@ -1,0 +1,78 @@
+# Decisions — 13-suite-consolidacion-cobertura
+
+```text
+open-questions@1
+Unit: 13-suite-consolidacion-cobertura
+Open questions: 0
+Pending: none
+Route back: none
+Continuation: none
+Decision: none
+```
+
+## Ledger entries
+
+- **D1** — 2026-12-26 · Q · design — Path protection justification
+  (`path-protection-records@1`) for the file set this unit creates/edits,
+  recorded BEFORE the first test edit (AGENTS.md test-corpus rule; the
+  runner's path-protection-records service is absent from the pinned
+  crate — the justification lives here, per the unit 09 precedent D1):
+  - **New files (test/):**
+    - `test/coverage-entry.test.ts` — the issue names this exact path
+      (P1); a coverage entry is unit-shaped (one loud import surface) and
+      the vacuous-gate gotcha requires a file that imports every public
+      module.
+    - `test/dummy-provider/*.test.ts` (+ shared fixtures inside the
+      folder) — the issue names the folder (P7–P8); e2e + failure paths
+      are one subject with its own fixture recipe (factory→chain e2e),
+      kept apart from unit-shape suites.
+    - micro-test suites for admission / policy / operations /
+      stream-idle-guard / context-ceiling-guard / cold-jump-retry /
+      feedback-flow / api-key / approvals (P9–P10) — one suite per
+      module is the taxonomy-declaration unit the issue orders (rule 7);
+      exact file names fixed when each phase lands and added here.
+    - `test/<path>/public-surface.snapshot.test.ts` + the snapshot JSON
+      (P11) — snapshot is unit-shaped (derives + compares); home fixed
+      at the phase.
+  - **Existing files (test/):** waves reorganize existing suites
+    (P4/P6); no protected suite touched (release-changesets /
+    publication stay put, rule 8).
+  - **New files (elsewhere):** `tools/doc-sweeps.ts` (P5, the issue names
+    "tools/doc-sweeps.ts or similar"); `bunfig.toml` edit (P2/P12, the
+    issue's own target); `scripts/setup-hooks.ts` + installed
+    `.git/hooks/pre-push` (P13, opt-in, hook is gitignored); GitHub
+    workflow `tests.yml` (P14); README engines/floor/hook rows (P11/P13);
+    `package.json` engines + the `setup:hooks` script entry (P11/P13);
+    changeset fragments per surface.
+  - **Why not inside existing suites**: each entry carries a distinct
+    subject + its own RED-first evidence; mixing would blur which phase
+    proved which guarantee and break the per-suite taxonomy declaration
+    (rule 7). The *only* merges are the waves P4/P6, exactly as
+    catalogued.
+  - **Validator**: per-phase validators in the unit doc's Tasks.
+- **D2** — 2026-12-26 · Q · design — The issue's closing criterion 6
+  ("PR Closes #25 con receipt current") and its execution format
+  ("relay legs") fix the close-out ladder to the relay grammar (memory
+  `pi-agentic-workflow-relay-closeout-mechanics`): PR body carries
+  `Closes #25` + the unit doc as verification record; receipt emitted at
+  the pushed head with `--scope-base main`; `Review:` recorded on one
+  line; `relay check` PASS before `State: Complete`.
+- **D3** — 2026-12-26 · Q · design — Measured-baseline errata recorded, not
+  asked: the issue's 36.6% test share re-measures as 35.0% on this tree
+  (unit 12 merges landed after the audit; direction identical), and the
+  5s target has a real gap (52.8s stock / 67–72s with coverage today) —
+  both targets unchanged, the intermediate waves record their duration
+  pairs as evidence (the issue's own rule: measure per wave).
+- **D4** — 2026-12-26 · Q · design — The coverage gate's day-one threshold
+  is `lines = 0.55` (below the measured 56.75%); functions enters the
+  only at P12 (0.85/0.85) so no intermediate wave can go red on a
+  dimension the early phases have not lifted yet; each future threshold
+  move is its own phase deliverable (P12), never a silent config change.
+- **D5** — 2026-12-26 · route · owner — execution route: **relay legs**
+  (the issue's own execution-format clause: "Formato de ejecución: relay
+  legs — una fase por leg (unit-lane / relay-runner), review de coherencia
+  en su propio leg, close-out ladder final"). No relay:bootstrap ask is
+  needed — the issue body already answers the route question the triage
+  block poses; the lane records the answer here instead of re-asking the
+  owner (no question the owner already answered is asked twice — Turn
+  contract box for question hygiene).
