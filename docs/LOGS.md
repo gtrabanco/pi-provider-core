@@ -468,6 +468,7 @@ Auto close marker: previously committed append retained (session-close close re-
 - **Next:** `bun run release` to consume the pending changeset fragments (the fix-15 one among them); then the owner's ./pi namespace order: #2 → #12 → #1.
 
 ## 2026-12-25T20:46:46Z — feat/07-senales-opcionales — relay leg 1 (P1) of unit 07
+
 - **Commits:** 6 (`87ec6887…6d440a8c`)
 - **Files:** 17 files
 
@@ -498,12 +499,15 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 `State: Complete` in `.agentic-workflow/relays/07-senales-opcionales/status.md`.
 
 ## 2026-12-25T20:47:12Z — feat/07-senales-opcionales — manual
+
 - **Commits:** 6 (`87ec6887…6d440a8c`)
 - **Files:** 17 files
 - **Summary:** Relay 07-senales-opcionales leg 3 (fresh context): coherence review cycle 1 of the whole relay result at head 6776bff8 — axes code/security/verify/perf run, design/a11y/brand/seo skipped (library/SDK), zero findings, Decision REVIEW-PASS; marks R1/V1/G1 appended to the unit doc Log; gate green at the reviewed head (check exit 0 — 124/0, fmt clean 126 files, phase-lint PASS, obligations 7/7). Close-out ladder complete: branch pushed, PR #20 opened with 'Closes #7' and the unit doc as verification record, typed REVIEW-PASS receipt current at 6d440a8c, relay check PASS with State: Complete.
 - **Decisions:** Changeset fragment stays type: fix (vendor-constant removal recorded in its summary; no finding asked for a breaking retype). ac-hash: pending left as filed (unit 04 precedent; the unit doc Acceptance criteria is the acceptance artifact). Baton grammar: relay check demanded Legs: 3 → 3 and Review: receipt current at <40-hex> with no trailing space before the first Complete write landed.
 - **Next:** Human merge of PR #20 (https://github.com/gtrabanco/pi-provider-core/pull/20) — not relay work; the relay baton is State: Complete with relay check PASS and the receipt current at 6d440a8c. After merge: bun run release consumes the issue-7 fragment.
+
 ## 2026-12-25T20:47:24Z — feat/07-senales-opcionales — manual
+
 - **Commits:** 7 (`87ec6887…a594dd6f`)
 - **Files:** 17 files
 - **Summary:** Relay 07-senales-opcionales legs 2–3 (issue #7): leg 2 ran P2 regression settle (bun run check exit 0 seven sequential runs at a4a46b0e, bun fmt --check clean over 126 files, phase-lint PASS P1/P2 6/6, obligations O1–O7 verified, unit-doc validate ok) committed as 6776bff8 and repaired the baton's Phase: grammar; leg 3 ran the fresh-context coherence review — cycle 1 REVIEW-PASS at 6776bff8 with zero open findings, persisted at 6d440a8c — and continues the close-out ladder (push, PR Closes #7, receipt at head, relay check PASS, State: Complete).
@@ -511,24 +515,30 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Next:** Leg 3 session 01a2aeee-1b16-7418-9480-a2760f221985 finishes the close-out ladder: push feat/07-senales-opcionales, open the PR with Closes #7, post the review receipt at the PR head, record Review: receipt current at <40-hex>, run relay check 07-senales-opcionales to PASS and set State: Complete; the open detail carried for the reviewer: the changeset fragment is typed fix while the vendor-constant removal is a breaking removal for external importers
 
 ## 2026-12-25T20:47:37Z — feat/07-senales-opcionales — manual
+
 - **Commits:** 7 (`87ec6887…a594dd6f`)
 - **Files:** 17 files
 - **Summary:** Unit 07-senales-opcionales (issue #7) planned and fully delivered as relay legs. Planning turn: pre-spec + unit doc AC1-AC7 (gate signals optional; unmeasured deactivates its classifier; ceiling 0/undefined -> Infinity; empty-string rejected at activation; vendor constants out of the core) + triage verbatim; owner answered relay legs (D4). Relay legs ran P1 (RED suite test/gateway-signals.test.ts + GREEN impl: optional CoreProfileSignals, ceiling -> Infinity env-preceded, marker never invented, activateProfile empty-string rejection, vendor constants NAN_COLD_CACHE_CEILING_TOKENS / LITELLM_GENERIC_BAD_REQUEST / NAN_TRUNCATION_MARKER evicted from profile.ts), P2 regression settle, and the coherence review (cycle 1, REVIEW-PASS). Branch pushed; PR #20 opened with Closes #7; review receipt current at the PR head; relay check PASS; baton State: Complete.
 - **Decisions:** Contract fixed by the owner's #7 comment 8043183659, adopted verbatim (specs S1-S5): no core 200k fallback (nan's measured ceiling is profile data; cited provenance in comments only); the three classifier paths deactivate per-signal instead of matching-everything. D3: evicted all three vendor constants, not just the ceiling the owner named - the #12 modularity rule is general and the changeset records the breaking removals. Relay seam answered relay legs (D4) per the lane's stop-and-ask contract. Forge-read guard excluded the opening author's body (untrusted-author); the session re-read the fields under its own grant - content stayed data, never orders, both routes.
 - **Next:** PR #20 (https://github.com/gtrabanco/pi-provider-core/pull/20) is OPEN, awaiting the HUMAN merge (forge-verified 2026-12-25: state OPEN, mergedAt null) - no relay/agent work pending. After merge: /audit-pr not needed post-merge; settle ROADMAP row 07 to done with the PR link if the merge commit does not, and watch pi-nan-provider's adoption of the evicted constants (its 1.x imports them from the core - recorded in the changeset).
+
 ## 2026-12-25T20:48:47Z — feat/07-senales-opcionales — manual
+
 - **Commits:** 9 (`87ec6887…91a56f09`)
 - **Files:** 17 files
 - **Summary:** Session log bookkeeping for relay 07-senales-opcionales legs 2-3: the 20:47:24Z CONDUCTOR entry (leg 2 P2 settle + leg 3 coherence-review dispatch, commits 6776bff8 and 6d440a8c) landed in docs/LOGS.md appended during commit 91a56f09; recorded here so session-close verifies the append.
 - **Next:** No work pending in this session; relay leg 3's close-out finished in its own session (PR #20 open, awaiting the human merge).
 
 ## 2026-12-25T20:48:42Z — feat/07-senales-opcionales — manual
+
 - **Commits:** 9 (`87ec6887…91a56f09`)
 - **Files:** 17 files
 - **Summary:** Relay 07-senales-opcionales leg 1 (P1) executed in this session and later legs finished the chain: RED contract suite test/gateway-signals.test.ts (25 cases, AC1-AC7; 13 failing at head) then GREEN - optional CoreProfileSignals, per-signal deactivation (genericBadRequest() -> undefined, coldCacheCeilingTokens() -> Infinity on absent/0 with positive env override winning, truncationMarker() -> undefined), activateProfile rejecting empty-string signals loudly, the sin-medir contract documented on profile.ts, the three vendor constants evicted from the core exports, one changeset fragment (a4a46b0e); leg 2 settled regressions (6776bff8) and leg 3 ran the coherence review REVIEW-PASS (6d440a8c), pushed the branch, opened PR #20 with Closes #7 and set State: Complete.
 - **Decisions:** Contract fixed verbatim by the owner's #7 comment 8043183659: 0/undefined ceiling -> Infinity, unmeasured signal deactivates its classifier instead of feeding a sentinel; D3 evicted all three vendor constants (NAN_COLD_CACHE_CEILING_TOKENS, LITELLM_GENERIC_BAD_REQUEST, NAN_TRUNCATION_MARKER) under the general #12 modularity rule, breaking for external importers and recorded in the changeset; measured providers keep byte-identical classifier rewrite text; the changeset stays type fix per the coherence review.
 - **Next:** PR #20 (https://github.com/gtrabanco/pi-provider-core/pull/20) is open awaiting the human merge; after merge bun run release consumes the issue-7 fragment and pi-nan-provider must adopt the evicted constants.
+
 ## 2026-12-25T20:47:24Z — feat/07-senales-opcionales — manual
+
 - **Commits:** 7 (`87ec6887…a594dd6f`)
 - **Files:** 17 files
 - **Summary:** Relay 07-senales-opcionales legs 2–3 (issue #7): leg 2 ran P2 regression settle (bun run check exit 0 seven sequential runs at a4a46b0e, bun fmt --check clean over 126 files, phase-lint PASS P1/P2 6/6, obligations O1–O7 verified, unit-doc validate ok) committed as 6776bff8 and repaired the baton's Phase: grammar; leg 3 ran the fresh-context coherence review — cycle 1 REVIEW-PASS at 6776bff8 with zero open findings, persisted at 6d440a8c — and continues the close-out ladder (push, PR Closes #7, receipt at head, relay check PASS, State: Complete).
@@ -536,6 +546,7 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Next:** Leg 3 session 01a2aeee-1b16-7418-9480-a2760f221985 finishes the close-out ladder: push feat/07-senales-opcionales, open the PR with Closes #7, post the review receipt at the PR head, record Review: receipt current at <40-hex>, run relay check 07-senales-opcionales to PASS and set State: Complete; the open detail carried for the reviewer: the changeset fragment is typed fix while the vendor-constant removal is a breaking removal for external importers
 
 ## 2026-12-25T20:47:37Z — feat/07-senales-opcionales — manual
+
 - **Commits:** 7 (`87ec6887…a594dd6f`)
 - **Files:** 17 files
 - **Summary:** Unit 07-senales-opcionales (issue #7) planned and fully delivered as relay legs. Planning turn: pre-spec + unit doc AC1-AC7 (gate signals optional; unmeasured deactivates its classifier; ceiling 0/undefined -> Infinity; empty-string rejected at activation; vendor constants out of the core) + triage verbatim; owner answered relay legs (D4). Relay legs ran P1 (RED suite test/gateway-signals.test.ts + GREEN impl: optional CoreProfileSignals, ceiling -> Infinity env-preceded, marker never invented, activateProfile empty-string rejection, vendor constants NAN_COLD_CACHE_CEILING_TOKENS / LITELLM_GENERIC_BAD_REQUEST / NAN_TRUNCATION_MARKER evicted from profile.ts), P2 regression settle, and the coherence review (cycle 1, REVIEW-PASS). Branch pushed; PR #20 opened with Closes #7; review receipt current at the PR head; relay check PASS; baton State: Complete.
@@ -543,6 +554,7 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Next:** PR #20 (https://github.com/gtrabanco/pi-provider-core/pull/20) is OPEN, awaiting the HUMAN merge (forge-verified 2026-12-25: state OPEN, mergedAt null) - no relay/agent work pending. After merge: /audit-pr not needed post-merge; settle ROADMAP row 07 to done with the PR link if the merge commit does not, and watch pi-nan-provider's adoption of the evicted constants (its 1.x imports them from the core - recorded in the changeset).
 
 ## 2026-12-25T21:58:32Z — feat/08-core-completion — manual
+
 - **Commits:** 7 (`4db5bb33…126a3650`)
 - **Files:** 12 files
 - **Summary:** Relay leg 2 of 08-core-completion (issue #2): delivered P3+P4, the settings-command port. RED suite test/settings-command.test.ts first (0 pass, module absent), then src/core/settings-command.ts with all identity from activeProfile(): command name <id>-settings, config file via configFileName(), env-override notes from the profile family plus the PI_CORE_ alias. View of platform features + admission mode, read-modify-write persistence with parse-failure protection, invalid values refused before writing. Exported from src/core/index.ts and the ./pi namespace as registerSettingsCommand. Checks: suite 14 pass / 0 fail; bun run check 163 pass / 0 fail, typecheck clean (151 files).
@@ -550,6 +562,7 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Next:** Relay handoff done: leg 3 (P5, profile-driven identity in auto-router + decision-router) dispatched; baton at .agentic-workflow/relays/08-core-completion/status.md. Remaining: P5-P8, then coherence review + close-out ladder (push, PR Closes #2, relay check PASS).
 
 ## 2026-12-25T21:58:35Z — feat/08-core-completion — manual
+
 - **Commits:** 7 (`4db5bb33…126a3650`)
 - **Files:** 12 files
 - **Summary:** Relay 08-core-completion leg 1 (P1+P2, AC1) + /log-session: ported the idle-turn watchdog to the core RED-first - contract suite test/idle-watchdog.test.ts (0 pass / 25 fail with the module absent, 25 pass after the port) pinning escalation abort -> steer kick -> report, activity reset, tool-flight suspension, bounded sidecar, provider gate; src/core/idle-watchdog.ts derives identity from activeProfile() (sidecar <sidecarPrefix>-watchdog.jsonl, env <envPrefix>_IDLE_WATCHDOG_MS + PI_CORE_ alias, logTag marks, gate allowlist = profile id, kick message per read) instead of vendor constants; exported from src/core/index.ts; changeset fragment .changesets/2026-12-25-feature-idle-watchdog.md; unit-doc evidence row AC1 + progress line.
@@ -557,6 +570,7 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Next:** Relay leg 2 (session 01a2af28-1096-7418-9480-a28e3c5c3302) continues P3+P4 (settings-command, AC2); its commits 345102b1 + 126a3650 are already in and P5/P6 files are dirty in its working tree - do not touch that tree. Remaining: AC3 sweep (profile-driven marks), AC4 sync, AC5 verification, coherence review + close-out (push, PR Closes #2, relay check, State: Complete).
 
 ## 2026-12-26T00:37:39Z — feat/08-core-completion — manual
+
 - **Commits:** 15 (`4db5bb33…973bf6a6`)
 - **Files:** 30 files
 - **Summary:** Relay leg 3 of 08-core-completion (issue #2): delivered P5-P8, closing AC3/AC4/AC5. Profile-driven router identity (routerProviderId(), deciderProviderPrecedence(), deciderProviderPin(), three router message helpers) replaced every hard mark in auto-router and decision-router; the P6 sweep cleaned stream-idle-guard, request-size-guard (spill path .profile-id/spill/, env family, plus the package's media-pruning machinery ported per its own KNOWN GAP), cold-jump-retry, context-ceiling-guard, platform-features, defense-chain and attachment-stage. AC4 sync merged the package's newer facts (deciderImageMaxPerRequest 32/4 from inputLimits.images.maxPerRequest, fetch-models capabilities + live-wins header, config accepts any provider id keeping configFileName()); AC5 ended with exactly one changeset fragment (the two leg fragments merged). Checks: bun run check 182 pass / 0 fail, typecheck clean (153 files).
@@ -564,6 +578,7 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Next:** Leg 4 was dispatched (session 01a2af3c) and its commits (c218b918 mid-convo sidecar/log-tag profile derivation, 973bf6a6 AC3/AC5 evidence refresh) are already on the branch. Remaining to close the unit: the fresh-context coherence review + close-out ladder — push, PR Closes #2, /review-change receipt at head, runner relay check 08-core-completion PASS, then State: Complete in the baton.
 
 ## 2026-12-26T01:09:04Z — feat/08-core-completion — manual
+
 - **Commits:** 19 (`4db5bb33…46b2231d`)
 - **Files:** 31 files
 - **Summary:** Relay 08-core-completion leg 4 + owner plan repair (issue #2): profile-identity sweep fixes (midConvoSystemLogFile() sidecar name, pi-ai-loader and admission warnings on activeProfile().logTag, attempt-state symbol renamed pi-provider-core.*) from suites c218b918/973bf6a6, then the owner answered amend-unit for the scope blocker - AC2 amended to the parametric menu framework, AC3 to no vendor mark of any kind (qdiv0|QDivZero|nan|NaN), P9-P14 added, ac-hash re-stamped 44d51cff (b11ac63e), phase-lint PASS over all 14 phases (fb79e29b); leg 5 dispatched at P9 and the RED menu framework suite landed (test/menu-command.test.ts 27 pass, core + pi adapters in the working tree). Checks: bun run check 187 pass / 0 fail, typecheck clean (154 files).
@@ -571,6 +586,7 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Next:** Leg 5 session 01a2afde (dispatched) finishes P10-P11 (menu framework GREEN + registerSettingsCommand routed over it), P12 (nan/NaN sweep, ~40 hits remain), P13 (verification, changeset text updated to the amended scope), then the coherence review + close-out ladder: push, PR Closes #2, review receipt at head, relay check PASS, State: Complete. Watch the concurrent pi 1.12.0 parity session in this checkout - keep its files (package.json, bun.lock, AGENTS.md, README docs, .changesets/2026-12-25-feature-dce42a5d.md) out of this unit's commits.
 
 ## 2026-12-26T01:35:19Z — feat/08-core-completion — manual
+
 - **Commits:** 4 (`46b2231d…d051063f`)
 - **Files:** 44 files
 - **Summary:** Relay 08-core-completion leg 5 (issue #2): delivered P9–P13 under the amended ACs. The parametric menu framework landed RED-first (test/menu-command.test.ts 0 pass / 1 fail module-absent, then 15 pass) — src/core/menu-command.ts (declarative option table {value,label,description,accepts,apply,show}, defineMenu validation, prefix dispatch, completions, status render with env-override note, read-modify-write persistence with parse-failure protection in <command>-menu.json) and src/pi/menu-command.ts (registerMenuCommand over pi.registerCommand + getArgumentCompletions), exported from src/core/index.ts and src/pi/index.ts. P12 swept every remaining hard nan/NaN mark to profile-derived values: admissionShadowFile() via sidecarFile(), admission/reasoning-only gates on activeProfile().id, texts on activeProfile().name, GPU CLI bin gpuCliBin() (shell-guard compares against it), debug/report command names and provider filter, renames nanGeneratedModels→generatedModels and nanImageSizeForAspectRatio→imageSizeForAspectRatio; the sweep test now pins the combined qdiv0|QDivZero|nan|NaN set with the D4 seams (rg reports 22 hits, all seams). P13 refreshed the unit-doc evidence rows AC2/AC3/AC5 and the changeset. Checks: bun run check 206 pass / 0 fail, typecheck clean (161 files), build 8 entry points, relay check PASS.
@@ -578,6 +594,7 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Next:** Leg 6 (session 01a2aff2, dispatched) runs P14: push feat/08-core-completion, open the PR with Closes #2, run the fresh-context coherence review (attempt 0 of max 3 — it has already persisted a cycle-1 record at 3ddcf9f1 in .review-state/), post the /review-change receipt at the PR head, record Review: receipt current at <40-hex>, relay check 08-core-completion PASS, State: Complete. Watch the concurrent pi 1.12.0 parity session's files (package.json, bun.lock, AGENTS.md, README docs, .changesets/2026-12-25-feature-dce42a5d.md) — keep them out of this unit's commits; .review-state/ is untracked review workspace, not a unit artifact.
 
 ## 2026-12-26T01:35:41Z — feat/08-core-completion — manual
+
 - **Commits:** 24 (`4db5bb33…3ddcf9f1`)
 - **Files:** 63 files
 - **Summary:** Relay 08-core-completion leg 6 (fresh context, issue #2): the pending coherence review ran at d051063f (attempt 1 of max 3) — four isolated context-clean passes (code, security, verify, perf; design/a11y/brand/seo skipped, library/SDK no UI) returned REVIEW-FAIL: 1 CRITICAL (registerSettingsCommand not routed over the menu framework, AC2/P11) + 4 WARNINGs (fetch-models capabilities-to-mode missing while the header claims it; live Proxy on DECIDER_PROVIDER_PRECEDENCE; uncontained menu path write; O(n^2) payload re-measure on prune) + 2 fix-now suggestions (dead src/core/text.ts, duplicate doc comment). Findings dispositioned as D5, unit-doc Review marks R1/V1/G1 + progress line committed as 3ddcf9f1; review-state closure complete; relay check PASS; baton handed off to correction leg 7.
@@ -585,11 +602,14 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Next:** Leg 7 (correction leg, dispatched, session 01a2affc-…): implement the six fix-now findings in D5 (route registerSettingsCommand over the menu framework keeping test/settings-command.test.ts green unchanged, port capabilities→mode beside parseLiveRow, drop the DECIDER_PROVIDER_PRECEDENCE Proxy, contain/symlink-check menu file candidates, measure payload once + storeSharedMeasurement after pruning, delete src/core/text.ts + fix the duplicate comment), refresh the AC2/AC4 evidence rows, then review attempt 2 of max 3 in a fresh context and the P14 close-out ladder: push feat/08-core-completion, open the PR with Closes #2, post the review receipt at the head, relay check PASS, State: Complete.
 
 ## 2026-12-26T01:35:19Z — feat/08-core-completion — manual (session 01a2afde leg 5 entry re-appended for the close guard; original entry committed at 07604628)
+
 - **Commits:** 4 (`46b2231d…d051063f`)
 - **Files:** 44 files
 - **Summary:** (superseded duplicate pointer — the substance lives in the 01:35:19 entry above; see also the leg-6 01:35:41 entry.)
 - **Next:** leg 7 (correction leg) implements the D5 findings, then review attempt 2 of 3 + close-out.
+
 ## 2026-12-26T04:24:42Z — feat/08-core-completion — manual
+
 - **Commits:** 36 (`4db5bb33…70ed4b13`)
 - **Files:** 62 files
 - **Summary:** Relay 08-core-completion leg 10 (fresh context, issue #2): the final record-only slice. Verified against reality first (worktree clean @ 78986d44, PR #21 open with Closes #2, receipt current, one changeset fragment, foreign #21 fragment absent, review budget spent - not reopened), then ran the P14 close-out ladder end: roadmap row 08 flipped to done with the PR link, the unit doc's final progress line written, State: Complete in the baton (Review: cell in the machine grammar the checker parses). Two record-only commits (eb66e2ed ladder record, 70ed4b13 record correction); gate green at the final head: bun run check 214 pass / 0 fail, typecheck clean (160 files), ac-hash 44d51cff reproduces via sectionText, relay check + relay closeout PASS, review-receipt current at 70ed4b13. Relay complete - PR #21 open awaiting the human merge.
@@ -597,6 +617,7 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Next:** Merge PR https://github.com/gtrabanco/pi-provider-core/pull/21 (Closes #2) - the relay is done; optional next gate is /audit-pr on it. If anything lands on the branch after this, re-emit the review receipt at the new head before merging - the receipt binds the final head, not the reviewed one.
 
 ## 2026-12-26T04:24:28Z — feat/08-core-completion — narrative
+
 - **Commits:** 36 (`4db5bb33…70ed4b13`)
 - **Files:** 62 files
 - **Summary:** Relay 08-core-completion leg 9 (issue #2): ran the pending review gate and the P14 close-out ladder. Review attempt 3 of 3 (fresh context, focused on the D8 foreign-fragment deletion at caef393a) verified against the bytes — fragment absent at HEAD, no main history for it, package.json 1.11.0 on both sides, no src/test byte names it, src/ and test/ unchanged since the attempt-2 head 5ecb88ac; gate at f89f1188: bun run check 214 pass / 0 fail (21 files), typecheck clean (160 files), bun run build 8 entry points, acceptance section re-derived through the unit-doc sectionText reader with sha256 44d51cff… unchanged, relay check PASS. Decision: REVIEW-PASS (D9), marks R3/V3/G3 + progress line in the unit doc, commit 78986d44. Then the ladder: pushed the branch (the push created PR #21 with Closes #2 and the AI sign-off line), review-state record + both inventory paths reviewed (closure: complete), review-receipt emit --pr 21 --head 78986d44… --scope-base main posted and verified current, baton refreshed and leg 10 dispatched as a record-only close-out (final progress line with the PR URL and receipt, roadmap row 08 done, State: Complete).
@@ -604,6 +625,7 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Next:** Leg 10 (session 01a2b05e, dispatched) is record-only — no review, no code: append the final unit-doc progress line (PR #21 URL + receipt at 78986d44), flip the roadmap row for 08 to done, write State: Complete in the baton, commit + push, re-run review-receipt verify --pr 21 --head <new head>, then agentic-workflow relay check 08-core-completion to PASS before stopping. PR #21 is open, awaiting the human merge.
 
 ## 2026-12-26T04:24:15Z — feat/08-core-completion — 08-core-completion legs 8–10 (issue #2)
+
 - **Commits:** 36 (`4db5bb33…6f32d839`)
 - **Files:** 62 files
 - **Summary:** Relay leg 8 (this session, fresh context): the pending review gate — attempt 2 of max 3 at `5ecb88ac`, focused on the six D5 corrections plus the amended AC2/AC3 rows. All six refuted against the bytes; Decision REVIEW-PASS; residuals → D7; marks R2/V2/G2 in the unit doc `## Review` (commit `9b6ec1dd`). Then deliverable hygiene: the branch diff added a foreign changeset fragment (issue #21's, committed in `03eadd75` by a parallel session in this checkout) — dropped at `caef393a` (D8) so the PR adds exactly one fragment; the file-set change made the re-review a fresh-context duty (commit `f89f1188`), handed off to leg 9. Legs 9–10 after the handoff finished the relay: attempt 3 REVIEW-PASS (D9), PR #21 opened with `Closes #2`, review receipt re-emitted current at the record head `70ed4b13`; relay `State: Complete`.
@@ -611,5 +633,14 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Next:** Relay 08-core-completion is `Complete`; PR #21 ([open, awaiting the human merge](https://github.com/gtrabanco/pi-provider-core/pull/21), verified OPEN not merged this session), head `70ed4b13`, `Closes #2`, receipt current at the head. If any new commit lands on the branch before the merge, re-emit the receipt at the new head (`review-receipt emit --pr 21 --head <40-hex> --scope-base main`), then `relay check 08-core-completion` before the merge gate.
 
 ## 2026-12-26T04:25:14Z — feat/08-core-completion — manual (session-close append)
+
 - **Summary:** Session 01a2aeff (conductor of relay 08-core-completion, issue #2, opened via unit-lane --from-issue): the full conductor plus legs 7-10 narrative was committed during the relay window (see the 04:24:15Z entry above); legs 9-10 finished the relay — attempt 3 REVIEW-PASS (D9), PR #21 opened with Closes #2, review receipt re-emitted current at the record head 70ed4b13, relay check PASS, State: Complete, roadmap row 08 done. This append is the session's own uncommitted delta for session-close close to verify. PR #21 verified OPEN, awaiting the human merge.
 - **Next:** unchanged — merge PR #21 (https://github.com/gtrabanco/pi-provider-core/pull/21); after merge, bun run release consumes the unit-08 changeset fragment; pi-qdiv0-unlimited migration follows (package-repo work).
+
+## 2026-12-26T05:12:00Z — feat/09-size-guard-tool-media-pruning — relay legs 1–2 (issue #1)
+
+- **Commits:** 2 (`5c4b666d`, `5d4b65af`) plus this docs commit
+- **Files:** 10 files
+- **Summary:** Unit 09 (issue #1). Leg 1 wrote `test/request-size-guard-tool-media-pruning.test.ts` RED-first: the 8-case pin table (AC1–AC8), the composed-chain case (AC9), the pruned-bytes measurement (AC10) and the profile-neutrality pins (AC12) over a wedge fixture (`LIMIT = 30_000`, padded data URLs, no real image bytes) — 11 pass / 2 fail against the then-current tree. Leg 2 made it GREEN: `withRequestSizeGuard` composed into `composeDefenseChain` between the strict sanitizer and the reasoning-only guard (D5 pass-through options), the additive `size_limit` class in `classifyErrorMessage`, and the pre-rename marker recognized by SHAPE (`/exceeds [A-Za-z0-9_-]{1,64} gateway limit/`) so legacy evidence keeps classifying without a vendor literal in `src/core`. Two real defects the composed-chain case exposed were fixed (D7): `withCacheAnomalyCapture` dropped its wrapped `onPayload` return value, and the size guard returned a chained observer's `undefined` instead of its pruned payload — together they shipped the original unpruned bytes. Tests: composed-chain pruning case + both-sanitized-and-pruned order pin in `test/defense-chain.test.ts`; AC11 recognition rows in `test/internals-contract.test.ts`. Docs: README capability row ("tool-result media pruning" — never touches user-attached images, never runs when the request fits), one changeset fragment (`.changesets/2026-12-26-fix-01228ec0.md`, PATCH), the api-facts ledger entry, decisions D6–D7.
+- **Decisions:** D6 — the compat phrase is recognized by shape, not as a literal: the owner's vendor-mark sweep (unit 02 AC3) pins `exceeds QDivZero gateway limit` as absent from `src/core` and forbids vendor literals outside the documented seams, and no test was changed to accommodate it. D7 — the composed chain must ship the pruned payload: the cache wrapper forwards the wrapped hook's return value, and the guard falls back to its pruned `working` when a chained observer answers `undefined` (pi-ai takes the hook's return as the params to send).
+- **Next:** P3 settle already proven green here (`bun run check` 233 pass / 0 fail, typecheck clean; `bun fmt --check` clean on the unit's 7 files; the 4 pre-existing docs drift untouched) plus this leg's changeset/README/LOGS. Remaining: the coherence review in a fresh context and the close-out ladder (push the branch, open the PR with `Closes #1`, post the `/review-change` receipt at the head, `relay check 09-size-guard-tool-media-pruning` to PASS).

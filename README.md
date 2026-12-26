@@ -91,6 +91,12 @@ provider adopts them:
 - `report-endpoint` (feedback), `usage-command`, `debug-command`
 - guards beyond the default chain (`cold-jump-retry`, `stream-idle-guard`,
   `request-size-guard`, `context-ceiling-guard`)
+- `request-size-guard` — **tool-result media pruning**: an oversize request
+  whose bulk is already-read tool-result media is pruned (every tool-result
+  image replaced by a short marker) and shipped instead of failing; only a
+  still-oversize pruned request fails fast. Pruning **never touches
+  user-attached images** and **never runs when the request fits** (the
+  under-limit payload passes through as the same object).
 
 ## Consuming it
 

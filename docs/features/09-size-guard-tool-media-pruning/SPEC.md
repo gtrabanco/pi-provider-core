@@ -333,7 +333,17 @@ One entry per step: `YYYY-MM-DD HH:MM — <what was done> → <commit sha or evi
   both-sanitized-and-pruned order pin; `test/internals-contract.test.ts` gets
   the AC11 recognition rows. `bun run check` exit 0 (233 pass / 0 fail,
   typecheck clean); `bun fmt --check` clean on the unit's 7 files → commit
-  (pending) — next: P3 settle + changeset + README/LOGS
+  5d4b65af — next: P3 settle + changeset + README/LOGS
+- 2026-12-26 — leg 2 (P3 settle carried): `bun run check` exit 0 (233 pass /
+  0 fail, typecheck clean over 161 files); `bun fmt --check` clean on the
+  unit's 7 files (the 4 remaining are the pre-existing docs drift recorded in
+  Known pre-existing issues); `agentic-workflow unit-doc 09-… validate` ok and
+  `phase-lint` PASS (P1/P2/P3 6/6). Issue #1 Part 5 carried: README capability
+  row "tool-result media pruning" (never touches user-attached images, never
+  runs when the request fits), `.changesets/2026-12-26-fix-01228ec0.md`
+  (PATCH, issue 1), the docs/LOGS.md session entry, and the api-facts ledger
+  entry for the guard + pruning contract. → commit (pending) — next: coherence
+  review + close-out ladder (push, PR `Closes #1`, receipt at head, relay check)
 
 ## Next
 
