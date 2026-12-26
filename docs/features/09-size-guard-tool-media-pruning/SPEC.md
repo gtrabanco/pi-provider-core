@@ -258,8 +258,9 @@ touches user-attached images.
 
 One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 
-| AC  | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
-| --- | ------------ | ------------- | ----------------- | ----------- |
+| AC       | What was run                                                  | Exit / digest             | Output (≤2 lines)                                                                                                                                                           | Verified-by |
+| -------- | ------------------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| RED (P1) | `bun test test/request-size-guard-tool-media-pruning.test.ts` | exit 1 · 11 pass / 2 fail | `(fail) AC9 — the composed defense chain ships a pruned payload …` + `(fail) AC12 — the old qdiv0 phrase still recognizes` — the two P2 gaps the suite was written to drive | leg 1 (P1)  |
 
 > Evidence is verified, not claimed — a reviewer re-runs it.
 
@@ -305,6 +306,14 @@ One entry per step: `YYYY-MM-DD HH:MM — <what was done> → <commit sha or evi
   standard read, triage run and pasted verbatim; memory probe degraded
   (session-ambiguity — recorded, work continues) → pending commit — next:
   owner routing question (relay legs vs inline P1)
+- 2026-12-26 — leg 1 (P1, RED-first): `test/request-size-guard-tool-media-pruning.test.ts`
+  written — 8-case pin table (AC1–AC8, AC10, AC12) + the composed-chain case
+  (AC9) with the wedge fixture (padded base64 data URLs, `LIMIT = 30_000`);
+  run RED: `bun test test/request-size-guard-tool-media-pruning.test.ts`
+  exit 1, 11 pass / 2 fail (AC9 composed-chain pruning + AC12 old-qdiv0
+  compat phrase) — the two P2 gaps the suite drives; `bun x tsc --noEmit`
+  clean on the new file, `bun fmt --check` clean → commit 4a0cf6bb — next: P2
+  GREEN (chain wiring, `size_limit` class, compat constant, order pin)
 
 ## Next
 
