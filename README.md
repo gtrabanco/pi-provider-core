@@ -190,6 +190,12 @@ guarantee, the hook is the fast local loop. It is opt-in per clone
 hook. `bun run setup:hooks` exits 0 installed, 1 skipped, 2 outside a git
 repository.
 
+The full gate lives in `.github/workflows/tests.yml` and only runs on demand:
+label the PR `ci:full` or dispatch the workflow with its `pr` input. It runs
+`bun run check` plus `bun run tools/doc-sweeps.ts`, per-PR concurrency with
+`cancel-in-progress`, and it never reacts to a new push — ask again after one
+(remove/re-add the label, re-run, or re-dispatch).
+
 ## Release freshness (soft guard)
 
 ```bash
