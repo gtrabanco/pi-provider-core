@@ -18,7 +18,46 @@ src/pi-roam/    pi-roam adapters (worker composition, server facets)
 skills/         the internal skills that run this repo (see below)
 ```
 
-## The two seams (the whole integration surface)
+## The pi-roam namespace (unit 12, #12)
+
+`pi-provider-core/pi-roam` is the provider-plugin runtime plus the themable
+inline-files widget standard. A provider builds one definition and a theme
+object and gets a working pi-roam plugin — no harness code is copied.
+
+| surface                                                | what it owns                                                                                                   |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `plugin-kit.ts`                                        | `defineRoamProviderPlugin(profile, definition)` — the wire-up, the three facet names, validation at build time |
+| `contract-schemas.ts` / `contract-blueprint.ts`        | the kind contract in the pi-roam `obj/str/oneOf` grammar                                                       |
+| `server-facet.ts`                                      | guards, authorisation, catalogue rows, the facet `<plugin>.server`                                             |
+| `worker-facet.ts` + `composeDefenseChain`'s `sinkMode` | request composition with the server-mode defense chain (no agent-dir sidecars)                                 |
+| `images.ts`                                            | the typed images counterpart; the canvas envelope is injected, never a provider table                          |
+| `usage.ts`                                             | usage as a service; the quota table is the provider's input (`buildStaticUsageMessage(quotas)`)                |
+| `audio.ts` / `audio-tools.ts`                          | transcription + speech and the two worker tools; voices, paths and caps injected                               |
+| `catalog-tooling.ts`                                   | the snapshot+overrides generator/validator, so a catalog update is a data PR                                   |
+
+### Inline-files widget
+
+`file-kinds.ts` (ext→kind over the eight kinds), `files-in.ts` (the markdown
+walk: image tokens and code spans, in order, one entry per path, nothing
+remote or `data:`), `load.ts` (the 25 MiB cap checked before any download,
+object URLs revoked on abort and decode failure), `gallery.tsx` +
+`theme.ts` (per-kind renderers and the theme slot — `DEFAULT_WIDGET_THEME` is
+neutral, `widgetTheme(overrides)` mixes a consumer's tokens on top),
+`prompt-section.ts` (the agent-facing artifact convention) and
+`answer-foot.tsx` / `widget-contract.ts` (the `AnswerFoot` `componentOf`
+slot). React enters as an optional peer only, reached through the lazy doors
+`loadWidgetGallery()` / `loadAnswerFoot()`, so importing `./pi-roam` resolves
+neither React nor any `@earendil-works/*`.
+
+### Debt and provider data
+
+A provider supplies its own catalog, quotas, voices, endpoints and brand; the
+core ships none of them. The installation seams are `setImageModels`,
+`setAspectRatioSizes`, `setCatalogAccess` and `CatalogAdapter.measuredPins`.
+`src/core` stays DOM-free and names no provider; `src/pi-roam` reaches a browser
+global only through the widget drawing layer.
+
+## The two seams (the pi namespace)
 
 A provider package does two things at extension load and gains the engine:
 
