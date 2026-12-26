@@ -81,6 +81,22 @@ function requestSizeLimitMarker(): string {
   return `exceeds ${activeProfile().name} gateway limit`;
 }
 
+/**
+ * The frozen pre-profile-rename marker: sidecars and transcripts written
+ * before the profile families existed keep classifying, on any profile.
+ *
+ * The historical provider name is not written into the core (the vendor-mark
+ * sweep forbids it); the recognizer matches the phrase's SHAPE instead —
+ * `exceeds <one-word name> gateway limit` — which covers the pre-rename
+ * marker and every profile name alike, without a literal.
+ */
+const SIZE_LIMIT_MARKER_SHAPE = /exceeds [A-Za-z0-9_-]{1,64} gateway limit/;
+
+/** True when a message carries a historical (pre-profile-rename) marker. */
+function hasLegacySizeLimitMarker(message: string): boolean {
+  return SIZE_LIMIT_MARKER_SHAPE.test(message);
+}
+
 /** The marker text for the active profile. */
 export function requestSizeLimitMarkerText(): string {
   return requestSizeLimitMarker();
@@ -116,7 +132,9 @@ export function isRequestSizeLimitMessage(
   message: string | undefined | null,
 ): boolean {
   return (
-    typeof message === "string" && message.includes(requestSizeLimitMarker())
+    typeof message === "string" &&
+    (message.includes(requestSizeLimitMarker()) ||
+      hasLegacySizeLimitMarker(message))
   );
 }
 
@@ -569,10 +587,15 @@ export function withRequestSizeGuard(
         throw new RequestSizeLimitError(workingBytes, limitBytes, spill);
       }
       if (typeof userOnPayload === "function") {
-        return (userOnPayload as (p: unknown, m: unknown) => unknown)(
+        // A chained hook (cache-anomaly, http-attempts, a caller's debug hook)
+        // returns `undefined` when it only observes: the payload the guard
+        // decided to send is then the one pi-ai must receive, never the
+        // original. Forward a real return value, fall back to `working`.
+        const hooked = (userOnPayload as (p: unknown, m: unknown) => unknown)(
           working,
           model,
         );
+        return hooked === undefined ? working : hooked;
       }
       return working;
     };

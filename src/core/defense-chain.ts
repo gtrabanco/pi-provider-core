@@ -4,13 +4,22 @@
  * Order mirrors the provider factory exactly (outermost → innermost):
  *
  *   1. strict sanitizer rewrites outgoing payloads (`onPayload`),
- *   2. reasoning-only stream guard watches raw chunks (circuit breaker),
- *   3. mid-conversation system repair retries the one opaque-400 case,
- *   4. context-overflow classifier rewrites errors (400 generic / 524 cold),
- *   5. admission layer postpones before the request (shadow default),
- *   6. cache-anomaly capture records cached_tokens anomalies,
- *   7. http-attempts tap records every attempt,
- *   8. response-rays sink records per-response cf-ray.
+ *   2. size guard prunes already-read tool-result media before failing
+ *      (`onPayload`), 3. reasoning-only stream guard watches raw chunks
+ *      (circuit breaker),
+ *   4. mid-conversation system repair retries the one opaque-400 case,
+ *   5. context-overflow classifier rewrites errors (400 generic / 524 cold),
+ *   6. admission layer postpones before the request (shadow default),
+ *   7. cache-anomaly capture records cached_tokens anomalies,
+ *   8. http-attempts tap records every attempt,
+ *   9. response-rays sink records per-response cf-ray.
+ *
+ * Each wrapper builds `onPayload` as `theirHook → caller's hook`, so the
+ * outermost hook of a composed chain runs FIRST on the payload: the tap
+ * measures and forwards, the size guard prunes and forwards, the sanitizer
+ * rewrites and forwards, and a caller-supplied `onPayload` sees the final
+ * bytes. The size guard therefore sits between the sanitizer and the
+ * reasoning-only guard — the order test/defense-chain.test.ts pins.
  *
  * The api under the chain is resolved through src/pi/pi-ai-loader.ts against
  * the host's pi-ai instance; every layer takes its provider identity from the
@@ -41,6 +50,7 @@ import {
   type ResponseRaySink,
 } from "./response-rays.ts";
 import { sanitizeOpenAICompatPayload } from "./openai-compat-sanitizer.ts";
+import { withRequestSizeGuard } from "./request-size-guard.ts";
 import { isObject } from "./value-utils.ts";
 import {
   chatCompletionsToolPolicyFor,
@@ -60,6 +70,11 @@ export interface DefenseChainOptions {
   midConvoSink?: import("./mid-convo-system.ts").MidConvoCollapseSink;
   admissionShadowSink?: AdmissionSink;
   admissionConfig?: AdmissionConfig;
+  /** Size guard pass-throughs (D5): omitted resolves as the standalone guard. */
+  maxRequestBytes?: number;
+  spillDir?: string;
+  pruneUserMedia?: boolean;
+  sessionId?: string;
 }
 
 /** The chat tool policy the model's live row/catalog pin asks for. */
@@ -159,6 +174,18 @@ export function composeDefenseChain(
   const profile = activeProfile();
   let wrapped = api;
   wrapped = wrapApiForStrictSanitization(wrapped);
+  wrapped = withRequestSizeGuard(wrapped, {
+    ...(options.maxRequestBytes !== undefined
+      ? { maxBytes: options.maxRequestBytes }
+      : {}),
+    ...(options.spillDir !== undefined ? { spillDir: options.spillDir } : {}),
+    ...(options.pruneUserMedia !== undefined
+      ? { pruneUserMedia: options.pruneUserMedia }
+      : {}),
+    ...(options.sessionId !== undefined
+      ? { sessionId: options.sessionId }
+      : {}),
+  });
   wrapped = withReasoningOnlyStreamGuard(wrapped);
   wrapped = withMidConvoSystemGuard(
     wrapped,

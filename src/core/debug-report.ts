@@ -685,7 +685,12 @@ function parseTimeToken(
 // ── Error classification ──────────────────────────────────────────────────
 
 export type DebugErrorClass =
-  "overflow" | "rate_limited" | "invalid_request" | "transport" | "other";
+  | "overflow"
+  | "rate_limited"
+  | "invalid_request"
+  | "size_limit"
+  | "transport"
+  | "other";
 
 /** Additive subtype for distinct transport-local failure classes. */
 export type DebugErrorSubtype =
@@ -700,6 +705,10 @@ const ERROR_PATTERNS: ReadonlyArray<readonly [DebugErrorClass, RegExp]> = [
   ],
   ["rate_limited", /rate.?limit|too many requests|\b429\b/i],
   ["invalid_request", /invalid request|check your request parameters|\b400\b/i],
+  // The guard's own terminal signature (any profile) + the frozen pre-rename
+  // phrase so legacy evidence keeps its class. Checked before `overflow`:
+  // the message names bytes, never a context window.
+  ["size_limit", /exceeds .{1,64}? gateway limit/i],
   [
     "transport",
     /timed? ?out|timeout|aborted|abort|network|fetch failed|econn|etimedout|socket|stream ended|ended without|reasoning-only stream (?:guard|repeated)/i,
@@ -1380,6 +1389,7 @@ export async function buildDebugReport(
     overflow: 0,
     rate_limited: 0,
     invalid_request: 0,
+    size_limit: 0,
     transport: 0,
     other: 0,
   };

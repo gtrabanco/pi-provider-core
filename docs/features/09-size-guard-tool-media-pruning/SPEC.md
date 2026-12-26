@@ -258,9 +258,13 @@ touches user-attached images.
 
 One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 
-| AC       | What was run                                                  | Exit / digest             | Output (≤2 lines)                                                                                                                                                           | Verified-by |
-| -------- | ------------------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| RED (P1) | `bun test test/request-size-guard-tool-media-pruning.test.ts` | exit 1 · 11 pass / 2 fail | `(fail) AC9 — the composed defense chain ships a pruned payload …` + `(fail) AC12 — the old qdiv0 phrase still recognizes` — the two P2 gaps the suite was written to drive | leg 1 (P1)  |
+| AC                  | What was run                                                  | Exit / digest                               | Output (≤2 lines)                                                                                                                                                           | Verified-by |
+| ------------------- | ------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| RED (P1)            | `bun test test/request-size-guard-tool-media-pruning.test.ts` | exit 1 · 11 pass / 2 fail                   | `(fail) AC9 — the composed defense chain ships a pruned payload …` + `(fail) AC12 — the old qdiv0 phrase still recognizes` — the two P2 gaps the suite was written to drive | leg 1 (P1)  |
+| AC1–AC8, AC10, AC12 | `bun test test/request-size-guard-tool-media-pruning.test.ts` | exit 0 · 13 pass / 0 fail                   | the 8-case pin table + composed-chain case + pruned-bytes measurement + profile-neutrality pins all green                                                                   | leg 2 (P2)  |
+| AC9                 | `bun test test/defense-chain.test.ts`                         | exit 0 · 4 pass / 0 fail                    | `composeDefenseChain` prunes and ships (pruned marker present, no image bytes survive); the both-sanitized-and-pruned order pin holds                                       | leg 2 (P2)  |
+| AC11                | `bun test test/internals-contract.test.ts`                    | exit 0 · 16 pass / 0 fail                   | `size_limit` class maps the profile marker AND the pre-rename phrase; other classes unchanged; `isRequestSizeLimitMessage` contract rows green                              | leg 2 (P2)  |
+| AC13                | `bun run check`                                               | exit 0 · 233 pass / 0 fail, typecheck clean | the whole 22-file suite under the ~5 s budget; `bun fmt --check` clean on the unit's 7 files                                                                                | leg 2 (P2)  |
 
 > Evidence is verified, not claimed — a reviewer re-runs it.
 
@@ -314,6 +318,22 @@ One entry per step: `YYYY-MM-DD HH:MM — <what was done> → <commit sha or evi
   compat phrase) — the two P2 gaps the suite drives; `bun x tsc --noEmit`
   clean on the new file, `bun fmt --check` clean → commit 4a0cf6bb — next: P2
   GREEN (chain wiring, `size_limit` class, compat constant, order pin)
+- 2026-12-26 — leg 2 (P2, GREEN): `withRequestSizeGuard` composed into
+  `composeDefenseChain` between the sanitizer and the reasoning-only guard
+  (`DefenseChainOptions` gains `maxRequestBytes`/`spillDir`/`pruneUserMedia`/
+  `sessionId` pass-throughs); `classifyErrorMessage` gains the additive
+  `size_limit` class keyed on the marker shape; `isRequestSizeLimitMessage`
+  recognizes the pre-rename phrase via a shape match (no vendor literal — the
+  vendor-mark sweep forbids one in `src/core`, so the compat constant became
+  `SIZE_LIMIT_MARKER_SHAPE`); `withCacheAnomalyCapture` forwards its wrapped
+  hook's return value (it dropped the guard's pruned payload, the real reason
+  the composed chain shipped unpruned bytes); the guard returns its pruned
+  `working` when a chained observer hook answers `undefined`. Tests:
+  `test/defense-chain.test.ts` gets the composed-chain pruning case + the
+  both-sanitized-and-pruned order pin; `test/internals-contract.test.ts` gets
+  the AC11 recognition rows. `bun run check` exit 0 (233 pass / 0 fail,
+  typecheck clean); `bun fmt --check` clean on the unit's 7 files → commit
+  (pending) — next: P3 settle + changeset + README/LOGS
 
 ## Next
 

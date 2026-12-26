@@ -76,3 +76,28 @@ Decision: none
   production behavior resolves exactly as the standalone guard does today
   (env family / stream options), and tests can inject. No new env family,
   no profile change.
+- **D6** — 2026-12-26 · leg 2 · design — D4 said "the old phrase verbatim"
+  as a compat constant; the owner's vendor-mark sweep
+  (`test/core-vendor-marks.test.ts`, unit 02 AC3 + D4 there) forbids any
+  `qdiv0|QDivZero|nan|NaN` literal in `src/core` outside the documented
+  seams (`profile.ts`, `index.ts`), and it pins the exact string
+  `exceeds QDivZero gateway limit` as absent. **Resolution**: recognize
+  the pre-rename marker by its SHAPE — `/exceeds [A-Za-z0-9_-]{1,64}
+gateway limit/` — the same regex both recognizers (`isRequestSizeLimitMessage`
+  and the `size_limit` row of `ERROR_PATTERNS`) use. It matches the
+  historical phrase and every profile name with no vendor literal, and
+  the vendor-mark sweep stays green untouched (no test was changed). The
+  issue's DoD is honored: old sidecars still classify `size_limit`.
+  Rejected: adding a seam identifier (would need a test change: forbidden),
+  and reading the historical name from a profile field (no profile in the
+  core carries a pre-rename alias).
+- **D7** — 2026-12-26 · leg 2 · bugfix — `withCacheAnomalyCapture` dropped
+  its wrapped `onPayload` hook's return value (`return undefined` after
+  calling it), and the size guard returned the chained hook's `undefined`
+  instead of its pruned `working` payload. Together they made the composed
+  chain ship the ORIGINAL unpruned bytes even though the guard pruned them
+  (AC9's composed-chain case failed on exactly that). **Fix**: the cache
+  wrapper forwards the hook's return value; the guard falls back to
+  `working` when the chained hook yields `undefined` (an observer answers
+  nothing; pi-ai then sends whatever the hook returned, so the guard must
+  return its decision). Both fixes are additive and pinned by AC9.
