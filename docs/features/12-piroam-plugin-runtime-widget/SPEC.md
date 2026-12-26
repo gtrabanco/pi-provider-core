@@ -339,6 +339,9 @@ reviewer re-runs it.
 | RED (P5)  | `bun test test/pi-roam-server-facet.test.ts`       | exit 1 · 0 pass / 13 fail                                | the suite was written to drive a module that does not exist yet (`src/pi-roam/server-facet.ts` absent — every pin fails to resolve it)                                                                                                                                                                                                                                                                                               | leg 6 (P5)  |
 | AC3       | `bun test test/pi-roam-server-facet.test.ts`       | exit 0 · 13 pass / 0 fail · 34 expect() calls            | `defineRoamServerFacet` answers `<plugin>.server` with the contract's values, `policy: { restrict: {} }`, `implement`/`making`, and refuses a foreign kind; `connectionPatchGuard` refuses `http://`; `authorizeRequest` reads Secrets inside the call and zeroes the bytes; `providerInfo` / `modelsRefreshedAtOf` answer the contract states; `sortedModelRows` dedupes + orders; host-free import resolves no `@earendil-works/*` | leg 6 (P6)  |
 | AC3 gate  | `bun run check`                                    | exit 0 · 276 pass / 0 fail · no type errors in 176 files | `bun run build` emits 8 entry points; `test/manifest-contract.test.ts` 8/8 (src and dist host-freedom + jiti probe) unchanged and green; `bun fmt --check` clean on the three touched files                                                                                                                                                                                                                                          | leg 6 (P6)  |
+| RED (P9)  | `bun test test/pi-roam-images.test.ts`             | exit 1 · 0 pass / 1 error                                | the suite fails to resolve `src/pi-roam/images.ts` (module absent) — every pin fails to import the counterpart                                                                                                                                                                                                                                                                                                                       | leg 7 (P9)  |
+| AC5       | `bun test test/pi-roam-images.test.ts`             | exit 0 · 11 pass / 0 fail · 34 expect() calls            | envelope checks over injected config (`validateImageSize` / `imageSizeForAspectRatio` / `resolveImageSize` precedence); `defineProviderImages` is a `ProviderImages` implementation that never throws (unauthenticated call → `stopReason: error`); `sniffImageMimeType` reads PNG/JPEG/WebP magic; `src/core/images.ts` carries no NaN canvas table; `setAspectRatioSizes` feeds the core resolver; the kit names `<plugin>.images` | leg 7 (P10) |
+| AC5 gate  | `bun run check`                                    | exit 0 · 287 pass / 0 fail · no type errors in 179 files | `bun run build` emits 8 entry points; `test/manifest-contract.test.ts` 8/8 unchanged and green (host-free jiti probe); `bun fmt --check` clean on the touched source/suite files                                                                                                                                                                                                                                                     | leg 7 (P10) |
 
 ### Triaged steps
 
@@ -455,6 +458,22 @@ check` 257 pass / 0 fail, 0 type errors in 168 files; changeset fragment
   `bun run build` 8 entry points; changeset fragment
   `.changesets/2026-12-26-feature-piroam-server-facet.md` (commit 319051c5) —
   next: P9/P10.
+
+- 2026-12-26 15:05 — P9/P10 images counterpart (AC5): RED-first
+  `test/pi-roam-images.test.ts` (11 pins: the injected envelope's size rules,
+  aspect-ratio table, precedence and per-provider failure text; the core border
+  carrying no NaN canvas table and `setAspectRatioSizes` feeding the core
+  resolver; `defineProviderImages` typed against pi-ai's `ProviderImages`
+  contract and never throwing; MIME sniffing from base64 magic bytes; the kit's
+  `<plugin>.images` name) observed failing on the missing module (commit
+  3d0c8b6c). `src/pi-roam/images.ts` + `./pi-roam` exports (commit c5379e02):
+  the canvas envelope arrives injected (`ImageSizeConfig`, `injectableImageConfig`
+  derives the rule), and `src/core/images.ts` loses `NAN_ASPECT_RATIO_SIZES` —
+  the table is installed at boot by `setAspectRatioSizes(sizes, rule?)` and the
+  core ships none of its own. Suite 11/11; `bun run check` 287 pass / 0 fail,
+  0 type errors in 179 files; `bun run build` 8 entry points; changeset
+  fragment `.changesets/2026-12-26-feature-piroam-images-counterpart.md` —
+  next: P11/P12.
 
 ## Next
 
