@@ -532,3 +532,13 @@ Measured size cost of the flag: JS per target 289,239 → 308,605 bytes (node)
 and 289,472 → 308,838 bytes (bun) — **+19.4 KB per target (+6.7%)**; build
 summary `dist-bun/` 282.7 KB → 301.6 KB, `dist/` 650.2 KB → 669.2 KB
 (including the `.d.ts` tree).
+
+### L2 — bench workflow pin, triggers
+
+`.github/workflows/bench.yml` now pins the toolchain:
+`oven-sh/setup-bun@v2` with `bun-version: "1.5.0"` — the version the
+baseline was generated and measured with (the other repo workflows use the
+same action, unpinned, and are outside this unit). Triggers stay
+`pull_request` + `workflow_dispatch` as issue #26 asked (own workflow, no
+push to main); a baseline that drifts on `main` after merge is caught by the
+next PR or a manual dispatch, not by a post-merge push run.
