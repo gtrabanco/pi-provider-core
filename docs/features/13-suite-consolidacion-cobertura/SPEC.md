@@ -377,7 +377,7 @@ re-focus).
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | O1 | AC1 | coverage entry imports every public module incl. the lazy mid-convo set; gate measures the real surface | P1 | RED→GREEN entry suite | execute-phase | `bun test test/coverage-entry.test.ts` exit 0 | suite output in Evidence row | verified |
 | O2 | AC1 | project-level coverage gate green from day one over the measured weighted baseline (38.52% lines / 50.95% functions; D6) | P2 | coverage-gate script + lcov wiring | execute-phase | `bun run coverage-gate` exit 0 with both rows printed, exit 1 below floor, exit 2 on a missing/empty report | gate output in Evidence row | verified |
-| O3 | AC2 | helpers own the shared fixtures; later suites consume them, no duplicate fixtures | P3 | test/helpers/ builders | execute-phase | helpers import + consumer suites green | suite output | planned |
+| O3 | AC2 | helpers own the shared fixtures; later suites consume them, no duplicate fixtures | P3 | test/helpers/ builders | execute-phase | helpers import + consumer suites green | suite output | verified |
 | O4 | AC3 | wave 1 merge reorganizes only — every former assertion still runs | P4 | suite merge | execute-phase | merged suite + `bun run check` green; assertion count reconciled | before/after duration pair | planned |
 | O5 | AC4 | vendor-sweep guarantees survive the move out of `bun test` (script + CI + close-out invocation) | P5 | tools/doc-sweeps.ts | execute-phase | script exit 0 + suites retired + check green | script output digest | planned |
 | O6 | AC5 | widget suites 6→2, DOM isolated from non-DOM; duration not worse than P5 | P6 | widget suite merge | execute-phase | merged suites green + duration pair recorded | duration pair | planned |
@@ -400,6 +400,8 @@ re-focus).
 | AC1 gate probe (P2, BLOCKED) | `bun test` with `coverage = true` + `coverageThreshold = { lines = 0.55 }` (bun 1.5.1-canary.1) | exit 1 · 411 pass / 0 fail · All files 57.75% funcs / 58.01% lines | the object form exits 1 with the `lines` key alone at ANY value (0.0 included, 100% measured lines) and with two keys is enforced per file — 23 files sit at 0.00% functions so no threshold > 0 can pass | leg 2 (P2, blocked) |
 | AC1 gate (P2, D6) | `bun run check` (coverage = true + lcov reporter → `scripts/coverage-gate.ts` over the project-level weighted aggregate) | exit 0 · 419 pass / 0 fail · lines 38.52% (5580/14487) · functions 50.95% (510/1001) vs threshold 38.00% | `coverage-gate: PASS` printed between the suite and the typecheck; `--threshold 0.85` → exit 1 with both axes named; a missing/empty lcov report → exit 2 (never a silent pass) | leg 2 (P2, D6) |
 | AC1 gate tests (P2) | `bun test test/coverage-gate.test.ts` | exit 0 · 8 pass / 0 fail · 19 expect() calls | RED first (8 fail on the absent script) then GREEN; pins the weighted ΣLH/ΣLF and ΣFNH/ΣFNF maths, the threshold override, the empty-report and missing-report exits | leg 2 (P2) |
+| AC2 helpers (P3) | `bun test test/helpers/helpers-contract.test.ts` | exit 0 · 12 pass / 0 fail · 39 expect() calls | RED first (module absent → 0 pass / 1 fail / 1 error) then GREEN; `dummyProfile` fills every `CoreProfile` field (id moves env/sidecar/log/settings with it, signals `{}`), `dummyCatalogAdapter` installs into and restores the real registry, `throwawayAgentDir` is a fresh removable dir distinct from the preloaded isolation, and the helpers module carries no provider marks | leg 3 (P3) |
+| AC2 gate (P3) | `bun run check` | exit 0 · 431 pass / 0 fail · 1889 expect() calls · no type errors in 222 files | coverage-gate: PASS between suite and typecheck (lines 38.74%, functions 51.43% vs 38.00% floor); suite 43 files green with the helpers contract added | leg 3 (P3) |
 
 ## Triaged steps
 
@@ -489,6 +491,22 @@ One entry per step taken. Format exactly:
   per-file average row, not the weighted aggregate); O2 → verified.
   Checks: `bun run check` exit 0 (419 pass, no type errors in 220 files);
   `bun test test/coverage-gate.test.ts` exit 0 — next: P3 (test/helpers).
+- 2026-12-26 23:20 — leg 3 (P3): `test/helpers/index.ts` lands the three
+  shared fixture builders — `dummyProfile(overrides)` (every required
+  `CoreProfile` field filled, signals `{}`, the id/env-prefix/sidecar/log/
+  settings quartet moving together unless overridden explicitly),
+  `dummyCatalogAdapter(overrides)` + `installDummyCatalog()` (a stub
+  `CatalogAdapter` that installs into and restores the real registry) and
+  `throwawayAgentDir(prefix)` (a fresh removable temp dir distinct from the
+  preloaded isolation). RED-first contract suite
+  `test/helpers/helpers-contract.test.ts` (12 pass, 39 expect()): RED on the
+  absent module (0 pass / 1 fail / 1 error), GREEN after the module landed; a
+  vendor-freedom row pins the helpers carry no provider marks. Checks:
+  `bun run check` exit 0 — 431 pass / 0 fail, 1889 expect() calls,
+  coverage-gate: PASS (lines 38.74%, functions 51.43% vs 0.38 floor), no type
+  errors in 222 files; `bun fmt` on the two new files. Evidence rows
+  `AC2 helpers (P3)` / `AC2 gate (P3)`, O3 → verified — next: P4 (wave 1
+  merge of profile + profile-identity-sweep + provider-parity).
 
 ## Next
 
