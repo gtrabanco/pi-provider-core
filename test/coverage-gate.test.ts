@@ -68,8 +68,8 @@ async function runGate(lcov: string, args: string[] = []): Promise<RunResult> {
 describe("coverage-gate — project-level aggregate over a lcov report", () => {
   test("the gate reads the lcov report named by COVERAGE_LCOV", async () => {
     const lcov = [
-      record("src/a.ts", 90, 100, 9, 10),
-      record("src/b.ts", 10, 100, 1, 10),
+      record("src/a.ts", 900, 1000, 90, 100),
+      record("src/b.ts", 800, 1000, 80, 100),
     ].join("\n");
     const run = await runGate(lcov);
     expect(run.exitCode).toBe(0);
@@ -85,7 +85,7 @@ describe("coverage-gate — project-level aggregate over a lcov report", () => {
       record("src/small.ts", 100, 100, 10, 10),
     ].join("\n");
     const run = await runGate(lcov);
-    // weighted lines = 100/1100 = 9.09% -> below the 0.38 floor -> exit 1
+    // weighted lines = 100/1100 = 9.09% -> below the 0.85 gate -> exit 1
     expect(run.exitCode).toBe(1);
     expect(run.stdout).toContain("9.09");
     // the per-file average (50%) must NOT be what the gate compares
@@ -104,7 +104,7 @@ describe("coverage-gate — project-level aggregate over a lcov report", () => {
   });
 
   test("a report clearing the threshold exits 0 with both rows printed", async () => {
-    const lcov = [record("src/a.ts", 90, 100, 9, 10)].join("\n");
+    const lcov = [record("src/a.ts", 900, 1000, 90, 100)].join("\n");
     const run = await runGate(lcov);
     expect(run.exitCode).toBe(0);
     expect(run.stdout).toMatch(/lines/i);
@@ -133,13 +133,17 @@ describe("coverage-gate — project-level aggregate over a lcov report", () => {
     expect(proc.stderr.toString().toLowerCase()).toMatch(/lcov|missing|open/);
   });
 
-  test("the threshold is configurable and defaults to the day-one floor", async () => {
+  test("the threshold is configurable and defaults to the 0.85 final gate", async () => {
+    // 50% lines / 50% functions: below the 0.85 default gate.
     const lcov = [record("src/a.ts", 50, 100, 5, 10)].join("\n");
-    // 50% lines / 50% functions: passes the 0.38 day-one floor...
-    const pass = await runGate(lcov);
+    const below = await runGate(lcov);
+    expect(below.exitCode).toBe(1);
+    // ...and a lower threshold on the command line passes the same report.
+    const pass = await runGate(lcov, ["--threshold", "0.5"]);
     expect(pass.exitCode).toBe(0);
-    // ...and fails a higher floor passed on the command line.
-    const fail = await runGate(lcov, ["--threshold", "0.85"]);
+    // ...and a higher threshold on the command line fails a clearing report.
+    const clearing = [record("src/a.ts", 900, 1000, 90, 100)].join("\n");
+    const fail = await runGate(clearing, ["--threshold", "0.99"]);
     expect(fail.exitCode).toBe(1);
   });
 });

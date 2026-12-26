@@ -31,8 +31,12 @@
 
 import { readFileSync } from "node:fs";
 
-/** Day-one floor (D4, corrected by D6): weighted baseline is 38.52% lines. */
-const DEFAULT_THRESHOLD = 0.38;
+/**
+ * Final gate (AC9, P12): the project-level weighted aggregate must clear
+ * 0.85 on both axes. The ladder started at the 0.38 day-one floor (D6);
+ * each move is its own phase deliverable.
+ */
+const DEFAULT_THRESHOLD = 0.85;
 
 interface Totals {
   linesFound: number;
