@@ -351,6 +351,9 @@ reviewer re-runs it.
 | RED (P15) | `bun test test/widget-file-kinds.test.ts test/widget-files-in.test.ts` | exit 1 · 0 pass / 2 errors | both suites fail to resolve `../src/pi-roam/file-kinds.ts` and `../src/pi-roam/files-in.ts` (modules absent — every pin fails to import) | leg 10 (P15) |
 | AC9a | `bun test test/widget-file-kinds.test.ts test/widget-files-in.test.ts` | exit 0 · 21 pass / 0 fail · 190 expect() calls | the registry answers the eight kinds over `EXTENSION_KINDS` (svg/html are text and never inline-render, an unknown extension is `unknown`), `filesIn` keeps markdown order + one entry per path with alt text, and drops remote/data:/javascript:/control-char/undecodable paths plus non-`/` space code spans; both modules touch no DOM global and importing `files-in.ts` in a host-free tree resolves no `@earendil-works` | leg 10 (P16) |
 | AC9a gate | `bun run check` | exit 0 · 341 pass / 0 fail · no type errors in 193 files | `bun run build` emits 8 entry points (`dist/pi-roam/file-kinds.js` + `files-in.js`); `test/manifest-contract.test.ts` 8/8 unchanged and green (the host-free jiti probe holds because the markdown lexer resolves inside the call, not at module scope); changeset fragment `.changesets/2026-12-26-feature-piroam-widget-file-detection.md`; `rg "document\.|window\." src/pi-roam/*.ts` → 0 in the detection modules | leg 10 (P16) |
+| RED (P17) | `bun test test/widget-loads.test.ts` | exit 1 · 0 pass / 1 error | `Cannot find module '../src/pi-roam/load.ts'` — the suite was written to drive the missing per-kind loaders | leg 11 (P17) |
+| AC9b | `bun test test/widget-loads.test.ts` | exit 0 · 14 pass / 0 fail · 35 expect() calls | `MAX_WIDGET_BYTES` is exactly 25 MiB; a file past the cap is refused before any download and answers `{ kind: "oversized" }` (never `undefined`), a file exactly at the cap loads; an aborted load and an image that fails to decode each revoke the URL they created exactly once, a pre-aborted signal creates no URL and calls no `info`, a directory / refused download / non-ok response leaves no URL behind; audio and video answer the object URL + filename + alt (the base name when no alt), an image its decoded natural size; the module touches no DOM global and names no `@earendil-works` specifier | leg 11 (P18) |
+| AC9b gate | `bun run check` | exit 0 · 355 pass / 0 fail · no type errors in 196 files | `bun run build` emits 8 entry points (`dist/pi-roam/load.js`); `test/manifest-contract.test.ts` unchanged and green; `bun fmt --check` clean on the touched source/suite files; `rg "document\.|window\." src/pi-roam/load.ts` → 0; changeset fragment `.changesets/2026-12-26-feature-piroam-widget-loaders.md` | leg 11 (P18) |
 
 ### Triaged steps
 
@@ -543,6 +546,26 @@ check` 257 pass / 0 fail, 0 type errors in 168 files; changeset fragment
   0 type errors in 193 files; `bun run build` 8 entry points; changeset
   fragment `.changesets/2026-12-26-feature-piroam-widget-file-detection.md`
   — next: P17/P18.
+
+- 2026-12-26 23:05 — P17/P18 widget per-kind loaders (AC9b): RED-first
+  `test/widget-loads.test.ts` (14 pins: `MAX_WIDGET_BYTES` is exactly 25 MiB,
+  a file past the cap is refused before any download and answers the
+  `oversized` verdict while a file at the cap loads; an aborted load and an
+  image that does not decode each revoke the URL they created exactly once, a
+  pre-aborted signal creates no URL and calls no `info`, a directory / refused
+  download / non-ok response leaves no URL behind; audio and video answer the
+  object URL + filename + alt, an image its decoded natural size; the module
+  touches no DOM global and names no `@earendil-works` specifier) observed
+  failing on the missing module (no commit — the suite and the module landed
+  together in 7ee19407). `src/pi-roam/load.ts` + `./pi-roam` exports:
+  `loadWidgetFile(files, item, ctx, hooks?)` reads `Files.info` → cap check →
+  `Files.download` → `fetch` → `URL.createObjectURL` and answers the drawable
+  result, the `oversized` verdict (`isOversizedWidgetFile`) or `undefined`;
+  the `Files` slice arrives structurally, the URL factory, fetch and image
+  decode are injectable, and the URL is revoked on abort and on a decode
+  failure. Suite 14/14; `bun run check` 355 pass / 0 fail, 0 type errors in
+  196 files; `bun run build` 8 entry points; changeset fragment
+  `.changesets/2026-12-26-feature-piroam-widget-loaders.md` — next: P19/P20.
 
 ## Next
 
