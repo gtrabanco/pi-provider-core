@@ -1,0 +1,78 @@
+# Decisions — 09-size-guard-tool-media-pruning
+
+```text
+open-questions@1
+Unit: 09-size-guard-tool-media-pruning
+Open questions: 0
+Pending: none
+Route back: none
+Continuation: none
+Decision: none
+```
+
+## Ledger entries
+
+- **D1** — 2026-12-26 · Q · design — Path protection justification
+  (`path-protection-records@1`), required BEFORE the first edit of the new
+  test file `test/request-size-guard-tool-media-pruning.test.ts` (issue #1
+  Part 5; AGENTS.md test-corpus rule):
+  - **Path**: `test/request-size-guard-tool-media-pruning.test.ts` (new
+    file; the issue names this exact path).
+  - **Why a new file**: the contract is unit-shaped (8 pinned cases + a
+    dedicated fixture recipe, issue Part 4's table) and its forerunner
+    lived as exactly this file before the 2026-12-24 removal (memory topic
+    `pi-core-perf-pass-2026-12`); `test/core-completion-corrections.test.ts`
+    covers only the opt-in user-media fallback (F-perf-1), and
+    `test/internals-contract.test.ts` is the issue-directed home for the
+    recognition rows only (Part 3: "add the pruning cases there, no new
+    suite file" — for the contract cases, not for the pruner suite).
+  - **Why not an existing suite**: both candidate homes carry a different
+    subject (chain composition order pins; internals exports contract) and
+    mixing the 8-case pruner contract into them would blur the RED-first
+    evidence the issue demands per-file.
+  - **Validator**: the file is the RED-first driver of P1 (validator:
+    `bun test test/request-size-guard-tool-media-pruning.test.ts` exits
+    non-zero before the wiring lands).
+- **D2** — 2026-12-26 · Q · design — The issue's Part 2 premise ("the size
+  guard is installed per-provider in provider-factory.ts") is stale: on
+  current main the guard installs NOWHERE (rg receipt in the pre-spec row
+  3). **Resolution (repository evidence, not a user re-ask)**: execute the
+  issue's intent — wire the guard into `composeDefenseChain` (the chain
+  the issue Part 2 names and main actually composes), per-provider
+  inheritance follows because every provider composes that chain. The
+  measured chain in provider-factory.ts stays untouched beyond nothing —
+  if the issue's per-provider install ever existed, it would be replaced by
+  the chain composition; there is nothing to remove.
+- **D3** — 2026-12-26 · Q · design — The issue's Part 3 premise
+  ("classifyErrorMessage already maps the marker to `size_limit` — no
+  change needed") is stale: the class union is
+  overflow|rate_limited|invalid_request|transport|other — no `size_limit`
+  exists (pre-spec row 6). **Resolution**: add the `size_limit` class +
+  one ERROR_PATTERNS row keyed on the marker text and the old-qdiv0
+  compatibility phrase; the DoD checkbox ("sidecar rows keep classifying
+  `request_size_limit`") is honored by the existing `error_type` column
+  mapping (gateway-side `request_size_limit` rows) plus the mapped-type
+  constant — no change needed there; the report-class gap is what gets
+  fixed.
+- **D4** — 2026-12-26 · Q · design — Old-qdiv0 recognition compat: the
+  core marker leaves the provider name from the active profile
+  (`exceeds <name> gateway limit`), so a non-qdiv0 profile cannot match the
+  historical phrase "exceeds QDivZero gateway limit" (issue Part 2/DoD
+  checkbox 3: "keep a compatibility constant so old sidecars still
+  recognize the qdiv0 phrasing"). **Resolution ("Decide for me")**: add a
+  compilation-time compatibility constant (the old phrase verbatim) used by
+  `classifyErrorMessage`'s size_limit row; `isRequestSizeLimitMessage`
+  gains the same compat alternative so legacy evidence keeps its meaning.
+  Reason: the issue's DoD pins both directions (marker recognized; old
+  sidecars keep classifying), the phrase is a frozen historical fact (the
+  measured wedge sidecars use it), and `activeProfile().name` varies at
+  runtime — a temp-string alternative in the recognizers is the minimal
+  honest carrier.
+- **D5** — 2026-12-26 · Q · design — Where the chain gets its sessionId for
+  spill names: pi-ai forwards `sessionId` in stream options (the guard
+  reads it from stream options today, options.sessionId overrides);
+  composeDefenseChain adds pass-through option fields (maxBytes /
+  spillDir / pruneUserMedia / sessionId) and passes none by default, so
+  production behavior resolves exactly as the standalone guard does today
+  (env family / stream options), and tests can inject. No new env family,
+  no profile change.
