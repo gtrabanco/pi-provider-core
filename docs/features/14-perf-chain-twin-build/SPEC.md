@@ -201,3 +201,31 @@ root, so the tree copy covers all of `dist/**/*.js`. The guarantee is
 unchanged: importing `./pi-roam` in a tree with no `node_modules` and no host
 succeeds, and the entry resolves no `@earendil-works` specifier at module
 evaluation.
+
+## P6 — dual-runtime verification
+
+`bench/snapshot-bundle.ts` runs the same corpus (`bench/snapshot-corpus.ts`)
+over a built bundle entry. It is erasable TypeScript, so Node >= 22.19 (the
+package floor, type stripping unflagged) and bun both run the same file.
+
+`test/dual-target-bundle.test.ts` (new suite, own file):
+
+- imports all four entries under bun against `dist-bun/` and under node
+  against `dist/` in one probe per runtime and asserts: root and core expose
+  the same names; both targets expose identical name sets for every entry;
+  activating a profile through `./core` is read back from `./`
+  (`activeProfile().id`) and from `./pi` (`gpuToolsEnvNames()` →
+  `PROBE_GPU_TOOLS`/`PROBE_GPU_MCP`), with `root.activeProfile ===
+core.activeProfile`; activating through `./pi-roam`'s
+  `defineRoamProviderPlugin` is read back from `./` and `./pi`;
+- scans every `dist/**/*.js` and asserts no `Bun.<api>` reference (the build
+  enforces the same);
+- runs the golden snapshot through the node bundle in node and the bun bundle
+  in bun: both outputs are byte-identical to `bench/snapshot.json` and to each
+  other.
+
+Result: 3 pass, 38 expect() calls, 0.81 s for the file (suite still ~5 s).
+
+The node probe skips with an explicit warning when no Node >= 22.19 is on
+PATH (same shape as `publication.test.ts`); on this machine Node v26.7.0 ran
+it.
