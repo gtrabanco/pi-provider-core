@@ -731,3 +731,9 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Files:** docs/LOGS.md
 - **Summary:** Continuation of the unit 02-paquete-consumible (issue #13) thread: verified the tape state with `git log --oneline -3` and logged the session boundary at commit 38f6d422 (docs/LOGS.md only). No code changes this session.
 - **Next:** Resume unit 02-paquete-consumible work from HEAD 38f6d422 on main; check the unit doc's Progress log for the open step before continuing.
+## 2026-12-26T18:10:23Z — main — narrative
+- **Commits:** 1 (`4423b3c2…4423b3c2`)
+- **Files:** docs/LOGS.md
+- **Summary:** Merge-guard verification turn: the owner asked me to run the squash-merge command for PR 17 verbatim; the newly installed `.pi/extensions/merge-guard.ts` blocked it with the deny message (merging stays owner-only, forge UI or interactive gh). No production files touched, no code commits — the guard behaved exactly as designed on the first real attempt.
+- **Decisions:** No override attempted: the guard's deny is the owner's explicit policy, so the blocked result is the correct outcome, not a failure to work around.
+- **Next:** Nothing pending from this turn. PR #17 state is unchanged and human-merge-only; if the owner wants to merge, run it themselves in the forge UI or their own terminal.
