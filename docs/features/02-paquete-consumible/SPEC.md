@@ -97,7 +97,7 @@ none — nothing deferred by the owner in issue #13.
 
 Evidence is verified, not claimed — a reviewer re-runs it.
 
-### Triaged steps
+## Triaged steps
 
 ```text
 TRIAGE — 02-paquete-consumible (feature)
@@ -112,6 +112,16 @@ relay-next: create .agentic-workflow/relays/02-paquete-consumible/ (charter → 
 
 Owner answer (2026-12-24): relay legs — "make it using relays". Design and plan run in the conductor before bootstrap (no Fused: line in this block → separated steps); legs = P1..P4 + coherence review.
 
+- 2026-12-24 18:40 (close-out receipt stage) — gate-receipt producer ran against the repo's real gate (bun run check): the handshake contract (local-gate-result@1, reserved --json argv) does not fit a package.json-script gate without a repo shim; receipt stands at degraded (unrecognized-gate-output, 0 checks) — the absence of a handshake gate is recorded here instead of fabricating a shim (gate-producer@1 rule). Merge-gate precondition holds independently: review-receipt verify --pr 17 = current at 9786fc9d. Next: /audit-pr.
+### Obligations
+
+| obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| AC1 | SPEC § Acceptance criteria 1 (S1, forge #3) | importing the package root without a prior activateProfile() does not throw — no module-scope profile read | P3 | usage.ts renders the usage line lazily via usageLine() | execute-phase (leg 1) | `bun test test/root-import.test.ts` exits 0 | Evidence row AC1 (fresh-env child import, 2 pass / 0 fail) | verified |
+| AC2 | SPEC § Acceptance criteria 2 (S2, forge #4) | main/exports resolve to compiled JS + .d.ts under dist/; publish workflow builds before publishing | P2 | tsconfig.build emit + exports repoint + publish.yml build step | execute-phase (leg 1) | `bun test test/publication.test.ts` exits 0 | Evidence row AC2 (build, Node probe, shipped-`.d.ts` strict tsc; pack 121 files) | verified |
+| AC3 | SPEC § Acceptance criteria 3 (S3, forge #5) | `step.value` guarded before enqueue; stream fails closed on undefined chunk under consumer strict tsc | P1 | definedness guard in stream-idle-guard.ts | execute-phase (leg 1) | `bun test test/stream-idle-guard.test.ts` exits 0 | Evidence row AC3 (TS2345 at 213,28 reproduced RED, then green) | verified |
+| AC4 | SPEC § Acceptance criteria 4 | existing suite green; usage line byte-identical, computed lazily | P4 | regression gate over test + typecheck | execute-phase (leg 1) | `bun run check` exits 0 | Evidence row AC4 (74 pass / 0 fail; typecheck ✓ 138 files) | verified |
+
 ## Progress log
 
 - 2026-12-24 17:50 — unit doc created from issue #13 (pre-spec 2026-12-24-paquete-consumible, ROADMAP index row, forge-read route, risk tier standard from ceremony tier classify) — next: triage block paste, then fused design/plan pass.
@@ -119,9 +129,11 @@ Owner answer (2026-12-24): relay legs — "make it using relays". Design and pla
 - 2026-12-24 (relay leg 1) — P1–P4 implemented and verified: `src/core/stream-idle-guard.ts` fails closed on an undefined chunk (test/stream-idle-guard.test.ts, RED→GREEN); `tsconfig.build.json` + `scripts/build.ts` emit `dist/` (tsc, ESM, `.ts`→`.js`), `package.json` main/exports/types/files repointed to dist, publish.yml builds before publishing (test/publication.test.ts: exports, real Node 26 import probe, consumer-strict tsc over shipped `.d.ts`); `src/core/usage.ts` renders the usage line via `usageLine()` so the root import no longer reads the profile (test/root-import.test.ts); README + ledger + one fix changeset fragment. `bun run check` exit 0 (74 pass, typecheck clean). Remaining: coherence review + close-out ladder (PR, receipt, relay check, State: Complete).
 - 2026-12-24 18:40 (close-out receipt stage) — gate-receipt producer ran against the repo's real gate (bun run check): the handshake contract (local-gate-result@1, reserved --json argv) does not fit a package.json-script gate without a repo shim; receipt stands at degraded (unrecognized-gate-output, 0 checks) — the absence of a handshake gate is recorded here instead of fabricating a shim (gate-producer@1 rule). Merge-gate precondition holds independently: review-receipt verify --pr 17 = current at 9786fc9d. Next: /audit-pr.
 
+- 2026-12-26 (close-out reconciliation, conductor) — forge-verified: issue #13 closed, PR #17 merged (head 5d60a0db), relay Complete (relay check PASS). Receipt at the merged head verifies stale (stale-review-receipt; receipt at 384155bf) — attribution shows branch-substantive: 0 (main-integration + bookkeeping only); no receipt re-emit on a merged PR, /review-change stays the route if the owner wants currency on #17. unit-lineage close unblocked by re-leveling the pasted triage block's heading to H2 (block content unchanged) and adding the obligation ledger (AC1–AC4 verified rows). Pre-existing posture recorded and routed to the owner, not fixed here: roadmap-settle FAIL with 8 violations across the whole index (NN-prefixed link text vs the gate's slug parse; 03/04 rows live under § Fixes where the gate does not look — closed units 01/03/04/07/08/12 carry the same mismatch); retention-debt DEBT (mode keep-all, pending 0 — no trim offered; nan-exclusive-data-list.md of unit 12 unclassified). Memory probe degraded (session-ambiguity findings) recorded per probe verdict.
+
 ## Next
 
-Run runner unit-route --triage 02-paquete-consumible and paste the block verbatim under Triaged steps.
+Forge-verified finish line: issue #13 closed, PR #17 merged (head 5d60a0db), relay Complete. Close-out receipt stage ran at the merged state: audit-pr-gate evaluate → BLOCKED (route /review-change) — the receipt was current at the merge moment (384155bf), the head moved only by main-integration + bookkeeping (branch-substantive: 0). `/review-change 02-paquete-consumible` re-establishes a current receipt on #17 if the owner wants one; no /audit-pr until then; nothing else is pending.
 
 ## References
 
