@@ -15,8 +15,8 @@
  *     no `@earendil-works/*` specifier at module evaluation;
  *   - `./pi-roam` is server-safe: its two host-drawing value re-exports stay
  *     retired and its comment tells the true story;
- *   - the peer ranges are the tested versions (typebox 1.3.27, peers 1.11.0)
- *     and the optional marks stay.
+ *   - the peer ranges allow the tested pi line (typebox stays exact 1.3.27,
+ *     peers are ^1.11.0) and the optional marks stay.
  */
 
 import { beforeAll, describe, expect, test } from "bun:test";
@@ -207,13 +207,13 @@ describe("manifest → import agreement (S1/S2)", () => {
 });
 
 describe("module-evaluation host-freedom and peer shape (AC2/AC3)", () => {
-  test("peer ranges are the tested versions and optionality stays", () => {
+  test("peer ranges allow the tested pi line and optionality stays", () => {
     const pkg = manifest();
-    expect(pkg.peerDependencies?.["@earendil-works/pi-ai"]).toBe("1.11.0");
+    expect(pkg.peerDependencies?.["@earendil-works/pi-ai"]).toBe("^1.11.0");
     expect(pkg.peerDependencies?.["@earendil-works/pi-coding-agent"]).toBe(
-      "1.11.0",
+      "^1.11.0",
     );
-    expect(pkg.peerDependencies?.["@earendil-works/pi-roam"]).toBe("1.11.0");
+    expect(pkg.peerDependencies?.["@earendil-works/pi-roam"]).toBe("^1.11.0");
     for (const peer of [
       "@earendil-works/pi-ai",
       "@earendil-works/pi-coding-agent",
