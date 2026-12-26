@@ -378,7 +378,7 @@ re-focus).
 | O1 | AC1 | coverage entry imports every public module incl. the lazy mid-convo set; gate measures the real surface | P1 | RED→GREEN entry suite | execute-phase | `bun test test/coverage-entry.test.ts` exit 0 | suite output in Evidence row | verified |
 | O2 | AC1 | project-level coverage gate green from day one over the measured weighted baseline (38.52% lines / 50.95% functions; D6) | P2 | coverage-gate script + lcov wiring | execute-phase | `bun run coverage-gate` exit 0 with both rows printed, exit 1 below floor, exit 2 on a missing/empty report | gate output in Evidence row | verified |
 | O3 | AC2 | helpers own the shared fixtures; later suites consume them, no duplicate fixtures | P3 | test/helpers/ builders | execute-phase | helpers import + consumer suites green | suite output | verified |
-| O4 | AC3 | wave 1 merge reorganizes only — every former assertion still runs | P4 | suite merge | execute-phase | merged suite + `bun run check` green; assertion count reconciled | before/after duration pair | planned |
+| O4 | AC3 | wave 1 merge reorganizes only — every former assertion still runs | P4 | suite merge | execute-phase | merged suite + `bun run check` green; assertion count reconciled | before/after duration pair | verified |
 | O5 | AC4 | vendor-sweep guarantees survive the move out of `bun test` (script + CI + close-out invocation) | P5 | tools/doc-sweeps.ts | execute-phase | script exit 0 + suites retired + check green | script output digest | planned |
 | O6 | AC5 | widget suites 6→2, DOM isolated from non-DOM; duration not worse than P5 | P6 | widget suite merge | execute-phase | merged suites green + duration pair recorded | duration pair | planned |
 | O7 | AC6 | dummy provider e2e + failure taxonomy under an injected fetch, zero network | P7–P8 | test/dummy-provider/ | execute-phase | dummy suites green | suite output | planned |
@@ -402,6 +402,9 @@ re-focus).
 | AC1 gate tests (P2) | `bun test test/coverage-gate.test.ts` | exit 0 · 8 pass / 0 fail · 19 expect() calls | RED first (8 fail on the absent script) then GREEN; pins the weighted ΣLH/ΣLF and ΣFNH/ΣFNF maths, the threshold override, the empty-report and missing-report exits | leg 2 (P2) |
 | AC2 helpers (P3) | `bun test test/helpers/helpers-contract.test.ts` | exit 0 · 12 pass / 0 fail · 39 expect() calls | RED first (module absent → 0 pass / 1 fail / 1 error) then GREEN; `dummyProfile` fills every `CoreProfile` field (id moves env/sidecar/log/settings with it, signals `{}`), `dummyCatalogAdapter` installs into and restores the real registry, `throwawayAgentDir` is a fresh removable dir distinct from the preloaded isolation, and the helpers module carries no provider marks | leg 3 (P3) |
 | AC2 gate (P3) | `bun run check` | exit 0 · 431 pass / 0 fail · 1889 expect() calls · no type errors in 222 files | coverage-gate: PASS between suite and typecheck (lines 38.74%, functions 51.43% vs 38.00% floor); suite 43 files green with the helpers contract added | leg 3 (P3) |
+| AC3 wave 1 (P4) | `bun test test/profile.test.ts` (merged suite; the two other files removed) | exit 0 · 22 pass / 0 fail · 37 expect() calls | assertion count reconciled 12 + 3 + 7 = 22 tests, 18 + 6 + 13 = 37 expect() calls — every former assertion still runs; the two dropped files are gone (`git rm`); `src/` untouched | leg 4 (P4) |
+| AC3 duration pair (P4) | `bun test <wave 1 files>` before vs after, three runs each | before 2.61 / 2.52 / 3.23 s (3 files) · after 3.31 / 3.07 / 2.95 s (1 file) | no increase beyond host noise: the suite's time is one lazy-import case (~2.8–3.2 s) that dominates both shapes | leg 4 (P4) |
+| AC3 gate (P4) | `bun run check` | exit 0 · 431 pass / 0 fail · 1889 expect() calls · 41 files · no type errors in 220 files | coverage-gate: PASS (lines 38.76% 5637/14545, functions 51.43% 520/1011 vs 38.00% floor); counts unchanged, file count 43 → 41 | leg 4 (P4) |
 
 ## Triaged steps
 
@@ -507,6 +510,21 @@ One entry per step taken. Format exactly:
   errors in 222 files; `bun fmt` on the two new files. Evidence rows
   `AC2 helpers (P3)` / `AC2 gate (P3)`, O3 → verified — next: P4 (wave 1
   merge of profile + profile-identity-sweep + provider-parity).
+- 2026-12-26 23:55 — leg 4 (P4): wave 1 consolidation — `profile.test.ts` +
+  `profile-identity-sweep.test.ts` + `provider-parity.test.ts` merged into
+  `test/profile.test.ts` (five describe groups: activateProfile, resolveEnv
+  precedence, resolveEnvFlag, profile-derived identity sweep, historical env
+  families / gateway signals stay per provider); the two source files `git
+  rm`-ed. Reorganization only: assertions reconciled 12 + 3 + 7 = 22 tests and
+  18 + 6 + 13 = 37 expect() calls, unchanged from the three files; the profile
+  fixtures stay literal (they pin provider env semantics byte-for-byte, so
+  `dummyProfile()` would change what is asserted). Duration pair: before
+  2.61/2.52/3.23 s over 3 files vs after 3.31/3.07/2.95 s over 1 file —
+  dominated by one lazy-import case, no regression. Checks: `bun run check`
+  exit 0 — 431 pass / 0 fail, 1889 expect(), 41 files, coverage-gate: PASS
+  (lines 38.76% 5637/14545, functions 51.43% 520/1011 vs 38.00% floor), no type
+  errors in 220 files. Evidence rows `AC3 wave 1 (P4)` / `AC3 duration pair
+  (P4)` / `AC3 gate (P4)`, O4 → verified — next: P5 (tools/doc-sweeps.ts).
 
 ## Next
 
