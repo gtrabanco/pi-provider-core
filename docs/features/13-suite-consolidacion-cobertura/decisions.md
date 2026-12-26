@@ -76,3 +76,19 @@ Decision: none
   block poses; the lane records the answer here instead of re-asking the
   owner (no question the owner already answered is asked twice — Turn
   contract box for question hygiene).
+- **D6** — 2026-12-26 · owner — the coverage gate shape is an **aggregate
+  gate via a reading script** (owner answer to the leg-2 blocker question):
+  `bunfig.toml` keeps `coverage = true` and drops `coverageThreshold` (the
+  object form exits 1 whenever `lines` is present, at any value; the
+  two-key object and the scalar enforce per file, and 23 files sit at
+  0.00% functions so no threshold > 0 can pass on this tree — probe
+  evidence in the SPEC row `AC1 gate probe (P2, BLOCKED)`). A script reads
+  bun's lcov report and compares the **project-level** number (owner's
+  word: "Project level" = one whole-project figure, the line-weighted
+  aggregate `ΣLH/ΣLF` lines and `ΣFNH/ΣFNF` functions), wired into
+  `bun run check` and the workflow CI. Baseline corrected: 38.52% lines /
+  50.95% functions weighted (the pre-spec's 56.75% was bun's unweighted
+  per-file average row); D4's day-one threshold becomes lines = 0.38 and
+  the 0.85/0.85 ladder at P12 is unchanged. Supersedes D4's
+  `coverageThreshold` mechanism only — its intent (green on day one, each
+  move a phase deliverable) stands.

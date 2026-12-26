@@ -113,9 +113,10 @@ more proof.
 
 ## Acceptance criteria
 
-1. **AC1 (P1–P2)** — `bun test` runs with `coverage = true` and exits 0 at
-   threshold `{ lines = 0.55 }` from day one (measured baseline 56.75%),
-   with `test/coverage-entry.test.ts` importing every public module
+1. **AC1 (P1–P2)** — `bun test` runs with `coverage = true` and the project
+   exits 0 at the day-one floor from day one (D6: the project-level weighted
+   aggregate, 38.52% lines / 50.95% functions measured, floor 0.38), with
+   `test/coverage-entry.test.ts` importing every public module
    dynamically — including each mid-convo lazy module — so the gate
    measures the real surface (RED-first: the entry suite fails on a tree
    where a public module is unreachable by any suite import; the lazily
@@ -290,10 +291,11 @@ re-focus).
   importing with every lazy module resolving through the mid-convo lazy
   seams. (validator: `bun test test/coverage-entry.test.ts` RED first then
   GREEN; `bun run check` exit 0.)
-- P2 — `bunfig.toml` gains the coverage block (`coverage = true` +
-  `coverageThreshold = { lines = 0.55 }`) under the existing preloads;
-  `bun test` stays exit 0 over the measured 56.75% baseline.
-  (validator: `bun test` exit 0 twice with the coverage table printed;
+- P2 — `bunfig.toml` gains the coverage block (`coverage = true` + the lcov
+  reporter) and `scripts/coverage-gate.ts` reads the project-level weighted
+  aggregate (D6) against the 0.38 day-one floor; `bun run coverage-gate` stays
+  exit 0 over the measured 38.52% lines / 50.95% functions baseline.
+  (validator: `bun run coverage-gate` exit 0 twice with both rows printed;
   `bun run check` exit 0.)
 - P3 — `test/helpers/` fixture builders shared by later phases (dummy
   profile, stub catalog, throwaway agent dir), consumed by the P7–P10
@@ -374,7 +376,7 @@ re-focus).
 | obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | O1 | AC1 | coverage entry imports every public module incl. the lazy mid-convo set; gate measures the real surface | P1 | RED→GREEN entry suite | execute-phase | `bun test test/coverage-entry.test.ts` exit 0 | suite output in Evidence row | verified |
-| O2 | AC1 | bunfig gate at lines=0.55 green from day one over the measured 56.75% | P2 | bunfig coverage block | execute-phase | `bun test` exit 0 with coverage table | gate output in Evidence row | planned |
+| O2 | AC1 | project-level coverage gate green from day one over the measured weighted baseline (38.52% lines / 50.95% functions; D6) | P2 | coverage-gate script + lcov wiring | execute-phase | `bun run coverage-gate` exit 0 with both rows printed, exit 1 below floor, exit 2 on a missing/empty report | gate output in Evidence row | verified |
 | O3 | AC2 | helpers own the shared fixtures; later suites consume them, no duplicate fixtures | P3 | test/helpers/ builders | execute-phase | helpers import + consumer suites green | suite output | planned |
 | O4 | AC3 | wave 1 merge reorganizes only — every former assertion still runs | P4 | suite merge | execute-phase | merged suite + `bun run check` green; assertion count reconciled | before/after duration pair | planned |
 | O5 | AC4 | vendor-sweep guarantees survive the move out of `bun test` (script + CI + close-out invocation) | P5 | tools/doc-sweeps.ts | execute-phase | script exit 0 + suites retired + check green | script output digest | planned |
@@ -396,6 +398,8 @@ re-focus).
 | AC1 entry | `bun test test/coverage-entry.test.ts` | exit 0 · 10 pass / 0 fail · 14 expect() calls | four entrypoints import (./, ./core, ./pi, ./pi-roam) · every module of src/core (60), src/pi (2), src/pi-roam (20) imports · lazy mid-convo set (mid-convo-system, host-lazy, pi-ai-loader) and both widget doors resolve | leg 1 (P1) |
 | AC1 gate | `bun run check` | exit 0 · 411 pass / 0 fail · 1831 expect() calls · no type errors in 218 files | suite 41 files green with the entry suite added; coverage block lands in P2 | leg 1 (P1) |
 | AC1 gate probe (P2, BLOCKED) | `bun test` with `coverage = true` + `coverageThreshold = { lines = 0.55 }` (bun 1.5.1-canary.1) | exit 1 · 411 pass / 0 fail · All files 57.75% funcs / 58.01% lines | the object form exits 1 with the `lines` key alone at ANY value (0.0 included, 100% measured lines) and with two keys is enforced per file — 23 files sit at 0.00% functions so no threshold > 0 can pass | leg 2 (P2, blocked) |
+| AC1 gate (P2, D6) | `bun run check` (coverage = true + lcov reporter → `scripts/coverage-gate.ts` over the project-level weighted aggregate) | exit 0 · 419 pass / 0 fail · lines 38.52% (5580/14487) · functions 50.95% (510/1001) vs threshold 38.00% | `coverage-gate: PASS` printed between the suite and the typecheck; `--threshold 0.85` → exit 1 with both axes named; a missing/empty lcov report → exit 2 (never a silent pass) | leg 2 (P2, D6) |
+| AC1 gate tests (P2) | `bun test test/coverage-gate.test.ts` | exit 0 · 8 pass / 0 fail · 19 expect() calls | RED first (8 fail on the absent script) then GREEN; pins the weighted ΣLH/ΣLF and ΣFNH/ΣFNF maths, the threshold override, the empty-report and missing-report exits | leg 2 (P2) |
 
 ## Triaged steps
 
@@ -466,6 +470,25 @@ One entry per step taken. Format exactly:
   lines is irrelevant to the gate). `coverage = true` alone exits 0.
   bunfig.toml left unchanged; blocker raised as a Needs-help state —
   next: owner decision on the gate shape (see relay status.md).
+- 2026-12-26 22:05 — leg 2 (P2, delivered under D6): owner chose the
+  aggregate gate via a reading script and the project-level basis. Added
+  `scripts/coverage-gate.ts` (reads bun's lcov report, compares the
+  line-weighted ΣLH/ΣLF lines and ΣFNH/ΣFNF functions against the floor,
+  exit 1 on a short axis, exit 2 on a missing/empty report) with its
+  RED-first contract suite `test/coverage-gate.test.ts` (8 pass, 19
+  expect()); `bunfig.toml` now carries `coverage = true` +
+  `coverageReporter = ["text", "lcov"]` +
+  `coverageDir = "coverage"` (no `coverageThreshold` — it cannot pass on
+  bun 1.5.1-canary.1); `package.json` gains `coverage-gate` and
+  `check = bun test && bun run coverage-gate && bun run typecheck`;
+  `coverage` is gitignored. Measured: lines 38.52% (5580/14487),
+  functions 50.95% (510/1001) vs the 0.38 day-one floor —
+  `coverage-gate: PASS`; at `--threshold 0.85` exit 1 naming both axes;
+  missing/empty report exit 2. D6 records the owner decision and the
+  corrected baseline (the pre-spec's 56.75% was bun's unweighted
+  per-file average row, not the weighted aggregate); O2 → verified.
+  Checks: `bun run check` exit 0 (419 pass, no type errors in 220 files);
+  `bun test test/coverage-gate.test.ts` exit 0 — next: P3 (test/helpers).
 
 ## Next
 
