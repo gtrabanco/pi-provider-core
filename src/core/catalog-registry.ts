@@ -27,6 +27,13 @@ export interface CatalogAdapter {
   chatCompletionsToolPolicyFor(modelId: string): ChatCompletionsToolPolicy;
   /** The ids the provider catalog classifies as non-chat (media/embed surfaces). */
   nonChatModelIds?(): Readonly<Record<string, string>>;
+  /**
+   * The gateway-measured ceilings, per model id: the endpoint can advertise a
+   * boundary it does not enforce, and the provider's own measurement wins over
+   * the wire. A provider installs its own table; the core carries none.
+   */
+  measuredPins?:
+    ReadonlyMap<string, unknown> | Readonly<Record<string, unknown>>;
 }
 
 /** The installed adapter. */

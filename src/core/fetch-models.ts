@@ -18,8 +18,8 @@
  *     the provider launches it — before any package update and with no docs
  *     parse — and **live wins over the committed snapshot**, because a
  *     gateway changes them without telling anyone (glm5.3 went 512K → 1M;
- *     deepseek-v4-flash's `max_tokens` ceiling of 32,768 was lifted between
- *     2026-10-02 and 2026-12-04).
+ *     one model's `max_tokens` ceiling was lifted between 2026-10-02 and
+ *     2026-12-04).
  *
  * Merge: live rows × snapshot capability data. `mode` excludes non-chat ids
  * the `NON_CHAT_MODEL_IDS` constant does not know yet; a live id with snapshot
@@ -50,6 +50,7 @@ import {
   catalogRegistry,
 } from "./catalog-access.ts";
 import type { GeneratedModelEntry } from "./catalog-entry.ts";
+import { catalogAdapter, type CatalogAdapter } from "./catalog-registry.ts";
 export type { GeneratedModelEntry };
 import { catalogMeta } from "./catalog-meta.ts";
 
@@ -109,9 +110,9 @@ export function isDedicatedModelId(id: string): boolean {
  * model set. Keys are model ids; values are reasons citing the
  * source that designated the endpoint as non-chat.
  *
- * Source: https://nan.builders/docs/models (checked 2026-10-01), plus
- * qwen-image-2.1: https://models.dev API `limit.output: 0` (checked 2026-09-29),
- * and minimax-h3: live `GET /v1/models` + models.dev output modality video
+ * Source: https://nan.builders/docs/models (checked 2026-10-01), plus an
+ * image row whose models.dev `limit.output` is 0 (checked 2026-09-29), and a
+ * video row: live `GET /v1/models` + models.dev output modality video
  * (checked 2026-11-10).
  * These are MCP-bridge territory (embedding / rerank / TTS / STT / image or
  * video generation), not chat catalog models — see AGENTS.md classification notes
@@ -295,7 +296,7 @@ export interface LiveModelCapabilities {
   supportsParallelFunctionCalling?: boolean;
   supportsResponseSchema?: boolean;
   supportsJsonObject?: boolean;
-  /** `true` only on `mimo-v2.6-flash`. pi's `Model.input` cannot express audio. */
+  /** `true` on an audio-input model. pi's `Model.input` cannot express audio. */
   supportsAudioInput?: boolean;
 }
 
@@ -305,10 +306,9 @@ export interface LiveModelCapabilities {
  * `NON_CHAT_MODEL_IDS`.
  *
  * `image_generation` and `video_generation` were missing until issue #101: the
- * endpoint classifies `flux-2-klein`/`qwen-image-2.1` and `minimax-h3` with
- * them, and only their individual `NON_CHAT_MODEL_IDS` rows kept them out — so
- * a new image or video model would have surfaced as a chat model with a
- * 128K/4K placeholder.
+ * endpoint classifies image and video rows with them, and only their
+ * individual `NON_CHAT_MODEL_IDS` rows kept them out — so a new image or
+ * video model would have surfaced as a chat model with a 128K/4K placeholder.
  */
 export const NON_CHAT_MODES: ReadonlySet<string> = new Set([
   "embedding",
@@ -320,30 +320,51 @@ export const NON_CHAT_MODES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Measured pins that beat the wire, keyed by model id (issue #101 S6).
+ * The provider's measured ceiling for one id (issue #101 S6).
  *
- * The endpoint is the authority for limits (a live measurement always wins over
- * a document), but the endpoint can advertise a boundary it does not enforce.
- * `mimo-v2.6-flash` is that case: `/v1/models` reports `context_window:
- * 1,050,000` while four boundary probes (issue #73, second comment, 2026-12-11)
- * all answered HTTP 200 with `prompt_tokens: 1,048,570` and a truncated tail —
- * the gateway clamps input at 2^20 = 1,048,576. Serving the advertised number
- * would let pi build a request the gateway silently cuts.
- *
- * One cell, one model, with its citation: this is not a policy for second-
- * guessing the endpoint.
+ * The endpoint is the authority for limits, but it can advertise a boundary it
+ * does not enforce: a provider that measured the real one declares it on its
+ * catalog adapter (`CatalogAdapter.measuredPinFor`). The core carries no pin of
+ * its own — no adapter installed, no pin.
  */
-export const MEASURED_PINS: Readonly<
-  Record<string, { contextWindow?: number; maxTokens?: number }>
-> = {
-  "mimo-v2.6-flash": { contextWindow: 1_048_576 },
-};
+export function measuredPinFor(
+  modelId: string,
+): { contextWindow?: number; maxTokens?: number } | undefined {
+  let adapter: CatalogAdapter | undefined;
+  try {
+    adapter = catalogAdapter();
+  } catch {
+    return undefined;
+  }
+  const pins = adapter.measuredPins;
+  if (!pins) return undefined;
+  const raw =
+    pins instanceof Map
+      ? pins.get(modelId)
+      : (pins as Record<string, unknown>)[modelId];
+  return isMeasuredPin(raw) ? { ...raw } : undefined;
+}
+
+/** A measured-pin cell: an object carrying one or both ceilings as numbers. */
+function isMeasuredPin(
+  value: unknown,
+): value is { contextWindow?: number; maxTokens?: number } {
+  if (value === null || typeof value !== "object") return false;
+  const pin = value as Record<string, unknown>;
+  const numeric = (field: string) =>
+    pin[field] === undefined || typeof pin[field] === "number";
+  return (
+    (pin.contextWindow !== undefined || pin.maxTokens !== undefined) &&
+    numeric("contextWindow") &&
+    numeric("maxTokens")
+  );
+}
 
 /** Apply a measured pin over the wire's numbers for one id. */
 function applyMeasuredPin<
   T extends { id: string; contextWindow?: number; maxTokens?: number },
 >(model: T, pinId: string = model.id): T {
-  const pin = MEASURED_PINS[pinId];
+  const pin = measuredPinFor(pinId);
   if (!pin) return model;
   const next = { ...model };
   if (pin.contextWindow !== undefined) next.contextWindow = pin.contextWindow;
@@ -416,7 +437,7 @@ function parseLiveRow(row: unknown): LiveModelCapabilities | undefined {
   const displayName = nonEmptyString(record.display_name);
   // `max_input_tokens` is the per-key input ceiling; `context_window` is the
   // model's own window. The endpoint publishes both, and three chat rows carry
-  // only the second (2026-12-11: `mimo-v2.6-flash`, `qwen3.6`, `gemma4`), so the
+  // only the second (2026-12-11: three chat rows), so the
   // narrower per-key value wins where both exist and the window answers where it
   // does not (issue #101 S1).
   const contextWindow =
@@ -480,8 +501,8 @@ function parseLiveRow(row: unknown): LiveModelCapabilities | undefined {
  * `minimal` (issue #16 on glm5.3-flash: `none` produced 13,382 reasoning tokens
  * while `minimal` produced 38; re-confirmed 2026-12-11, `none` accepted and
  * applied as `minimal`). No flag and no ladder → no map at all, which leaves
- * `reasoning: off` sending nothing (the kimi-k3.1-pro / deepseek-v4-pro shape,
- * where the aliases are documented as NOT mapped).
+ * `reasoning: off` sending nothing (the shape of a model whose docs keep the
+ * aliases unmapped).
  *
  * `xhigh` and `max` get identity entries only when the row declares them: pi-ai
  * lists those two levels only when the map names them, so the entries widen
@@ -623,8 +644,8 @@ function sameInput(
  * The wire's `reasoning_effort_levels` is the list the gateway *accepts*, so it
  * decides which opt-in levels (`xhigh`, `max`) pi can offer — pi-ai lists those
  * two only when the map names them. The applied value a level already carries
- * stays: D-101-08 records that the map encodes meaning (`mimo` `minimal` is
- * applied as `low`) while the wire only says the alias is accepted. The off
+ * stays: D-101-08 records that the map encodes meaning (an alias may be
+ * applied as another level) while the wire only says the alias is accepted. The off
  * entry follows `supports_none_reasoning_effort` when the row asserts it.
  */
 function wireThinkingLevelMap(
@@ -826,8 +847,8 @@ export function chatCompletionsToolPolicyFor(
  * contract, issue #101 addendum 2026-12-14).
  *
  * Order, highest first: user configuration (`models.json`, the mid-convo
- * kill-switch — both compose outside this function), `MEASURED_PINS` (applied
- * last here), the present wire values this function writes, then the catalog
+ * kill-switch — both compose outside this function), the provider's measured
+ * pin (applied last here), the present wire values this function writes, then the catalog
  * the model already carries. A pinned max-tokens ceiling is never raised
  * (issue #20); each limit is applied on its own (issue #101 verify advisory 1),
  * and the non-chat guard is the wire's own `mode`, not the shape of the model —
@@ -847,7 +868,7 @@ export function applyLiveCapabilities<T extends { id: string; api?: string }>(
   if (!live) return model;
   if (live.mode !== undefined && live.mode !== "chat") return model;
   // A measured pin wins over the advertised number, and only for the model it
-  // describes (issue #101 S6: mimo-v2.6-flash clamps at 2^20, not 1,050,000).
+  // describes (issue #101 S6: the provider measured a lower ceiling than the wire).
   return applyMeasuredPin(
     applyWireCapabilities(model, live),
     baseId ?? model.id,

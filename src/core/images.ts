@@ -50,9 +50,9 @@ export { imageApiId as NAN_IMAGE_API };
  * them out of the chat catalog, and this list is the image-side counterpart.
  */
 export interface ProviderImageModelDefinition {
-  /** Stable model id, e.g. "flux-2-klein". */
+  /** Stable model id, e.g. "acme-image-1". */
   id: string;
-  /** Human-readable model name, e.g. "FLUX 2 Klein". */
+  /** Human-readable model name, e.g. "Acme Image 1". */
   name: string;
   /** Input modalities the model accepts. */
   input: ("text" | "image")[];
@@ -61,49 +61,6 @@ export interface ProviderImageModelDefinition {
   /** Source notes citing the origin of every capability claim. */
   notes: string[];
 }
-
-/**
- * All image models known to this provider. Two entries, ordered:
- * flux-2-klein (text+image input), qwen-image-2.1 (text-only).
- */
-export const PROVIDER_IMAGE_MODELS: readonly ProviderImageModelDefinition[] = [
-  {
-    id: "flux-2-klein",
-    name: "FLUX 2 Klein",
-    input: ["text", "image"],
-    output: ["image"],
-    notes: [
-      "Image generation endpoint (text-to-image and image-to-image). " +
-        "Documented in https://nan.builders/docs/models and " +
-        "https://nan.builders/openapi.json (checked 2026-10-01): POST " +
-        "/v1/images/generations and POST /v1/images/edits (1-4 reference " +
-        "images; mask unsupported). Requires inference-tier membership " +
-        "(403 otherwise); image endpoints are rate-limited separately " +
-        "from chat (20 req/min, 100 req/month shared with qwen-image-2.1) " +
-        "and do not consume the chat token budget. models.dev provider " +
-        "models.dev does not list flux-2-klein (checked 2026-10-01), so this is " +
-        "a manual entry; per-token cost is 0 because the gateway bills image " +
-        "generation by request quota on the same membership model as chat.",
-    ],
-  },
-  {
-    id: "qwen-image-2.1",
-    name: "Qwen-Image-2.1",
-    input: ["text"],
-    output: ["image"],
-    notes: [
-      "Image generation endpoint (text-to-image only). Documented in " +
-        "https://nan.builders/docs/models and " +
-        "https://nan.builders/openapi.json (checked 2026-10-01): POST " +
-        "/v1/images/generations. models.dev lists it " +
-        "(checked 2026-10-01) with cost 0/0 and limit.output 0 (it " +
-        "returns image bytes, not tokens). Same inference-tier " +
-        "requirement and 100 req/month quota shared with " +
-        "flux-2-klein; image-to-image (/images/edits) is not documented " +
-        "for this model.",
-    ],
-  },
-] as const;
 
 // ── Baseline models ────────────────────────────────────────────────────────
 
@@ -119,15 +76,45 @@ interface ImageCatalogSource {
 }
 
 /**
- * Map every entry in PROVIDER_IMAGE_MODELS to a pi-ai ImageModel for our custom
- * API id. Per-token cost is 0: the gateway bills image generation by request
- * quota on the membership model, the same convention the generated chat
- * catalog uses for the gateway's quota-based pricing.
+ * The image models a provider installs at boot.
+ *
+ * The core ships no catalog rows of its own: the model list is provider data,
+ * so a provider calls `setImageModels(definitions)` with its own entries and
+ * `baselineImageModels` maps those to pi-ai `ImageModel`s for the provider's
+ * custom API id. Per-token cost is 0: the gateway bills image generation by
+ * request quota on the membership model, the same convention the generated
+ * chat catalog uses for the gateway's quota-based pricing.
  */
+let configuredImageModels: readonly ProviderImageModelDefinition[] = [];
+
+/**
+ * Install the provider's own image-model definitions for the core baseline.
+ *
+ * Like `setAspectRatioSizes`, the core carries no default list: a boot that
+ * installs none answers an empty baseline rather than inheriting a catalog
+ * that was never the provider's own.
+ */
+export function setImageModels(
+  models: readonly ProviderImageModelDefinition[],
+): void {
+  configuredImageModels = models.map((model) => ({
+    ...model,
+    input: [...model.input],
+    output: [...model.output],
+    notes: [...model.notes],
+  }));
+}
+
+/** The image-model definitions a provider installed, in declared order. */
+export function imageModels(): readonly ProviderImageModelDefinition[] {
+  return configuredImageModels;
+}
+
+/** Map the installed image-model definitions to pi-ai `ImageModel`s. */
 export function baselineImageModels(
   source: ImageCatalogSource,
 ): ImageModel<string>[] {
-  return PROVIDER_IMAGE_MODELS.map((model) => {
+  return configuredImageModels.map((model) => {
     const entry: ImageModel<string> = {
       id: model.id,
       name: model.name,
@@ -161,18 +148,48 @@ export const IMAGE_SIZE_RULE =
 
 /**
  * pi's provider-neutral `aspectRatio` resolved to the largest exact canvas
- * inside the gateway's envelope. The gateway has no aspect-ratio parameter, so this table is
- * our mapping; supported keys are exactly the ratios listed here.
+ * inside the gateway's envelope. The gateway has no aspect-ratio parameter, so
+ * this table is the provider's own mapping (injected per provider, see
+ * `ProviderImageSizeConfig`); the core ships no default table. Supported keys
+ * are exactly the ratios the injected table lists.
  */
-export const NAN_ASPECT_RATIO_SIZES: Readonly<Record<string, string>> = {
-  "1:1": "1024x1024",
-  "16:9": "1536x864",
-  "9:16": "864x1536",
-  "4:3": "1024x768",
-  "3:4": "768x1024",
-  "3:2": "1536x1024",
-  "2:3": "1024x1536",
+export type AspectRatioSizes = Readonly<Record<string, string>>;
+
+/** The output-size envelope one provider's image models accept. */
+export interface ProviderImageSizeConfig {
+  /** The rule text a bad size reports. */
+  readonly rule: string;
+  /** Aspect-ratio key → the canvas that ratio resolves to (empty: none offered). */
+  readonly aspectRatioSizes: AspectRatioSizes;
+}
+
+/** The shipped envelope: the documented gateway rule, no canvas table of its own. */
+const DEFAULT_IMAGE_SIZE_CONFIG: ProviderImageSizeConfig = {
+  rule: IMAGE_SIZE_RULE,
+  aspectRatioSizes: {},
 };
+
+/**
+ * Install the provider's own aspect-ratio table for the core resolvers.
+ *
+ * The core ships no table: a provider declares its canvases at boot, so a
+ * second provider can reuse this resolver without inheriting a table that was
+ * never its own.
+ */
+export function setAspectRatioSizes(
+  sizes: AspectRatioSizes,
+  rule: string = DEFAULT_IMAGE_SIZE_CONFIG.rule,
+): void {
+  configuredImageSize = { rule, aspectRatioSizes: { ...sizes } };
+}
+
+/** The installed envelope (boot default when the provider declared none). */
+let configuredImageSize: ProviderImageSizeConfig = DEFAULT_IMAGE_SIZE_CONFIG;
+
+/** Read the envelope the resolvers run against. */
+export function imageSizeConfig(): ProviderImageSizeConfig {
+  return configuredImageSize;
+}
 
 const SIZE_PATTERN = /^(\d{1,5})x(\d{1,5})$/i;
 const RATIO_PATTERN = /^(\d{1,4})\s*[:/]\s*(\d{1,4})$/i;
@@ -186,7 +203,7 @@ function gotLabel(value: unknown): string {
  * type guards so every unusable input names the same rule. */
 function sizeRuleError(value: unknown): Error {
   return new Error(
-    `${activeProfile().name} image models expect size ${IMAGE_SIZE_RULE} (or "auto"), got ${gotLabel(value)}`,
+    `${activeProfile().name} image models expect size ${configuredImageSize.rule} (or "auto"), got ${gotLabel(value)}`,
   );
 }
 
@@ -232,10 +249,11 @@ export function validateNanImageSize(value: string): string {
 
 /** Resolve an `aspectRatio` (e.g. "16:9") to a concrete provider canvas. */
 export function imageSizeForAspectRatio(value: string): string {
+  const { aspectRatioSizes } = configuredImageSize;
   if (typeof value !== "string") {
     throw new Error(
       `${activeProfile().name} image models take no aspect ratio; supported aspectRatio values are ${Object.keys(
-        NAN_ASPECT_RATIO_SIZES,
+        aspectRatioSizes,
       ).join(", ")} (got ${gotLabel(value)})`,
     );
   }
@@ -245,14 +263,13 @@ export function imageSizeForAspectRatio(value: string): string {
     const height = Number(match[2]);
     if (width > 0 && height > 0) {
       const divisor = greatestCommonDivisor(width, height);
-      const size =
-        NAN_ASPECT_RATIO_SIZES[`${width / divisor}:${height / divisor}`];
+      const size = aspectRatioSizes[`${width / divisor}:${height / divisor}`];
       if (size) return size;
     }
   }
   throw new Error(
     `${activeProfile().name} image models take no aspect ratio; supported aspectRatio values are ${Object.keys(
-      NAN_ASPECT_RATIO_SIZES,
+      aspectRatioSizes,
     ).join(", ")} (got "${value}")`,
   );
 }
@@ -360,8 +377,8 @@ export function createProviderImagesApi(
           );
         }
 
-        // Reference images need a model that accepts image input
-        // (flux-2-klein); qwen-image-2.1 is text-to-image only.
+        // Reference images need a model that accepts image input; a
+        // text-to-image-only model rejects the edit.
         if (referenceImages.length > 0 && !model.input.includes("image")) {
           throw new Error("Model " + model.id + " does not accept image input");
         }

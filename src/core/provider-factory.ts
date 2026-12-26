@@ -5,8 +5,8 @@
  * file is a smell — add a config entry (see src/providers.ts) and, if needed,
  * catalog data, never a parallel implementation.
  *
- * The resulting provider follows pi-ai's built-in provider shape (see
- * `deepseekProvider()` in pi-ai): `createProvider` + `envApiKeyAuth` + the
+ * The resulting provider follows pi-ai's built-in provider shape (see its
+ * bundled providers): `createProvider` + `envApiKeyAuth` + the
  * openai-completions streaming API, with a `fetchModels` overlay that merges
  * the live /models listing (ids, mode and token limits) with the committed
  * catalog snapshot (`scripts/manual-overrides.ts`).
@@ -24,8 +24,8 @@
  * anchor; otherwise a file URL from import.meta.resolve; never a bare subpath
  * (loud failure — issue #8). Full logic in src/pi-ai-loader.ts.
  *
- * The provider also exposes image models (flux-2-klein, qwen-image-2.1)
- * through an image API (`<id>-images`): `baselineImageModels` are added to the
+ * The provider also exposes image models it installs at boot through an
+ * image API (`<id>-images`): `baselineImageModels` are added to the
  * model set and a `ProviderImages` implementation is wired via
  * `createProviderImagesApi`, so pi's model registry can route
  * `generateImages()` calls through it.
@@ -391,8 +391,8 @@ export function createServedSetComposer(
   // capabilities but cannot drop ids, so those entries surfaced as chat models
   // and a catalog refresh did not clear them. Drop them on the read paths,
   // keyed on the runtime source of truth (NON_CHAT_MODEL_IDS()), but ONLY for
-  // chat-type entries: flux-2-klein / qwen-image-2.1 are legitimate baseline
-  // IMAGE models (type: "image") and must survive. Healthy paths are already
+  // chat-type entries: an installed image model is a legitimate baseline
+  // IMAGE model (type: "image") and must survive. Healthy paths are already
   // clean (baselineModels and mergeLiveWithGenerated exclude non-chat ids),
   // so this filter is a no-op outside the stale-restore scenario.
   const isStoredNonChatChatEntry = (model: ServedModel): boolean =>
@@ -441,9 +441,9 @@ export function createServedSetComposer(
  *   `/login <id>` prompts for the key (pi's `envApiKeyAuth` semantics — the
  *   same precedence the built-in providers use). No prompt is needed when the
  *   env var is set.
- * - models: the generated chat-model fallback catalog plus image models
- *   (flux-2-klein, qwen-image-2.1) as static baseline, so all models are
- *   available with zero network.
+ * - models: the generated chat-model fallback catalog plus the image models
+ *   the provider installed as baseline, so all models are available with zero
+ *   network.
  * - fetchModels: live `/models` IDs × generated capability data; falls back
  *   to the baseline when the endpoint is unreachable. pi's Models runtime
  *   drives refreshes (startup/periodic) and persists the overlay.

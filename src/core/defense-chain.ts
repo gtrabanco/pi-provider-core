@@ -59,8 +59,40 @@ import {
 import { isDedicatedModelId } from "./fetch-models.ts";
 import { activeProfile } from "./profile.ts";
 
+/** An evidence sink that keeps nothing (the `none` sink mode). */
+function nullSink<T>() {
+  return { record: (_entry: T): void => {} };
+}
+
+/**
+ * Where the chain's evidence sinks persist: `agent-dir` (default, the pi agent
+ * dir JSONL sidecars), `none` (nothing is persisted anywhere) or `own-sink`
+ * (the caller owns it through `sinks`; a sink left out stays unmounted).
+ *
+ * A server-side worker owns no agent dir, so `none` is its mode: no sidecar
+ * file, no directory created, no host resolution.
+ */
+export type DefenseSinkMode = "agent-dir" | "none" | "own-sink";
+
+/** The evidence sinks the caller owns (with `sinkMode: "own-sink"`). */
+export interface DefenseChainSinks {
+  cacheAnomaly?: CacheAnomalySink;
+  responseRay?: ResponseRaySink;
+  httpAttempts?: HttpAttemptSink;
+  midConvo?: import("./mid-convo-system.ts").MidConvoCollapseSink;
+  admissionShadow?: AdmissionSink;
+}
+
 /** Options for `composeDefenseChain`. Sinks are injectable for tests. */
 export interface DefenseChainOptions {
+  /**
+   * Where evidence lands; omitted is `agent-dir` (today's behavior). With
+   * `none` or `own-sink` the per-layer sink options below are ignored: the
+   * mode owns every sink.
+   */
+  sinkMode?: DefenseSinkMode;
+  /** The caller's sinks for `sinkMode: "own-sink"`; any left out stays silent. */
+  sinks?: DefenseChainSinks;
   /** Injected api key cache-anomaly sink; omitted uses the agent-dir JSONL file. */
   cacheAnomalySink?: CacheAnomalySink;
   /** Response-ray sink; omitted means no ray capture (the factory default). */
@@ -75,6 +107,49 @@ export interface DefenseChainOptions {
   spillDir?: string;
   pruneUserMedia?: boolean;
   sessionId?: string;
+}
+
+/** The five evidence sinks the chain mounts, resolved once per chain. */
+interface ResolvedSinks {
+  cacheAnomaly?: CacheAnomalySink;
+  responseRay?: ResponseRaySink;
+  httpAttempts?: HttpAttemptSink;
+  midConvo?: import("./mid-convo-system.ts").MidConvoCollapseSink;
+  admissionShadow?: AdmissionSink;
+}
+
+/**
+ * The single decision of where the chain's evidence goes. `agent-dir` keeps the
+ * per-layer injectables (a test injects one sink and leaves the rest on their
+ * files); `none` drops every record; `own-sink` mounts only what the caller
+ * gave, never a file sink the caller did not ask for.
+ */
+function resolveSinks(options: DefenseChainOptions): ResolvedSinks {
+  const mode = options.sinkMode ?? "agent-dir";
+  if (mode === "agent-dir") {
+    return {
+      cacheAnomaly: options.cacheAnomalySink,
+      responseRay: options.responseRaySink,
+      httpAttempts: options.httpAttemptSink,
+      midConvo: options.midConvoSink,
+      admissionShadow: options.admissionShadowSink,
+    };
+  }
+  if (mode === "none") {
+    return {
+      cacheAnomaly: nullSink(),
+      httpAttempts: nullSink(),
+      midConvo: nullSink(),
+      admissionShadow: nullSink(),
+    };
+  }
+  return {
+    cacheAnomaly: options.sinks?.cacheAnomaly ?? nullSink(),
+    responseRay: options.sinks?.responseRay,
+    httpAttempts: options.sinks?.httpAttempts ?? nullSink(),
+    midConvo: options.sinks?.midConvo ?? nullSink(),
+    admissionShadow: options.sinks?.admissionShadow ?? nullSink(),
+  };
 }
 
 /** The chat tool policy the model's live row/catalog pin asks for. */
@@ -172,6 +247,7 @@ export function composeDefenseChain(
   options: DefenseChainOptions = {},
 ): ProviderStreams {
   const profile = activeProfile();
+  const sinks = resolveSinks(options);
   let wrapped = api;
   wrapped = wrapApiForStrictSanitization(wrapped);
   wrapped = withRequestSizeGuard(wrapped, {
@@ -189,21 +265,21 @@ export function composeDefenseChain(
   wrapped = withReasoningOnlyStreamGuard(wrapped);
   wrapped = withMidConvoSystemGuard(
     wrapped,
-    options.midConvoSink ? { sink: options.midConvoSink } : {},
+    sinks.midConvo ? { sink: sinks.midConvo } : {},
   );
   wrapped = withContextOverflowClassification(wrapped);
   wrapped = withAdmissionLayer(
     wrapped,
     options.admissionConfig
-      ? { config: options.admissionConfig, sink: options.admissionShadowSink }
-      : { sink: options.admissionShadowSink },
+      ? { config: options.admissionConfig, sink: sinks.admissionShadow }
+      : { sink: sinks.admissionShadow },
   );
   wrapped = withCacheAnomalyCapture(wrapped, {
-    sink: options.cacheAnomalySink ?? createCacheAnomalyFileSink(),
-    ...(options.responseRaySink ? { raySink: options.responseRaySink } : {}),
+    sink: sinks.cacheAnomaly ?? createCacheAnomalyFileSink(),
+    ...(sinks.responseRay ? { raySink: sinks.responseRay } : {}),
   });
   wrapped = withHttpAttemptCapture(wrapped, {
-    sink: options.httpAttemptSink ?? createHttpAttemptFileSink(),
+    sink: sinks.httpAttempts ?? createHttpAttemptFileSink(),
   });
   void profile;
   return wrapped;
