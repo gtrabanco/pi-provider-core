@@ -1,5 +1,5 @@
 /**
- * The dummy provider, composed (unit 13, P7 / AC6).
+ * The dummy provider, composed (unit 13, P7–P8 / AC6).
  *
  * One call builds the whole chain the real provider factory builds — strict
  * sanitizer, size guard, reasoning-only guard, mid-conversation repair,
@@ -8,12 +8,23 @@
  * fetch injectable so a suite can assert each layer without network.
  *
  * `run()` walks factory → chain → admission → watchdog over one successful
- * stream; `fetch` is the injected responder every layer shares, so the
- * recorded calls are the same bytes the tap observed.
+ * stream; `runStream()` is the failure path's entry point (explicit request
+ * transcript + fetch, a terminal error rejects unless `continueOnError`).
+ * `fetch` is the injected responder every layer shares, so the recorded calls
+ * are the same bytes the tap observed.
+ *
+ * The fixture streaming api answers the way pi-ai's own does: it calls the
+ * `onPayload` hooks, then the injected `fetch`, then maps the answer onto a
+ * real `AssistantMessageEventStream` — a 200 SSE body becomes the streamed
+ * text, a non-200 status becomes the stream's terminal `error` message
+ * carrying the status + body, and a thrown fetch becomes the terminal error
+ * too. That is what makes the chain's classifiers (overflow, reasoning-only,
+ * mid-conversation repair) and the failure taxonomy reachable from a suite.
  */
 
 import {
   createAssistantMessageEventStream,
+  type AssistantMessage,
   type ProviderStreams,
 } from "@earendil-works/pi-ai";
 import {
@@ -29,11 +40,15 @@ import type {
   AdmissionConfig,
   AdmissionPostRecord,
 } from "../../src/core/admission.ts";
+import type { CoreProfile } from "../../src/core/profile.ts";
 import { activateProfile, deactivateProfile } from "../../src/core/profile.ts";
+import { withStreamIdleGuard } from "../../src/core/stream-idle-guard.ts";
 import {
   createDummyFetch,
   createDummyProfile,
+  dummyErrorAssistant,
   dummyModel,
+  dummyOkAssistant,
   DUMMY_BASE_URL,
   DUMMY_MODEL_ID,
   recordDummySink,
@@ -53,6 +68,18 @@ export interface DummyProviderOptions {
   fetch?: DummyFetch;
   /** The deltas the default responder streams. */
   deltas?: readonly string[];
+  /** Size-guard limit in bytes; omitted keeps the chain default. */
+  maxRequestBytes?: number;
+  /** Spill directory for oversize user text; omitted keeps the profile default. */
+  spillDir?: string;
+  /** Per-request stream idle window; omitted keeps the guard's own default. */
+  idleTimeoutMs?: number;
+  /**
+   * Resolve a terminal `error` stream instead of rejecting. The default is
+   * false so a refusal (admission wait, size limit) reads as a thrown error,
+   * the way the real chain surfaces it.
+   */
+  continueOnError?: boolean;
 }
 
 /** The watchdog seams a suite may inject (clock, hooks, profile gate). */
@@ -68,10 +95,25 @@ export interface DummyWatchdogOptions {
   sink?: IdleWatchdogSink;
 }
 
+/** One call's outcome: the events the stream emitted and its settled message. */
+export interface DummyStreamResult {
+  events: unknown[];
+  result: AssistantMessage;
+}
+
+/** The per-call overrides a failure test needs (fetch + request transcript). */
+export interface DummyRunOptions {
+  fetch?: DummyFetch;
+  apiKey?: string;
+  messages?: readonly unknown[];
+}
+
 /** A composed dummy provider: the wrapped api plus the evidence it recorded. */
 export interface DummyProvider {
   /** The chain-wrapped api. */
   api: ProviderStreams;
+  /** The profile this provider activated. */
+  profile: CoreProfile;
   /** The injected fetch every layer shares. */
   fetch: DummyFetch;
   /** The admission shadow rows the chain recorded. */
@@ -82,6 +124,16 @@ export interface DummyProvider {
     calls: readonly DummyFetchCall[];
     admissionRows: readonly AdmissionPostRecord[];
   }>;
+  /**
+   * One stream through the composed chain with an explicit request transcript
+   * and fetch: the failure path's entry point. Throws what the chain throws
+   * (a size-limit error, an admission refusal) or rejects with the terminal
+   * error message unless `continueOnError` was set.
+   */
+  runStream(
+    request?: DummyRunOptions,
+    overrides?: DummyRunOptions,
+  ): Promise<DummyStreamResult>;
   /** A watchdog over the dummy profile, injectable clock and hooks. */
   watchdog(
     overrides?: DummyWatchdogOptions,
@@ -90,38 +142,80 @@ export interface DummyProvider {
   dispose(): void;
 }
 
+/** Read a response body as SSE text deltas; anything else is the plain text. */
+async function readDeltas(response: Response): Promise<string[]> {
+  const contentType = response.headers.get("content-type") ?? "";
+  const text = await response.text();
+  if (!contentType.includes("text/event-stream")) return text ? [text] : [];
+  const deltas: string[] = [];
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("data:")) continue;
+    const payload = trimmed.slice("data:".length).trim();
+    if (payload === "" || payload === "[DONE]") continue;
+    try {
+      const parsed = JSON.parse(payload) as { delta?: unknown };
+      if (typeof parsed.delta === "string") deltas.push(parsed.delta);
+    } catch {
+      // A non-JSON data line: keep it as a delta verbatim.
+      deltas.push(payload);
+    }
+  }
+  return deltas;
+}
+
 /**
  * The fixture streaming api the chain wraps. It does what pi-ai's own
  * implementation does: call the `onPayload` hooks, then the injected `fetch`,
- * then answer with a real `AssistantMessageEventStream`.
+ * then answer with a real `AssistantMessageEventStream`. A non-2xx status or a
+ * thrown fetch becomes the stream's terminal error message; a 2xx body becomes
+ * the streamed text deltas.
  */
 function dummyStreamApi(): ProviderStreams {
   const stream = (
     _model: unknown,
-    _context: unknown,
+    context: unknown,
     options?: Record<string, unknown>,
   ) => {
-    const payload = { model: DUMMY_MODEL_ID, messages: [] };
-    void (async () => {
-      const rewritten = await (
-        options?.onPayload as ((p: unknown) => Promise<unknown>) | undefined
-      )?.(payload);
-      const body = rewritten ?? payload;
-      const fetchImpl = options?.fetch as typeof fetch | undefined;
-      await fetchImpl?.(`${DUMMY_BASE_URL}/chat/completions`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      });
-    })();
+    const transcript = (context as { messages?: unknown })?.messages;
+    const payload = {
+      model: DUMMY_MODEL_ID,
+      messages: Array.isArray(transcript) ? transcript : [],
+    };
     const open = createAssistantMessageEventStream();
-    open.push({ type: "text_delta", delta: "ok" } as never);
-    open.end({
-      role: "assistant",
-      content: [{ type: "text", text: "ok" }],
-      stopReason: "stop",
-      usage: { input: 0, output: 0 },
-    } as never);
+    void (async () => {
+      try {
+        const rewritten = await (
+          options?.onPayload as ((p: unknown) => Promise<unknown>) | undefined
+        )?.(payload);
+        const body = rewritten ?? payload;
+        const fetchImpl = options?.fetch as typeof fetch | undefined;
+        const response = await fetchImpl!(
+          `${DUMMY_BASE_URL}/chat/completions`,
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(body),
+          },
+        );
+        if (!response.ok) {
+          const text = await response.text();
+          open.end(dummyErrorAssistant(`${response.status}: ${text}`));
+          return;
+        }
+        const deltas = await readDeltas(response);
+        for (const delta of deltas) {
+          open.push({ type: "text_delta", delta } as never);
+        }
+        open.end(dummyOkAssistant(deltas.join("")));
+      } catch (error) {
+        open.end(
+          dummyErrorAssistant(
+            error instanceof Error ? error.message : String(error),
+          ),
+        );
+      }
+    })();
     return open;
   };
   return {
@@ -130,25 +224,24 @@ function dummyStreamApi(): ProviderStreams {
   } as never;
 }
 
-async function drain(
+/** Drain a stream and keep both the events and the settled message. */
+async function drainStream(
   api: ProviderStreams,
+  model: unknown,
+  context: unknown,
   options: Record<string, unknown>,
-): Promise<unknown[]> {
+): Promise<DummyStreamResult> {
   const result = await Promise.resolve(
-    api.stream(
-      dummyModel() as never,
-      { messages: [] } as never,
-      options as never,
-    ),
+    api.stream(model as never, context as never, options as never),
   );
-  const chunks: unknown[] = [];
-  for await (const chunk of result as unknown as AsyncIterable<unknown>) {
-    chunks.push(chunk);
+  const events: unknown[] = [];
+  for await (const event of result as unknown as AsyncIterable<unknown>) {
+    events.push(event);
   }
   // The fixture api dispatches the POST off the stream, as pi-ai does: give
   // the injected fetch its turn before the caller reads the recorded calls.
   await new Promise((resolve) => setTimeout(resolve, 0));
-  return chunks;
+  return { events, result: await result.result() };
 }
 
 // The watchdog timer seam: a test must never be held open by the interval.
@@ -213,30 +306,61 @@ export function withDummyProvider(
   };
   const fetchImpl = options.fetch ?? fixtureFetch(options.deltas ?? ["ok"]);
 
-  const api = composeDefenseChain(dummyStreamApi(), {
+  const composed = composeDefenseChain(dummyStreamApi(), {
     sinkMode: "own-sink",
     sinks,
     admissionConfig: admission,
-    maxRequestBytes: 64_000,
+    ...(options.maxRequestBytes !== undefined
+      ? { maxRequestBytes: options.maxRequestBytes }
+      : { maxRequestBytes: 64_000 }),
+    ...(options.spillDir !== undefined ? { spillDir: options.spillDir } : {}),
     pruneUserMedia: false,
     sessionId: "dummy-session",
   });
+  // The idle guard the chain does not compose: a hung SSE body is its class.
+  const api =
+    options.idleTimeoutMs !== undefined
+      ? withStreamIdleGuard(composed, { timeoutMs: options.idleTimeoutMs })
+      : composed;
 
-  return {
+  const provider: DummyProvider = {
     api,
+    profile,
     fetch: fetchImpl,
     admissionRows: () => admissionSink.recorded() as AdmissionPostRecord[],
     async run(messages = []) {
-      const chunks = await drain(api, {
-        apiKey: "dummy-key",
-        fetch: fetchImpl,
+      const perCall = createDummyFetch(async (call: DummyFetchCall) =>
+        (fetchImpl as unknown as (c: DummyFetchCall) => Promise<Response>)(
+          call,
+        ),
+      );
+      const streamed = await provider.runStream({
+        fetch: perCall,
         messages,
       });
       return {
-        chunks,
-        calls: fetchImpl.calls,
-        admissionRows: this.admissionRows(),
+        chunks: streamed.events,
+        calls: perCall.calls,
+        admissionRows: provider.admissionRows(),
       };
+    },
+    async runStream(request = {}, overrides = {}) {
+      const fetchForCall = overrides.fetch ?? request.fetch ?? fetchImpl;
+      const messages = overrides.messages ?? request.messages ?? [];
+      const apiKey = overrides.apiKey ?? request.apiKey ?? "dummy-key";
+      const streamed = await drainStream(
+        api,
+        dummyModel(),
+        { messages },
+        { apiKey, fetch: fetchForCall },
+      );
+      if (
+        streamed.result.stopReason === "error" &&
+        options.continueOnError !== true
+      ) {
+        throw new Error(streamed.result.errorMessage ?? "stream error");
+      }
+      return streamed;
     },
     watchdog(overrides = {}) {
       return createIdleWatchdog({
@@ -270,4 +394,5 @@ export function withDummyProvider(
       deactivateProfile();
     },
   };
+  return provider;
 }

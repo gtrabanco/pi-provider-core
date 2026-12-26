@@ -8,6 +8,7 @@
  * porting the next provider.
  */
 
+import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { CatalogSource } from "../../src/core/fetch-models.ts";
 import type { CoreProfile } from "../../src/core/profile.ts";
 import type { AdmissionPostRecord } from "../../src/core/admission.ts";
@@ -132,6 +133,53 @@ export function dummyModel(overrides: Record<string, unknown> = {}) {
     contextWindow: 8_192,
     maxTokens: 1_024,
     ...overrides,
+  };
+}
+
+/** The zero usage every fixture message carries. */
+function zeroUsage(): AssistantMessage["usage"] {
+  return {
+    input: 0,
+    output: 0,
+    cacheRead: 0,
+    cacheWrite: 0,
+    totalTokens: 0,
+    cost: {
+      input: 0,
+      output: 0,
+      cacheRead: 0,
+      cacheWrite: 0,
+      total: 0,
+    },
+  };
+}
+
+/** A terminal assistant message carrying `errorMessage`. */
+export function dummyErrorAssistant(errorMessage: string): AssistantMessage {
+  return {
+    role: "assistant",
+    content: [],
+    api: "openai-completions",
+    provider: DUMMY_PROVIDER_ID,
+    model: DUMMY_MODEL_ID,
+    usage: zeroUsage(),
+    stopReason: "error",
+    errorMessage,
+    timestamp: 0,
+  };
+}
+
+/** A successful assistant message carrying one text block. */
+export function dummyOkAssistant(text: string): AssistantMessage {
+  return {
+    role: "assistant",
+    content: [{ type: "text", text }],
+    api: "openai-completions",
+    provider: DUMMY_PROVIDER_ID,
+    model: DUMMY_MODEL_ID,
+    usage: zeroUsage(),
+    stopReason: "stop",
+    timestamp: 0,
   };
 }
 
