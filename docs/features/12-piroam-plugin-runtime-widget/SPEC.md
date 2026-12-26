@@ -133,7 +133,7 @@ own extraction gate.
    25 MiB cap + revoke on abort/unmount for blobs, `Files.download` object
    URLs fed into `<audio>`/`<video>`; (c) per-kind renderers (ImageGrid/
    ImageViewer, audio player stack, `<video controls preload="metadata"
-   playsInline>`, pdf → FileCard row with Download/Open, text → FileCard +
+playsInline>`, pdf → FileCard row with Download/Open, text → FileCard +
    FileCardMedia bounded preview, documents/archives/oversized-unknown →
    compact FileCard, oversized never silently disappears); (d) the theme
    slot (visual tokens consumer-supplied; neutral default look); (e) the
@@ -238,7 +238,7 @@ decisions D1 — seated in Non-goals).
   module absent), pinning `defineRoamProviderPlugin(profile, definition)`'s
   outputs: plugin identity, facet names, validateDefinition wiring, a
   capability-less definition accepted (validator: `bun test
-  test/pi-roam-plugin-kit.test.ts` passes).
+test/pi-roam-plugin-kit.test.ts` passes).
 - P2 — `src/core/roam-plugin.ts` (or the design-chosen home): the wire-up
   kit consuming `ProviderDefinition` + profile; export from `./pi-roam`;
   changeset fragment fold (validator: `bun test test/pi-roam-plugin-kit.test.ts`
@@ -268,16 +268,16 @@ decisions D1 — seated in Non-goals).
 - P9 — RED-first suite `test/pi-roam-images.test.ts`: the pi-roam typed
   image-tool counterpart on `src/core/images.ts`'s export shape,
   aspect-ratio canvas resolution as injected config (validator: `bun test
-  test/pi-roam-images.test.ts` passes).
+test/pi-roam-images.test.ts` passes).
 - P10 — images counterpart + `NAN_ASPECT_RATIO_SIZES` generalization
   (config-in, no nan name on the core border) (validator: suite green +
   vendor sweep over the new surface green).
 - P11 — RED-first suite `test/usage-provider-freedom.test.ts`: `src/core/
-  usage.ts` no longer names a provider (`rg` pins: no `deepseek|mimo|
-  MODEL_QUOTAS|DeepSeek|MiMo`), the service accepts an injected quota table
+usage.ts` no longer names a provider (`rg` pins: no `deepseek|mimo|
+MODEL_QUOTAS|DeepSeek|MiMo`), the service accepts an injected quota table
   shape, the snapshot schema + fetchUsageReport/usageWindow move here with
   snapshot tests over the harness's own fixtures (validator: `bun test
-  test/usage-provider-freedom.test.ts` passes).
+test/usage-provider-freedom.test.ts` passes).
 - P12 — usage.ts command-side rebuild over the service + the `MODEL_QUOTAS`
   removal + the deprecation path (validator: suite green; `bun run check`
   green — all in-repo consumers updated).
@@ -311,11 +311,11 @@ decisions D1 — seated in Non-goals).
 - P21 — vendor-freedom + both-to-green: extended vendor sweep (core+pi-roam,
   now over DOM-freedom too), `rg -n "MODEL_QUOTAS|deepseek|mimo" src/core` →
   0; the harness nan-exclusive data list exists and is reviewable; `bun run
-  check` green (validator: sweep + gate green).
+check` green (validator: sweep + gate green).
 - P22 — close-out: changeset fragment covering the surface growth + AC6
   removal, docs/personalities in extraction copies, PR with `Closes #12`
-  + the receipt ladder (validator: `bun run check`; review receipt current
-  at head).
+  - the receipt ladder (validator: `bun run check`; review receipt current
+    at head).
 
 ## Evidence
 
@@ -323,10 +323,11 @@ One row per acceptance criterion: what was run, exit status/digest, observed
 output (≤2 lines), verified-by. Evidence is verified, not claimed — a
 reviewer re-runs it.
 
-| AC  | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
-| --- | ------------ | ------------- | ----------------- | ----------- |
-| RED (P1) | `bun test test/pi-roam-plugin-kit.test.ts` | exit 1 · 0 pass / 1 error | `SyntaxError: Export named defineRoamProviderPlugin not found in module src/pi-roam/index.ts` — the suite was written to drive the missing wire-up | leg 1 (P1) |
-| —   | unit not yet executed | — | — | — |
+| AC       | What was run                               | Exit / digest                                            | Output (≤2 lines)                                                                                                                                                                                     | Verified-by |
+| -------- | ------------------------------------------ | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| RED (P1) | `bun test test/pi-roam-plugin-kit.test.ts` | exit 1 · 0 pass / 1 error                                | `SyntaxError: Export named defineRoamProviderPlugin not found in module src/pi-roam/index.ts` — the suite was written to drive the missing wire-up                                                    | leg 1 (P1)  |
+| AC1      | `bun test test/pi-roam-plugin-kit.test.ts` | exit 0 · 7 pass / 0 fail                                 | 17 expect() calls over the wire-up: identity names, three facet inputs, definition-as-surface, validateDefinition at wire-up, foreign-profile refusal, capability-less acceptance, profile activation | leg 2 (P2)  |
+| AC1 gate | `bun run check`                            | exit 0 · 241 pass / 0 fail · no type errors in 164 files | `./pi-roam` re-export resolves lazily (`dist/pi-roam/plugin-kit.js` imports only `core/definition.js` + `core/profile.js`, no `@earendil-works/*` at evaluation)                                      | leg 2 (P2)  |
 
 ### Triaged steps
 
@@ -371,6 +372,14 @@ One entry per step taken. Format exactly:
   at wire-up, foreign-profile refusal, capability-less acceptance, profile
   activation) and observed failing on a tree without the wire-up (commit 1c97c678) —
   next: P2.
+- 2026-12-26 09:05 — P2 wire-up kit `src/pi-roam/plugin-kit.ts` + `./pi-roam`
+  export: `defineRoamProviderPlugin(profile, definition)` validates at wire-up
+  (validator's message), refuses a foreign profile, activates the profile and
+  answers identity + the three facet inputs; `roamPluginMaker(name)` resolves
+  pi-roam's `plugin()` lazily. Imports `core/definition.ts` + `core/profile.ts`
+  directly (no barrel → no typebox on the server-safe path; the host-free jiti
+  probe proved the barrel dragged `core/tools.js`). Suite green 7/7; `bun run
+check` 241 pass / 0 fail, 0 type errors; changeset fragment added — next: P3.
 
 ## Next
 
