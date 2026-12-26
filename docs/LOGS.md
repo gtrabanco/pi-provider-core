@@ -803,32 +803,6 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Decisions:** Placed the documentary script in tools/ rather than scripts/ — scripts/ is the published build/release tooling, tools/ is repo-only documentary surface that never enters the npm tarball. The script is not wired into package.json or bun run check on purpose: the CI step (P14) and the close-out (P16) invoke it by path, so check stays the coverage verdict. Kept the four retired suites' peer-cross-references coherent (pi-roam-vendor-freedom reads the script instead of the deleted suite) so no dangling test-file reference remains. P5's changes touch no src/ code, so no changeset fragment is warranted.
 - **Next:** Leg 6 (session 01a2b3f0 at dispatch) owns P6 per the baton — wave 3 widget merge (six widget suites → two, DOM vs non-DOM, duration pair against P5's 39-file baseline) — but its session has already landed P6–P10 (commits 22922a07…4ea7bc12); remaining: P11 (engines+floor+snapshot), P12 (threshold move to 0.85/0.85 via DEFAULT_THRESHOLD in scripts/coverage-gate.ts), P13 (pre-push hook), P14 (tests.yml wiring doc-sweeps into CI), P15 (adoption checklist), P16 (coherence review + close-out ladder: push, PR 'Closes #25', review-change receipt current at head, relay check PASS) before State: Complete in .agentic-workflow/relays/13-suite-consolidacion-cobertura/status.md.
 
-## 2026-12-26T21:19:31Z — feat/13-suite-consolidacion-cobertura — narrative
-- **Commits:** 24 (`4423b3c2…4ea7bc12`)
-- **Files:** 41 files
-- **Summary:** This session carried relay legs 4–10 of unit 13 (`closes #25`)
-  through P4→P10: wave 1 merged the three profile/parity suites into one file
-  (22 tests / 37 expect() reconciled, duration pair no-regression), wave 2
-  retired the four textual vendor-sweeps into `tools/doc-sweeps.ts`, wave 3
-  merged the six widget suites into two (DOM isolated), P7 landed the
-  RED-first `test/dummy-provider/` package on the P3 helpers, P8 the failure
-  taxonomy (400 → admission+policy, hung stream → idle-watchdog, oversize →
-  cold-jump-retry), and P9–P10 the nine behavioral micro-test suites with
-  declared error taxonomies. `bun run check` green at every phase boundary;
-  the coverage gate still at the 0.38 floor moving up at P12.
-- **Decisions:** Profile fixtures stayed literal (not `dummyProfile()`) —
-  they pin provider env semantics byte-for-byte, so the helper would change
-  what is asserted; the documentary sweeps became script-owned (any later
-  phase touching changesets/README/peer ranges re-runs `tools/doc-sweeps.ts`,
-  not `bun test`); the dummy package builds only on `test/helpers/` fixtures
-  (AC2, no re-declared fixtures).
-- **Next:** Leg 11 (fresh session) owns P11 — `engines.node >= 22.19.0`, the
-  README pi-roam floor (≥26.15.1), the public-surface snapshot JSON + its
-  re-deriving test, and the changeset fragment; then P12 (threshold →
-  0.85/0.85 via `DEFAULT_THRESHOLD` in `scripts/coverage-gate.ts`), P13–P15
-  (hook, tests.yml, adoption checklist) and the coherence-review close-out
-  ladder (push, PR `Closes #25`, receipt, relay check PASS).
-
 ## 2026-12-26T21:19:29Z — feat/13-suite-consolidacion-cobertura — narrative
 - **Commits:** 24 (`4423b3c2…4ea7bc12`)
 - **Files:** 41 files
@@ -876,3 +850,36 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Summary:** Relay 13-suite-consolidacion-cobertura advanced through P6 and P10 in this session span. Leg 6 (executed here) = P6 wave 3: the six widget suites merged into two (test/widget-detection.test.ts, 35 tests — registry + walk + loaders, plain .ts, DOM-free; test/widget-renderers.test.tsx, 24 tests — theme, renderers, prompt section, AnswerFoot slot, /v1/testing/page page tests, the only widget file importing the page register); 59 tests / 328 expect() unchanged; duration pair against P5 recorded (page register dominates, ±1 s host noise); commit f993b670. Legs 7–10 (dispatched successors) landed P7+P8 (test/dummy-provider e2e + failure taxonomy over an injected fetch, commits up to f1a9af23) and P9+P10 (nine behavioral micro-test suites over the hollow modules, f0802972 + 4ea7bc12). Gate at latest HEAD: bun run check exit 0 — 640 pass / 0 fail, coverage-gate PASS, doc-sweeps PASS, no type errors in 228 files.
 - **Decisions:** DOM isolation for the widget merge (P6): the page register @earendil-works/pi-roam/v1/testing/page is imported only by the .tsx file so DOM and non-DOM halves stay split, per AC5. Reorganization-only discipline held in both successor waves: assertion counts reconciled per merge (P7–P10), no guarantee deleted. The P5 documentary sweep (tools/doc-sweeps.ts) is still the keeper of the textual guarantees — re-run it, not bun test, after any changeset/README/peer-range touch; verified green at HEAD.
 - **Next:** Leg 11 (P11) is queued in the relay baton: engines.node >=22.19.0, README pi-roam floor >=26.15.1, public-surface snapshot JSON + re-deriving test, changeset fragment. Remaining ladder: P11 → P16 then the coherence-review leg and the close-out (push, PR Closes #25, /review-change receipt at head, relay check PASS).
+
+## 2026-12-26T21:19:31Z — feat/13-suite-consolidacion-cobertura — narrative (conductor, session 01a2b3e1)
+- **Commits:** 24 (`4423b3c2…4ea7bc12`)
+- **Files:** 41 files
+- **Summary:** Conductor/log turn over relay legs 4–10 of unit 13 (closes #25).
+  This session dispatched leg 4, which landed P4 wave 1: the profile +
+  profile-identity-sweep + provider-parity suites merged into
+  `test/profile.test.ts` (22 tests / 37 expect() reconciled, duration pair
+  2.61–3.23 s → 2.95–3.31 s, no regression — commit 049a40f2). Legs 5–10 then
+  continued through dispatched successors: P5 sweeps → `tools/doc-sweeps.ts`
+  (ccb0f099), P6 widget merge 6→2 (f993b670), P7–P8 `test/dummy-provider/`
+  (a6886cd1, d92b5e3c), P9–P10 micro-tests; coverage moved 38.74% lines /
+  51.43% functions → 60.47% / 70.60% against the 0.38 floor, O1–O8 verified.
+  An over-eager duplicate narrative from this invocation was trimmed from
+  `docs/LOGS.md` (append-only discipline: the richer 21:19:29 entry stands).
+- **Decisions:** P4 kept the profile fixtures literal rather than
+  `dummyProfile()` — they pin provider env semantics byte-for-byte, so the
+  helper would change what is asserted (AC2's "consumed, not duplicated"
+  applies to the later dummy suites, which do build on `test/helpers/`).
+- **Next:** Leg 11 is already in flight (session 01a2b3e5; its
+  `test/public-surface.test.ts` is appearing as untracked work) — P11:
+  `engines.node >= 22.19.0`, README pi-roam ≥26.15.1 floor, public-surface
+  snapshot + re-deriving test, changeset fragment. Then P12 (threshold →
+  0.85/0.85 via `DEFAULT_THRESHOLD` in `scripts/coverage-gate.ts`), P13–P15,
+  and the coherence-review close-out ladder (push, PR `Closes #25`, receipt,
+  relay check PASS).
+
+## 2026-12-26T21:22:46Z — feat/13-suite-consolidacion-cobertura — manual
+- **Commits:** 28 (`4423b3c2…6d76bd4d`)
+- **Files:** 41 files
+- **Summary:** Conductor/log turn over relay legs 4-10 of unit 13 (closes #25): dispatched leg 4 (P4 wave-1 profile suite merge, commit 049a40f2), legs 5-10 continued via dispatched successors through P10; coverage 38.74/51.43 -> 60.47/70.60 vs the 0.38 floor, O1-O8 verified.
+- **Decisions:** P4 kept the profile fixtures literal rather than dummyProfile(): they pin provider env semantics byte-for-byte, so the helper would change what is asserted. Appended-only discipline kept on docs/LOGS.md (one duplicate narrative trimmed).
+- **Next:** Leg 11 in flight (session 01a2b3e5) - P11: engines.node >=22.19.0, README pi-roam >=26.15.1 floor, public-surface snapshot + re-deriving test, changeset fragment; then P12 threshold 0.85/0.85 via DEFAULT_THRESHOLD, P13-P15, and the coherence-review close-out ladder.
