@@ -154,6 +154,11 @@ import { activateProfile } from "pi-provider-core"; // importing never reads the
 `bun run build` emits `dist/` from `src/` (`tsc -p tsconfig.build.json`, ESM
 only). The publish workflow runs it before publishing; `dist/` is not tracked.
 
+The published build targets Node `>=22.19.0` (`engines.node` in
+`package.json`). The `./pi-roam` namespace additionally requires pi-roam
+`>=26.15.1`, the first pi-roam release that carries the provider-plugin
+runtime and the inline-files widget standard this package composes against.
+
 ## Version policy (identical to the providers')
 
 MAJOR and MINOR match the pi release line this release is verified against;
