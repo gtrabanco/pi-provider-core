@@ -30,11 +30,16 @@ GitHub comment.
 Failing tests at each phase's `bun run check` are the two pre-existing
 baseline failures of this machine (see "Baseline") — no new failures enter.
 
-| Phase | Deliverable             | Evidence                                                                                                                                                                                                                                                                                                                                                                            | Commit        |
-| ----- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| P1    | RED contract + baseline | `bun test test/bench-check.test.ts` → 4 fail (script, tool, baseline missing); `bench/snapshot.json` generated from HEAD (2,774,945 bytes, sha256 `be099407…`)                                                                                                                                                                                                                      | `e1e6175e`    |
-| P2    | Comparator              | `tools/snapshot-diff.sh` (POSIX sh): exit 0 identical, 1 drifted with 60-line unified diff, 2 snapshot failed; `bun run bench:check` → identical; contract suite 4 pass; drift probe: 1 changed line → exit 1, bounded diff                                                                                                                                                         | `28db6409`    |
-| P3    | Wire-up + corpus        | `package.json` `bench:check` (landed in P2 with the tool so P2 could go green), `.github/workflows/bench.yml` (own workflow, PR + dispatch, strict), corpus gained the deterministic `jsonlSink` section (append + compaction rewrite), baseline regenerated (2,775,298 bytes, sha256 `055d6892…`) and the three original sections verified byte-equal to the pre-refactor baseline | (this commit) |
+| Phase | Deliverable             | Evidence                                                                                                                                                                                                                                                                                                                                            | Commit        |
+| ----- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| P1    | RED contract + baseline | `bun test test/bench-check.test.ts` → 4 fail (script, tool, baseline missing); `bench/snapshot.json` generated from HEAD (2,774,945 bytes, sha256 `be099407…`)                                                                                                                                                                                      | `e1e6175e`    |
+| P2    | Comparator              | `tools/snapshot-diff.sh` (POSIX sh): exit 0 identical, 1 drifted with 60-line unified diff, 2 snapshot failed; `bun run bench:check` → identical; contract suite 4 pass; drift probe: 1 changed line → exit 1, bounded diff                                                                                                                         | `28db6409`    |
+| P3    | Wire-up + corpus        | `package.json` `bench:check` (landed in P2 with the tool so P2 could go green), `.github/workflows/bench.yml` (own workflow, PR + dispatch, strict), corpus gained the deterministic `jsonlSink` section, baseline regenerated (2,775,298 bytes, sha256 `055d6892…`) after the three original sections were verified equal to the previous baseline | `7554bf37`    |
+| P4    | Measurement + revert    | `bench/target-apis.bench.ts`: neither switch eligible (semantics for writer(), byte-identity for Bun.hash); no `BUILD_TARGET` seam (nothing consumes it)                                                                                                                                                                                            | `deaa73f9`    |
+| P5    | Twin-target build       | `scripts/build.ts`: node bundle in `dist/`, bun bundle in `dist-bun/`, declarations via tsc, externals, Bun-API-free node check; `test/manifest-contract.test.ts` host-free tree copies all of `dist/**/*.js`                                                                                                                                       | `caeefc4b`    |
+| P6    | Dual verification       | `bench/snapshot-bundle.ts` + `test/dual-target-bundle.test.ts`: 3 pass (38 expects), both runtimes, shared module state, node bundle Bun-free, snapshot byte-identical to baseline and across targets                                                                                                                                               | `c04f50aa`    |
+| P7    | Publication             | `package.json` export conditions + `files`, `test/publication.test.ts` (5 pass), changeset `2026-12-26-breaking-abd4a8b1.md`                                                                                                                                                                                                                        | `5f0363e3`    |
+| P8    | Local review + report   | this section; no push, no PR                                                                                                                                                                                                                                                                                                                        | (this commit) |
 
 ## Baseline (before this branch)
 
@@ -295,3 +300,85 @@ linked from the repo tree the way a pi host provides them):
 - consumer-strict `tsc` (strict, noUncheckedIndexedAccess, NodeNext) over the
   installed declarations importing values and types from all four entries:
   exit 0, no output.
+
+## P8 — local review (no push, no PR)
+
+Verification at the branch head (bun 1.5.0 macOS arm64, Node v26.7.0; a bun
+1.5.1 copy installed under a temp dir, the global bun untouched):
+
+- `bun run bench:check` → identical (2,775,298 bytes), also from another cwd.
+- `bun test test/bench-check.test.ts test/dual-target-bundle.test.ts
+test/publication.test.ts test/manifest-contract.test.ts` → 20 pass, 0 fail;
+  the same 20 pass under the bun 1.5.1 copy.
+- `bun test` (whole suite) → 406 tests / 42 files, 404 pass, 2 fail — the two
+  pre-existing failures of `origin/main` (see Baseline). The bun 1.5.1 copy
+  fails `widget-page.test.tsx` with the same missing `registerHooks`, so that
+  failure is not a 1.5.0 artifact. No new failure. Suite 5.34 s → 6.38 s
+  (+1.0 s: the new contract 0.26 s, dual-target 0.87 s, publication +0.3 s).
+- Typecheck (what `bun run typecheck` is meant to run):
+  `tsc -p tsconfig.json --noEmit --jsx react-jsx` → exit 0 on the tree; a
+  scratch file with a type error makes it exit 2 (it really checks).
+- Consumer proof from the installed tarball (P7).
+- `bun fmt --check` clean on every file this branch changed.
+
+Findings recorded, not fixed here:
+
+1. `bun run typecheck` runs `bun check --incremental --jsx react-jsx`; on bun
+   1.5.0 `bun check` resolves the package script named `check` (this repo has
+   one: `bun test && bun run typecheck`) instead of the builtin typechecker.
+   So the typecheck half of `bun run check` never runs on this machine, and if
+   the two baseline test failures were fixed it would recurse (`check` →
+   `bun run typecheck` → `bun check` → `check`). Pre-existing; renaming the
+   script is a repo decision.
+2. `test/manifest-contract.test.ts`'s specifier scanner matches `from "x"`
+   with whitespace; minified static imports (`from"typebox"`) are not matched,
+   so in the bundled `dist/` the declared-specifier check now effectively
+   covers dynamic imports (`import("…")`) only. The `src/` scan is unchanged.
+3. `build.ts` runs in three test files (`publication`, `manifest-contract`,
+   `dual-target`); bun test runs files in parallel, so one file's rebuild can
+   `rm -rf dist` while another reads it. Pre-existing pattern between
+   publication and manifest; not changed.
+
+### Files this branch changes that #25 may also touch
+
+- `package.json` — exactly: `scripts["bench:check"]`, `exports` conditions
+  (`bun`, `node` added per entry), `files` (`dist-bun/` added). Nothing else.
+- `test/publication.test.ts` — P7 requires the bundle form.
+- `test/manifest-contract.test.ts` — the host-free jiti tree copy (not on
+  #25's restriction list).
+- `.gitignore` — `dist-bun` added.
+- New files: `tools/snapshot-diff.sh`, `bench/snapshot-corpus.ts`,
+  `bench/snapshot-bundle.ts`, `bench/target-apis.bench.ts`,
+  `bench/snapshot.json`, `test/bench-check.test.ts`,
+  `test/dual-target-bundle.test.ts`, `.github/workflows/bench.yml`,
+  `.changesets/2026-12-26-breaking-abd4a8b1.md`,
+  `docs/features/14-perf-chain-twin-build/SPEC.md`.
+
+Not touched from #25/#27/#28: `bunfig.toml`, `test/helpers/`,
+`test/coverage-entry.test.ts`, `test/dummy-provider/`, profile/widget/vendor
+sweeps, `engines`, `tests.yml`, git hooks, public-surface snapshot,
+`publish.yml`, `scripts/release*.ts`, pi pins, `widget-page.test.tsx`.
+
+### Open questions for Gabriel (decisions not invented)
+
+1. **P4 jsonl switch**: `Bun.file().writer()` does not open with `O_APPEND`;
+   it overwrites the sidecar from offset 0, loses a concurrent process's
+   records, NUL-corrupts around compaction and loses unflushed records on a
+   crash. Keep `appendFileSync`, or approve a follow-up using one
+   `openSync(path, "a")` + `writeSync` descriptor (measured 170 ms → 16.5 ms
+   for 5,000 records, append semantics intact, adds fd lifecycle)? Left out.
+2. **P4 digest switch**: `Bun.hash` exists only under bun and every
+   sha256/md5 call site is observable or persisted (admission ledger key,
+   `payload_sha256`, spill file name, debug labels, receipt-verified sha256);
+   measured 9.1–9.6×, not 37×. Code keeps `node:crypto`; confirm no follow-up.
+3. **Seam**: `src/core/runtime.ts` with `declare const BUILD_TARGET` is not
+   committed because no switch consumes it. Commit it unused now so the next
+   measured switch is a one-line change, or wait for the switch?
+4. **Changeset type**: the fragment is `breaking` (the issue's `feat!`); the
+   release logic turns that into 2.0.0, against the pi-aligned MAJOR.MINOR
+   (1.11.x) policy in AGENTS.md. Swap to `feature`?
+5. **`bun run typecheck` shadowing** (finding 1): rename the `check` script
+   (e.g. `gate`) or invoke the builtin another way?
+6. **Baseline red on `origin/main`**: two tests fail here (widget-page
+   `registerHooks`, menu fallback `/var` vs `/private/var`). Do they block
+   the PR gate, or are they tracked elsewhere (#28 owns widget-page)?
