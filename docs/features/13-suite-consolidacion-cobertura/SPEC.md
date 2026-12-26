@@ -382,8 +382,8 @@ re-focus).
 | O5 | AC4 | vendor-sweep guarantees survive the move out of `bun test` (script + CI + close-out invocation) | P5 | tools/doc-sweeps.ts | execute-phase | script exit 0 + suites retired + check green | script output digest | verified |
 | O6 | AC5 | widget suites 6→2, DOM isolated from non-DOM; duration not worse than P5 | P6 | widget suite merge | execute-phase | merged suites green + duration pair recorded | duration pair | verified |
 | O7 | AC6 | dummy provider e2e + failure taxonomy under an injected fetch, zero network | P7–P8 | test/dummy-provider/ | execute-phase | dummy suites green | suite output | verified |
-| O8 | AC7 | the nine hollow modules carry behavioral micro-tests with a declared error taxonomy; no happy-path-only suite | P9–P10 | micro-test suites | execute-phase | suites green + taxonomy table in Evidence | suite output + table | verified (P9: admission, policy, stream-idle-guard, context-ceiling-guard · P10: cold-jump-retry, feedback-flow, api-key, approvals, operations) |
-| O9 | AC8 | engines.node declared; README floor; public-surface snapshot committed and re-derived by a test | P11 | engines+floor+snapshot | execute-phase | snapshot test green + fragment | suite output + file listing | planned |
+| O8 | AC7 | the nine hollow modules carry behavioral micro-tests with a declared error taxonomy; no happy-path-only suite | P9–P10 | micro-test suites | execute-phase | suites green + taxonomy table in Evidence | suite output + table | verified |
+| O9 | AC8 | engines.node declared; README floor; public-surface snapshot committed and re-derived by a test | P11 | engines+floor+snapshot | execute-phase | snapshot test green + fragment | suite output + file listing | verified |
 | O10 | AC9 | final gate 0.85/0.85; test-code ≤25% hard (target ≤20%); duration measured and recorded per wave | P12 | threshold move | execute-phase | `bun test` exit 0 at 0.85/0.85 + counts + duration line | gate output + counts | planned |
 | O11 | AC10 | hook selective-only (no coverage/full suite ever); CI label/dispatch-only with concurrency + refresh docs | P13–P14 | hook + tests.yml | execute-phase | hook dry-run measured <10s; yaml parses; conditions present | measured line + file | planned |
 | O12 | AC11 | adoption checklist (owner manual step) + close-out ladder receipts | P15–P16 | checklist + ladder | execute-phase | checklist section; receipt current; relay check PASS | receipt + relay check output | planned |
@@ -416,6 +416,8 @@ re-focus).
 | AC7 gate (P9) | `bun run check` | exit 0 · 554 pass / 0 fail · 2206 expect() calls · 41 files · no type errors in 223 files | coverage-gate: PASS (lines 51.18% 7610/14868, functions 61.42% 675/1099 vs 38.00% floor; +7.10 / +4.64 pts over P8); module coverage after the four suites — admission 86.6% lines 568/656, policy 86.8% 745/858, context-ceiling-guard 93.0% 159/171, stream-idle-guard 80.0% 120/150; `bun run tools/doc-sweeps.ts` exit 0; `bun fmt --check` on the four files clean; test lines 11,174 → 13,730 (+2,556 for the four suites), 37 → 41 files | leg 9 (P9) |
 | AC7 micro-tests part 2 (P10) | `bun test test/cold-jump-retry.test.ts test/feedback-flow.test.ts test/api-key.test.ts test/approvals.test.ts test/operations.test.ts` | exit 0 · 86 pass / 0 fail · 287 expect() calls | five behavioral suites, each header declaring its chain paths + error taxonomy: **cold-jump-retry** (12 pass / 37 expect — the measured cold signature over the terminal message, zero-token rule and non-finite usage, exhaustion at `COLD_JUMP_MAX_RETRIES` keeping the last error, recovery hiding the retries, the documented 15 s / 45 s / 90 s backoff, a foreign 400 passing through with zero sleeps, `streamSimple` guarded identically with the same arguments), **feedback-flow** (23 pass / 97 expect — turn selection by `turn_id`/`response_id`/`last`, the draft carrying only schema keys, the transport's 2xx/4xx answers, the 403 `entitlement_required` non-retry, the 429 non-retry with Retry-After, `503 busy` and codeless 503 one-retry, the in-flight lock, the burst contract anchored to the latest send, the counter tolerating garbage and recording through the bounded sink, both human sentences), **api-key** (17 pass / 35 expect — registry-then-env resolution, the alias, the throwing registry swallowed, the auth.json `api_key` shape gate over a real `PI_CODING_AGENT_DIR`, the full registry→stored→env precedence, the GPU key precedence, the media kill-switch explicit vs truthy), **approvals** (10 pass / 32 expect — the profile-derived sidecars, cache merge by id, the 200-record bound, the atomic 0600 write, approval replace-by-quote-id, the tolerant readers), **operations** (24 pass / 86 expect — status/funding/safe deployments plus the cli_missing/invalid_json rows, the checkGpu kind table, quote/resume policy errors, approve/launch gates, the launch response check, show/stop release branches and the verification-error path, download inspection, the publish preconditions and private/sha checks, the prepare-python digest check, every text formatter and `formatGpuError`) |
 | AC7 gate (P10) | `bun run check` | exit 0 · 640 pass / 0 fail · 2493 expect() calls · 46 files · no type errors in 228 files | coverage-gate: PASS (lines 60.47% 8991/14868, functions 70.60% 795/1126 vs 38.00% floor; +9.29 / +6.79 pts over P9); module coverage after the five suites — cold-jump-retry 96.9% lines 63/65, feedback-flow 95.0% 358/377, api-key 96.2% 51/53, approvals 100.0% 87/87, operations 94.0% 514/547 (cli.ts 56.1% via the operations exec seam); `bun run tools/doc-sweeps.ts` exit 0 (`doc-sweeps: PASS`, 20 rows); `bun fmt` on the five files clean; two load-bearing probes reverted (a neutered `feedback-flow` result branch flipped 1 row, a neutered `operations` resume gate flipped 1 row); test lines 13,730 → 16,084 (+2,354 for the five suites), 41 → 46 files | leg 10 (P10) |
+| AC8 release surface (P11) | `bun test test/public-surface.test.ts` | exit 0 · 4 pass / 0 fail · 41 expect() calls | RED first (the snapshot file absent: 1 pass / 3 fail) then GREEN after `PI_CORE_UPDATE_SNAPSHOT=1` wrote the derived surface; `test/public-surface.snapshot.json` pins the sorted export names of `./` 407, `./core` 407, `./pi` 20, `./pi-roam` 71, the file lists exactly the four published entrypoints, and `./` re-exports the whole `./core` namespace; a planted `ghostExport` row in the `./pi` list flipped the compare row to FAIL (reverted) — the pin is load-bearing and boring to diff (flat per-namespace name lists, the unit-15 api-delta entry point); the update switch is an env knob (`PI_CORE_UPDATE_SNAPSHOT=1`) because bun strips its own argv from the test file | leg 11 (P11) |
+| AC8 gate (P11) | `bun run check` | exit 0 · 644 pass / 0 fail · 2501 expect() calls · 47 files · no type errors in 229 files | coverage-gate: PASS (lines 60.47% 8991/14868, functions 70.60% 795/1126 vs 38.00% floor); `bun run tools/doc-sweeps.ts` exit 0 (`doc-sweeps: PASS`, 20 rows — the README row still holds with the floor paragraph added); `package.json` `engines.node >=22.19.0` + README floor paragraph hold without a test-file line; `bun fmt --check` clean on the four P11 files; fragment `.changesets/2026-12-26-feature-release-surface-pins.md` (type: feature, issue 25) covers engines + snapshot; test lines 16,084 → 16,174 (+90: the snapshot suite and its JSON), 46 → 47 files; the repo-wide `bun fmt --check` still lists the 13 pre-existing unformatted files | leg 11 (P11) |
 
 ## Triaged steps
 
@@ -707,6 +709,32 @@ One entry per step taken. Format exactly:
   `bun fmt` on the five new files clean. Evidence rows `AC7 micro-tests part 2
   (P10)` / `AC7 gate (P10)`, O8 → verified — next: P11 (engines + pi-roam
   floor + public-surface snapshot + changeset).
+- 2026-12-26 21:30 — leg 11 (P11): release surface pinned. `package.json`
+  declares `"engines": { "node": ">=22.19.0" }`; the README's Consuming
+  section carries the `./pi-roam >=26.15.1` floor next to the Node floor
+  (the pi floor line itself is unchanged in Version policy).
+  `test/public-surface.test.ts` re-derives the sorted export names of the
+  four published entrypoints and compares them against the committed
+  `test/public-surface.snapshot.json` — 407 (`./`), 407 (`./core`), 20
+  (`./pi`), 71 (`./pi-roam`), flat per-namespace name lists so unit 15's
+  api-delta can diff them without parsing semantics; the suite also pins
+  that the file lists exactly those four namespaces and that `./`
+  re-exports the whole `./core` namespace. RED first (file absent → 1 pass /
+  3 fail), GREEN after `PI_CORE_UPDATE_SNAPSHOT=1 bun test
+  test/public-surface.test.ts` wrote the surface; a planted `ghostExport`
+  row in the `./pi` list flipped the compare row (reverted), so the pin is
+  load-bearing. Measured gotcha: a test-runner flag cannot carry the update
+  switch — bun strips its own argv and the test file sees only its path, so
+  the switch is the env knob. Fragment
+  `.changesets/2026-12-26-feature-release-surface-pins.md` (type: feature,
+  issue 25, Spanish per the family convention) covers engines + snapshot.
+  Checks: `bun run check` exit 0 — 644 pass / 0 fail, 2501 expect(), 47
+  files, coverage-gate: PASS (lines 60.47%, functions 70.60% vs 38.00%
+  floor), no type errors in 229 files; `bun run tools/doc-sweeps.ts` exit 0
+  (20 rows, `doc-sweeps: PASS`); `bun fmt --check` clean on the four P11
+  files. Evidence rows `AC8 release surface (P11)` / `AC8 gate (P11)`, O9 →
+  verified — next: P12 (threshold move to 0.85/0.85 + test-code share +
+  duration).
 - 2026-12-26 20:35 — leg 6 (P6): wave 3 — the six widget suites merge
   into two: `test/widget-detection.test.ts` (file-kinds registry, filesIn
   walk, per-kind loaders — Vite-free of React and DOM) and
