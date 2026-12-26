@@ -37,7 +37,7 @@ baseline failures of this machine (see "Baseline") — no new failures enter.
 | P3    | Wire-up + corpus        | `package.json` `bench:check` (landed in P2 with the tool so P2 could go green), `.github/workflows/bench.yml` (own workflow, PR + dispatch, strict), corpus gained the deterministic `jsonlSink` section, baseline regenerated (2,775,298 bytes, sha256 `055d6892…`) after the three original sections were verified equal to the previous baseline | `7554bf37`    |
 | P4    | Measurement + revert    | `bench/target-apis.bench.ts`: neither switch eligible (semantics for writer(), byte-identity for Bun.hash); no `BUILD_TARGET` seam (nothing consumes it)                                                                                                                                                                                            | `deaa73f9`    |
 | P5    | Twin-target build       | `scripts/build.ts`: node bundle in `dist/`, bun bundle in `dist-bun/`, declarations via tsc, externals, Bun-API-free node check; `test/manifest-contract.test.ts` host-free tree copies all of `dist/**/*.js`                                                                                                                                       | `caeefc4b`    |
-| P6    | Dual verification       | `bench/snapshot-bundle.ts` + `test/dual-target-bundle.test.ts`: 3 pass (38 expects), both runtimes, shared module state, node bundle Bun-free, snapshot byte-identical to baseline and across targets                                                                                                                                               | `c04f50aa`    |
+| P6    | Dual verification       | `bench/snapshot-bundle.ts` + `test/dual-target-bundle.test.ts`: 3 pass (38 expects), both runtimes, shared module state within a target (M1), node bundle Bun-free, snapshot byte-identical to baseline and across targets                                                                                                                          | `c04f50aa`    |
 | P7    | Publication             | `package.json` export conditions + `files`, `test/publication.test.ts` (5 pass), changeset `2026-12-26-breaking-abd4a8b1.md`                                                                                                                                                                                                                        | `5f0363e3`    |
 | P8    | Local review + report   | this section; no push, no PR                                                                                                                                                                                                                                                                                                                        | (this commit) |
 
@@ -279,12 +279,12 @@ if the release line matters more.
 
 ### Tarball proof (before → after)
 
-|                  | tsc per-file (branch point) | twin bundles                                    |
-| ---------------- | --------------------------- | ----------------------------------------------- |
-| `npm pack` size  | 364,711 bytes               | **309,618 bytes**                               |
-| files in tarball | 169                         | 108 (11 of them `dist-bun/`)                    |
-| JS sources       | `dist/core/*.js` per module | `dist/*.js` chunks + 4 entries, `dist-bun/*.js` |
-| declarations     | `.d.ts` next to every `.js` | 83 `.d.ts` under `dist/` (same tree)            |
+|                  | tsc per-file (branch point) | twin bundles                                                       |
+| ---------------- | --------------------------- | ------------------------------------------------------------------ |
+| `npm pack` size  | 364,711 bytes               | **309,618 bytes** pre-`--keep-names`; **324,475 bytes** final (L1) |
+| files in tarball | 169                         | 108 (11 of them `dist-bun/`)                                       |
+| JS sources       | `dist/core/*.js` per module | `dist/*.js` chunks + 4 entries, `dist-bun/*.js`                    |
+| declarations     | `.d.ts` next to every `.js` | 83 `.d.ts` under `dist/` (same tree)                               |
 
 Real consumer proof (temp project, `npm install <tarball>`, peer packages
 linked from the repo tree the way a pi host provides them):
@@ -311,18 +311,20 @@ Verification at the branch head (bun 1.5.0 macOS arm64, Node v26.7.0; a bun
 - `bun test test/bench-check.test.ts test/dual-target-bundle.test.ts
 test/publication.test.ts test/manifest-contract.test.ts` → 20 pass, 0 fail;
   the same 20 pass under the bun 1.5.1 copy.
-- `bun test` (whole suite) → 406 tests / 42 files, 404 pass, 2 fail — the two
-  pre-existing failures of `origin/main` (see Baseline). The bun 1.5.1 copy
-  fails `widget-page.test.tsx` with the same missing `registerHooks`, so that
-  failure is not a 1.5.0 artifact. No new failure. Suite 5.34 s → 6.38 s
-  (+1.0 s: the new contract 0.26 s, dual-target 0.87 s, publication +0.3 s).
+- `bun test` (whole suite) at this pre-correction head → 406 tests / 42 files,
+  404 pass, 2 fail — the two pre-existing failures of `origin/main` (see
+  Baseline; after the corrections: 411 tests / 43 files, 409 pass, 2 fail,
+  4.55 s — see "Final verification").
 - Typecheck (what `bun run typecheck` is meant to run):
   `tsc -p tsconfig.json --noEmit --jsx react-jsx` → exit 0 on the tree; a
   scratch file with a type error makes it exit 2 (it really checks).
 - Consumer proof from the installed tarball (P7).
-- `bun fmt --check` clean on every file this branch changed.
+- ~~`bun fmt --check` clean on every file this branch changed~~ — **false at
+  this head**: the changeset fragment was unformatted and
+  `bench/snapshot.json` was not formatter-stable. Corrected post-review, see
+  M2 below.
 
-Findings recorded, not fixed here:
+Findings recorded at this head:
 
 1. `bun run typecheck` runs `bun check --incremental --jsx react-jsx`; on bun
    1.5.0 `bun check` resolves the package script named `check` (this repo has
@@ -331,14 +333,13 @@ Findings recorded, not fixed here:
    the two baseline test failures were fixed it would recurse (`check` →
    `bun run typecheck` → `bun check` → `check`). Pre-existing; renaming the
    script is a repo decision.
-2. `test/manifest-contract.test.ts`'s specifier scanner matches `from "x"`
-   with whitespace; minified static imports (`from"typebox"`) are not matched,
-   so in the bundled `dist/` the declared-specifier check now effectively
-   covers dynamic imports (`import("…")`) only. The `src/` scan is unchanged.
-3. `build.ts` runs in three test files (`publication`, `manifest-contract`,
-   `dual-target`); bun test runs files in parallel, so one file's rebuild can
-   `rm -rf dist` while another reads it. Pre-existing pattern between
-   publication and manifest; not changed.
+2. `test/manifest-contract.test.ts`'s specifier scanner matched `from "x"`
+   with whitespace — minified static imports (`from"typebox"`) were not
+   matched. Addressed post-review, see M3.
+3. `build.ts` ran in three test files in parallel (`publication`,
+   `manifest-contract`, `dual-target`), one rebuild removing `dist` under
+   another reader. Addressed post-review, see L3 (four callers now, with a
+   lock and freshness stamp).
 
 ### Files this branch changes that #25 may also touch
 
@@ -347,12 +348,16 @@ Findings recorded, not fixed here:
 - `test/publication.test.ts` — P7 requires the bundle form.
 - `test/manifest-contract.test.ts` — the host-free jiti tree copy (not on
   #25's restriction list).
-- `.gitignore` — `dist-bun` added.
+- `.gitignore` — `dist-bun`, `.build.lock`, `.build-stamp.json` added.
+- `.prettierignore` — new: keeps `bench/snapshot.json` out of the formatter
+  (M2).
+- `src/core/attribution.ts` — one-line fix of the `PACKAGE_IDENTITY()` call
+  (H1); the only `src/` file this branch touches.
 - New files: `tools/snapshot-diff.sh`, `bench/snapshot-corpus.ts`,
   `bench/snapshot-bundle.ts`, `bench/target-apis.bench.ts`,
   `bench/snapshot.json`, `test/bench-check.test.ts`,
-  `test/dual-target-bundle.test.ts`, `.github/workflows/bench.yml`,
-  `.changesets/2026-12-26-breaking-abd4a8b1.md`,
+  `test/dual-target-bundle.test.ts`, `test/bundle-runtime-contract.test.ts`,
+  `.github/workflows/bench.yml`, `.changesets/2026-12-26-breaking-abd4a8b1.md`,
   `docs/features/14-perf-chain-twin-build/SPEC.md`.
 
 Not touched from #25/#27/#28: `bunfig.toml`, `test/helpers/`,
@@ -375,14 +380,23 @@ sweeps, `engines`, `tests.yml`, git hooks, public-surface snapshot,
 3. **Seam**: `src/core/runtime.ts` with `declare const BUILD_TARGET` is not
    committed because no switch consumes it. Commit it unused now so the next
    measured switch is a one-line change, or wait for the switch?
-4. **Changeset type**: the fragment is `breaking` (the issue's `feat!`); the
-   release logic turns that into 2.0.0, against the pi-aligned MAJOR.MINOR
-   (1.11.x) policy in AGENTS.md. Swap to `feature`?
+4. **Changeset type**: left `breaking` as the issue asks. Evidence: nothing
+   in this change breaks consumers (same exported names 407/407/20/71, Node
+   still resolves `dist/`, `exports` gains conditions), and
+   `origin/main` already carries a pending `breaking` fragment
+   (`2026-12-24-breaking-afa699f3.md`, package rename) so both `breaking` and
+   `feature` give v2.0.0 today (`bun run release -- --auto --dry-run`: 26
+   pending fragments, `v1.11.0 -> v2.0.0`). Keep `breaking` or relabel to
+   `feature` for honesty? Neither changes the next version while the rename
+   fragment is pending.
 5. **`bun run typecheck` shadowing** (finding 1): rename the `check` script
    (e.g. `gate`) or invoke the builtin another way?
 6. **Baseline red on `origin/main`**: two tests fail here (widget-page
    `registerHooks`, menu fallback `/var` vs `/private/var`). Do they block
    the PR gate, or are they tracked elsewhere (#28 owns widget-page)?
+7. Questions raised by the post-review corrections: the attribution header
+   behavior and pairing (H1 section), and the Bun + jiti mixed resolution
+   (M1 section).
 
 ## Post-review corrections (independent verification, 2026-12-26)
 
@@ -566,3 +580,68 @@ one built (`dist/` 669.2 KB + `dist-bun/` 301.6 KB), two printed
 `build: up to date`, all exit 0, every entry present, lock removed
 (385 ms total). Suite test: two concurrent builds from the fresh state exit
 0 and report fresh; `test/bundle-runtime-contract.test.ts` 3 pass, 42 expects.
+
+### L4 — changeset type evidence
+
+The fragment stays `breaking` (`.changesets/2026-12-26-breaking-abd4a8b1.md`),
+as the issue asks. Evidence, reproduced on the corrected branch:
+
+- `bun run release -- --auto --dry-run` → `release: 26 pending fragment(s)` /
+  `release: v1.11.0 -> v2.0.0 (auto: inferred from the fragment types)`.
+- `origin/main` alone: 25 pending fragments and `v1.11.0 -> v2.0.0` — the
+  rename fragment `2026-12-24-breaking-afa699f3.md` is already `breaking`
+  there. So switching this fragment to `feature` does **not** change the next
+  version; both labels give 2.0.0 today. (The verifier dry-ran the `feature`
+  swap in a copy and confirmed the same v2.0.0.)
+- Nothing in this branch breaks consumers: same exported names
+  (407/407/20/71), Node still resolves `dist/`, `exports` gains conditions
+  (a superset), deep `./dist/...` subpaths were already blocked by `exports`.
+
+Question for the owner: keep `breaking` (the issue's `feat!`) or relabel to
+`feature` for honesty? Neither changes the next version while the rename
+fragment is pending.
+
+### L5 — report figures that vary by machine
+
+The verifier's numbers differ from the author's only on machine-dependent
+measurements; the committed artifacts match exactly:
+
+- `bun run build` wall: author 0.32 s (tsc per-file) → 0.49 s (twin target);
+  verifier saw declarations 1018 ms / bundles 78 ms on its machine. Same
+  output sizes: `dist/` 836 KB and `dist-bun/` 300 KB by `du -sh` before
+  `--keep-names`; byte sums 665,850 B / 94 files (11 node JS + 83 `.d.ts`) and
+  289,472 B / 11 files. After `--keep-names`: JS 308,605 B (node) / 308,838 B
+  (bun).
+- Tarball bytes and file count, test counts, export counts, expected names:
+  identical on both machines.
+- Report claim corrected: "`bun fmt --check` clean on every file the branch
+  changed" was false (M2). At the corrected head the changeset fragment is
+  formatted and `bench/snapshot.json` is ignored by the formatter.
+
+## Final verification at the corrected head
+
+Run by the author on bun 1.5.0 / macOS arm64, Node v26.7.0 and Node v22.19.0
+(downloaded by the verifier to `/tmp/v26-nodes`, used read-only here):
+
+- `bun test` → **411 tests / 43 files, 409 pass, 2 fail, 1 error**; the two
+  failures are the pre-existing `origin/main` ones (`test/widget-page.test.tsx`
+  `registerHooks`, `core-completion-corrections` `/var` vs `/private/var`).
+  Time 4.55 s (was 6.38 s before the correction; the build freshness stamp
+  removes repeated rebuilds).
+- Real typecheck `node_modules/.bin/tsc -p tsconfig.json --noEmit --jsx
+react-jsx` → exit 0. (`bun run typecheck` is shadowed on bun 1.5.0 by the
+  package `check` script — pre-existing, see P8 findings.)
+- `bun run bench:check` → `snapshot: identical` (2,775,298 bytes).
+- `npm pack` → 324,475 bytes, 108 files (11 `dist-bun/`). Installed into a
+  temp project with peers linked; probe run under **Node v22.19.0**, **Node
+  v26.7.0** and **bun 1.5.0**: node resolves `dist/`, bun resolves
+  `dist-bun/`; exports 407/407/20/71 in all three; `X-Pi-Provider` header and
+  `providerAttributionHeaderValue()` = `pi-provider-core@1.11.0`;
+  `packageVersion()` = `1.11.0`; `activateProfile.name` = `"activateProfile"`,
+  `RequestSizeLimitError.name` / instance name = `"RequestSizeLimitError"`;
+  cross-entry profile activation through `./core` read back from `./` and
+  `./pi` in all three runtimes.
+- Commits: all 15 commits from `origin/main` to the corrected head are
+  authored and committed by
+  `Cristian David Quiroz Salas <73349840+cristian055@users.noreply.github.com>`;
+  no AI stamp in committed files.
