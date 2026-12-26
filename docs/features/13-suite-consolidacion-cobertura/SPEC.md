@@ -435,8 +435,11 @@ One entry per step taken. Format exactly:
   (0 violations), phase-lint PASS 16/16 (fingerprint
   69e4a993c8d9f5780bef387a19f733f4cb1c4cfb1e7dea8f746ac0aec50c07f0),
   unit-lineage plan ok (12 obligations); roadmap row 13 in-progress;
-  relay packet bootstrap next (charter → this SPEC, baton Active) —
-  next: relay check PASS, then dispatch leg 1.
+  relay packet bootstrapped + `relay check` PASS (fingerprint
+  d5ff8cc20cd9adfc; the report-only dispatch-routing notice matches the
+  unit 09/12 precedent) — next: leg 1 dispatched
+  (session 01a2b39a, deepseek-flash cheap tier),
+  conductor awaits leg reports; next leg after P1 = P2.
 
 ## Next
 
