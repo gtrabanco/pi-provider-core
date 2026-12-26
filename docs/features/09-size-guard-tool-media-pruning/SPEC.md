@@ -258,14 +258,14 @@ touches user-attached images.
 
 One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 
-| AC                  | What was run                                                  | Exit / digest                               | Output (≤2 lines)                                                                                                                                                           | Verified-by |
-| ------------------- | ------------------------------------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| RED (P1)            | `bun test test/request-size-guard-tool-media-pruning.test.ts` | exit 1 · 11 pass / 2 fail                   | `(fail) AC9 — the composed defense chain ships a pruned payload …` + `(fail) AC12 — the old qdiv0 phrase still recognizes` — the two P2 gaps the suite was written to drive | leg 1 (P1)  |
-| AC1–AC8, AC10, AC12 | `bun test test/request-size-guard-tool-media-pruning.test.ts` | exit 0 · 13 pass / 0 fail                   | the 8-case pin table + composed-chain case + pruned-bytes measurement + profile-neutrality pins all green                                                                   | leg 2 (P2)  |
-| AC9                 | `bun test test/defense-chain.test.ts`                         | exit 0 · 4 pass / 0 fail                    | `composeDefenseChain` prunes and ships (pruned marker present, no image bytes survive); the both-sanitized-and-pruned order pin holds                                       | leg 2 (P2)  |
-| AC11                | `bun test test/internals-contract.test.ts`                    | exit 0 · 16 pass / 0 fail                   | `size_limit` class maps the profile marker AND the pre-rename phrase; other classes unchanged; `isRequestSizeLimitMessage` contract rows green                              | leg 2 (P2)  |
-| D8 correction (R1)  | `bun test test/request-size-guard-tool-media-pruning.test.ts` | RED exit 1 · 13 pass / 1 fail → GREEN 14 pass / 0 fail | new pin RED on ac616a5e (caption-shaped wire attachment PRUNED), GREEN after `userAttachments()` collects `image_url` urls too                                             | correction leg |
-| AC13                | `bun run check`                                               | exit 0 · 233 pass / 0 fail, typecheck clean | the whole 22-file suite under the ~5 s budget; `bun fmt --check` clean on the unit's 7 files                                                                                | leg 2 (P2)  |
+| AC                  | What was run                                                  | Exit / digest                                          | Output (≤2 lines)                                                                                                                                                           | Verified-by    |
+| ------------------- | ------------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| RED (P1)            | `bun test test/request-size-guard-tool-media-pruning.test.ts` | exit 1 · 11 pass / 2 fail                              | `(fail) AC9 — the composed defense chain ships a pruned payload …` + `(fail) AC12 — the old qdiv0 phrase still recognizes` — the two P2 gaps the suite was written to drive | leg 1 (P1)     |
+| AC1–AC8, AC10, AC12 | `bun test test/request-size-guard-tool-media-pruning.test.ts` | exit 0 · 13 pass / 0 fail                              | the 8-case pin table + composed-chain case + pruned-bytes measurement + profile-neutrality pins all green                                                                   | leg 2 (P2)     |
+| AC9                 | `bun test test/defense-chain.test.ts`                         | exit 0 · 4 pass / 0 fail                               | `composeDefenseChain` prunes and ships (pruned marker present, no image bytes survive); the both-sanitized-and-pruned order pin holds                                       | leg 2 (P2)     |
+| AC11                | `bun test test/internals-contract.test.ts`                    | exit 0 · 16 pass / 0 fail                              | `size_limit` class maps the profile marker AND the pre-rename phrase; other classes unchanged; `isRequestSizeLimitMessage` contract rows green                              | leg 2 (P2)     |
+| D8 correction (R1)  | `bun test test/request-size-guard-tool-media-pruning.test.ts` | RED exit 1 · 13 pass / 1 fail → GREEN 14 pass / 0 fail | new pin RED on ac616a5e (caption-shaped wire attachment PRUNED), GREEN after `userAttachments()` collects `image_url` urls too                                              | correction leg |
+| AC13                | `bun run check`                                               | exit 0 · 233 pass / 0 fail, typecheck clean            | the whole 22-file suite under the ~5 s budget; `bun fmt --check` clean on the unit's 7 files                                                                                | leg 2 (P2)     |
 
 > Evidence is verified, not claimed — a reviewer re-runs it.
 
@@ -370,17 +370,28 @@ One entry per step: `YYYY-MM-DD HH:MM — <what was done> → <commit sha or evi
   on the two touched files → commit (pending) — next: review attempt 2 of max
   3 in a fresh context, then the close-out ladder (push, PR `Closes #1`,
   receipt at head, relay check)
+- 2026-12-26 — review attempt 2 (fresh context, whole result incl. the D8
+  correction, prior decisions carried): D8 re-verified independently at the
+  bytes (reproducer: wire-shaped context → SURVIVES, transcript-shaped
+  evidence → SURVIVES, no-context boundary → PRUNED as pinned) and the gates
+  re-run at b59362c5 (`bun run check` exit 0 · 234 pass / 0 fail, typecheck
+  clean over 161 files, fmt clean, unit-doc validate ok, phase-lint PASS,
+  14/0 on the unit's suite) — 0 findings, Decision REVIEW-PASS at 2 of 3 →
+  commit (pending) — next: close-out ladder (push, PR `Closes #1` with the
+  unit doc as verification record, `/review-change` pass receipt at the PR
+  head, `relay check` PASS, `State: Complete`)
 
 ## Review
 
 **R1** — 2026-12-26 · R · review-change cycle 1 (attempt 1 of max 3) · HEAD
-  ac616a5e5c39d64858f273234bce2e0e7a19a1be (branch
-  `feat/09-size-guard-tool-media-pruning`; base `main` @ 729da299) · axes
-  code, security, verify, perf · design/a11y/brand/seo skipped (library/SDK,
-  no UI surface) · worktree clean at pass time · acceptance artifact: the
-  unit doc's `## Acceptance criteria` (AC1–AC13) · Findings: 1 CRITICAL routed
-  fix-now, confirmed against the bytes and dispositioned in decisions.md D8 ·
-  Decision: **REVIEW-FAIL**.
+ac616a5e5c39d64858f273234bce2e0e7a19a1be (branch
+`feat/09-size-guard-tool-media-pruning`; base `main` @ 729da299) · axes
+code, security, verify, perf · design/a11y/brand/seo skipped (library/SDK,
+no UI surface) · worktree clean at pass time · acceptance artifact: the
+unit doc's `## Acceptance criteria` (AC1–AC13) · Findings: 1 CRITICAL routed
+fix-now, confirmed against the bytes and dispositioned in decisions.md D8 ·
+Decision: **REVIEW-FAIL**.
+
 - **G2** — 2026-12-26 · G · GATE-RAN | correction leg (post-D8-fix working
   tree) | `bun run check` | exit 0 — 234 pass / 0 fail across 22 files (657
   expect() calls, incl. the new D8 pin); `✓ No type errors in 161 files`;
@@ -426,14 +437,40 @@ in 161 files`; `bun fmt --check` flags only the 3 pre-existing docs files
   `phase-lint` → PASS, P1/P2/P3 6/6. The gate is green at the reviewed head —
   which is not a claim of the ACs: the suite is green while AC2's protection
   claim is refuted by the walks above (same pattern as unit 08's R1/V1).
+- **R2** — 2026-12-26 · R · review-change cycle 2 (attempt 2 of max 3, fresh
+  context) · HEAD b59362c5 (branch `feat/09-size-guard-tool-media-pruning`;
+  base `main` @ 729da299) · axes code, security, verify, perf ·
+  design/a11y/brand/seo skipped (library/SDK, no UI surface) · acceptance
+  artifact: the unit doc's `## Acceptance criteria` (AC1–AC13) · focus: the
+  whole relay result incl. the D8 correction; prior decisions D1–D7 carried
+  forward, D8 verified as applied (disposition "applied" at the bytes) ·
+  independent verification: the D8 reproducer re-run (wire-shaped context →
+  image SURVIVES; transcript-shaped evidence → SURVIVES; no-context boundary
+  → PRUNED, exactly the pinned boundary); the fix matches the finding both
+  ways — `userAttachments()` now collects transcript `image` data
+  (canonicalized to the data-URL form) AND context `image_url` urls, the
+  exact shapes the wire prune compares, and the guard's context is the
+  caller's transcript so both evidence shapes occur; the AC2 pin covers the
+  wire shape R1 showed unprotected and is RED-first (correction row) · gate
+  re-run at the reviewed head (G3) · scope walk over the branch delta
+  (check typecheck 161 files clean, additive `size_limit` union + row pair,
+  chained-hook return fix pinned by AC9, no vendor literal, under-limit
+  reference identity pinned) — 0 in-scope findings · Decision:
+  **REVIEW-PASS**.
+- **G3** — 2026-12-26 · G · GATE-RAN | HEAD b59362c5 | `bun run check` | exit
+  0 — 234 pass / 0 fail across 22 files (657 expect() calls, incl. the D8
+  pin); `✓ No type errors in 161 files`; `bun fmt --check` clean on the
+  unit's touched files; `unit-doc 09-… validate` → `{"ok": true}`;
+  `phase-lint` → PASS (P1/P2/P3 6/6); `bun
+test test/request-size-guard-tool-media-pruning.test.ts` exit 0 (14 pass ·
+  0 fail).
 
 ## Next
 
-Review attempt 2 of max 3 (budget: 1 of 3 spent) in a fresh context over the
-whole relay result incl. the D8 correction, then — on PASS — the close-out
-ladder: push the branch, open the PR with `Closes #1` and the unit doc as
-verification record, post the `/review-change` receipt at the PR head, record
-`Review: receipt current at <40-hex>[ · pr <url>]`, run
+Close-out ladder (R2 REVIEW-PASS at b59362c5): commit this review record, push
+the branch, open the PR with `Closes #1` and the unit doc as verification
+record, post the `/review-change` pass receipt at the PR head, record
+`Review: receipt current at <40-hex> · pr <url>` in the relay baton, run
 `agentic-workflow relay check 09-size-guard-tool-media-pruning` to PASS, then
 `State: Complete`.
 
