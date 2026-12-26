@@ -91,7 +91,17 @@ describe("AC9e the agent-facing prompt section", () => {
 
 describe("AC9f the AnswerFoot componentOf slot", () => {
   test("the slot entry is one componentOf contribution for the AnswerFoot token", () => {
-    const entry = footMod.answerFootEntry?.();
+    const calls: { token: unknown; options: unknown }[] = [];
+    const componentOf = (
+      token: unknown,
+      component: unknown,
+      options: unknown,
+    ) => {
+      calls.push({ token, options });
+      return { token, component, ...(options as object) };
+    };
+    const entry = footMod.answerFootEntry?.(componentOf as never);
+    expect(calls.length).toBe(1);
     expect(entry?.token?.name).toBe("answer-foot");
     expect(typeof entry?.component).toBe("function");
     expect(entry?.replaces).toBe(true);
@@ -112,7 +122,16 @@ describe("AC9f the AnswerFoot componentOf slot", () => {
         quoteButton: null,
         timeNode: null,
         BuiltIn,
-        theme: undefined,
+        theme: {
+          gap: "0.75em",
+          radius: "8px",
+          surface: "#f6f6f6",
+          border: "1px solid #d0d0d0",
+          text: "#111111",
+          muted: "#666666",
+          controlHeight: "2rem",
+          maxPreviewChars: 1200,
+        },
         media: [
           {
             kind: "image",
@@ -142,6 +161,7 @@ describe("AC9f the AnswerFoot componentOf slot", () => {
       }) as Parameters<typeof renderToStaticMarkup>[0],
     );
     expect(markup).toContain("built-in-foot");
-    expect(markup).not.toContain("data-widget");
+    expect(markup).not.toContain("<img");
+    expect(markup).not.toContain("<audio");
   });
 });

@@ -176,3 +176,16 @@ export {
   type WidgetGalleryItem,
   type WidgetRenderProps,
 } from "./widget-gallery.ts";
+export {
+  loadAnswerFoot,
+  type AnswerFootEntry,
+  type AnswerFootModule,
+  type AnswerFootProps,
+  type AnswerFootToken,
+  type ComponentOf,
+} from "./widget-contract.ts";
+export {
+  widgetPromptSection,
+  type WidgetPromptOptions,
+  type WidgetPromptSection,
+} from "./prompt-section.ts";
