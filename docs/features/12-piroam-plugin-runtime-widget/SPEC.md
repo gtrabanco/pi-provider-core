@@ -354,6 +354,13 @@ reviewer re-runs it.
 | RED (P17) | `bun test test/widget-loads.test.ts` | exit 1 · 0 pass / 1 error | `Cannot find module '../src/pi-roam/load.ts'` — the suite was written to drive the missing per-kind loaders | leg 11 (P17) |
 | AC9b | `bun test test/widget-loads.test.ts` | exit 0 · 14 pass / 0 fail · 35 expect() calls | `MAX_WIDGET_BYTES` is exactly 25 MiB; a file past the cap is refused before any download and answers `{ kind: "oversized" }` (never `undefined`), a file exactly at the cap loads; an aborted load and an image that fails to decode each revoke the URL they created exactly once, a pre-aborted signal creates no URL and calls no `info`, a directory / refused download / non-ok response leaves no URL behind; audio and video answer the object URL + filename + alt (the base name when no alt), an image its decoded natural size; the module touches no DOM global and names no `@earendil-works` specifier | leg 11 (P18) |
 | AC9b gate | `bun run check` | exit 0 · 355 pass / 0 fail · no type errors in 196 files | `bun run build` emits 8 entry points (`dist/pi-roam/load.js`); `test/manifest-contract.test.ts` unchanged and green; `bun fmt --check` clean on the touched source/suite files; `rg "document\.|window\." src/pi-roam/load.ts` → 0; changeset fragment `.changesets/2026-12-26-feature-piroam-widget-loaders.md` | leg 11 (P18) |
+| RED (P19) | `bun test test/widget-renderers.test.tsx` | exit 1 · 0 pass / 1 error | `Cannot find module '../src/pi-roam/gallery.tsx'` — the suite was written to drive the missing renderers + theme slot | leg 12 (P19) |
+| AC9c | `bun test test/widget-renderers.test.tsx` | exit 0 · 12 pass / 0 fail · 61 expect() calls | one renderer per kind: `<img>` with alt + natural size, `<audio controls preload="metadata">` with its a11y name, `<video controls preload="metadata" playsInline>`, the pdf/document/archive/unknown `FileCard` with Open/Download actions, the `FileCardMedia` bounded text preview, the `oversized` card that says "too large to preview (40.0 MiB)" (never disappears), and nothing for an undrawable item; `./pi-roam` exports the lazy door (`loadWidgetGallery`) and no React component | leg 12 (P20) |
+| AC9d | `bun test test/widget-renderers.test.tsx` | exit 0 · 12 pass / 0 fail (same file) | `DEFAULT_WIDGET_THEME` is neutral (gap/radius/surface/border/text/muted/controlHeight/maxPreviewChars) and names no provider; `widgetTheme({surface, gap})` keeps the rest, `widgetTheme({})` equals the default, and the override lands in the card's markup; `maxPreviewChars` bounds the text preview | leg 12 (P20) |
+| RED (P19b) | `bun test test/widget-contract.test.tsx` | exit 1 · 0 pass / 1 error | `Cannot find module '../src/pi-roam/prompt-section.ts'` — the suite was written to drive the missing prompt section + AnswerFoot slot | leg 12 (P19b) |
+| AC9e | `bun test test/widget-contract.test.tsx` | exit 0 · 4 pass / 0 fail · 12 expect() calls | `widgetPromptSection()` answers key `widget_artifacts` and text teaching the artifact convention (both markdown forms, local paths, svg/html stay text, the 25 MiB cap); it is provider-parametric (`providerName: "Acme"` renders Acme, no NaN) and `extensionExamples` overrides the examples without rewriting the rules | leg 12 (P20) |
+| AC9f | `bun test test/widget-contract.test.tsx test/widget-page.test.tsx` | exit 0 · 12 pass / 0 fail · 42 expect() calls | one `componentOf` contribution for the `AnswerFoot` token (`answerFootEntry(componentOf)` calls it once with `{ replaces: true }` and token name `answer-foot`); the foot draws the media then the built-in row; a media-less answer still draws the built-in; the page suite loads through `/v1/testing/page` (window + document present), draws all six kinds from one gallery mount, and pins each kind's markup and a11y attributes | leg 12 (P20) |
+| AC9 gate | `bun run check` | exit 0 · 379 pass / 0 fail · no type errors in 211 files | `bun run build` emits 8 entry points (`dist/pi-roam/gallery.js`, `theme.js`, `prompt-section.js`); `test/manifest-contract.test.ts` 8/8 green (the host-free jiti probe holds with `react` absent — the namespace reaches the renderers through `loadWidgetGallery`/`loadAnswerFoot`); `react` is an optional peer + devDep, `@testing-library/*` + `jsdom` are dev-only; `tsc` runs with `--jsx react-jsx` and `tsconfig.build.json` emits `.tsx`; `bun fmt --check` clean on the touched files | leg 12 (P20) |
 
 ### Triaged steps
 
@@ -566,6 +573,38 @@ check` 257 pass / 0 fail, 0 type errors in 168 files; changeset fragment
   failure. Suite 14/14; `bun run check` 355 pass / 0 fail, 0 type errors in
   196 files; `bun run build` 8 entry points; changeset fragment
   `.changesets/2026-12-26-feature-piroam-widget-loaders.md` — next: P19/P20.
+
+- 2026-12-26 23:55 — P19/P20 widget renderers + theme slot (AC9c/AC9d) and the
+  agent-facing contract (AC9e/AC9f): RED-first
+  `test/widget-renderers.test.tsx` (12 pins: one renderer per kind — `<img>`
+  with alt + natural size, `<audio controls preload="metadata">`, `<video
+  controls preload="metadata" playsInline>`, the pdf/document/archive/unknown
+  `FileCard` with Open/Download, the `FileCardMedia` bounded text preview, the
+  `oversized` card that never disappears — plus the neutral theme slot
+  `DEFAULT_WIDGET_THEME`/`widgetTheme(overrides)` and the `./pi-roam` lazy-door
+  shield) observed failing on the missing modules (commit d193921b);
+  RED-first `test/widget-contract.test.tsx` (7 pins: `widgetPromptSection()`
+  key `widget_artifacts` + the artifact rules, provider-parametric and
+  example-overridable; `answerFootEntry(componentOf)` = one `componentOf`
+  contribution for the `answer-foot` token with `{ replaces: true }`, the foot
+  drawing media then `BuiltIn`) observed failing on the missing modules (commit
+  d0c21a21). Implementation (commit b0552e89): `src/pi-roam/theme.ts`
+  (`WidgetTheme`, `DEFAULT_WIDGET_THEME`, `widgetTheme`),
+  `src/pi-roam/gallery.tsx` (`FileCard`/`FileCardMedia`/`renderFile`/
+  `WidgetGallery`), `src/pi-roam/prompt-section.ts`,
+  `src/pi-roam/answer-foot.tsx` (`WidgetAnswerFoot`/`answerFootEntry`), and the
+  two lazy doors `src/pi-roam/widget-gallery.ts` + `widget-contract.ts` so
+  importing `./pi-roam` resolves no `react` (the host-free jiti probe holds
+  with react absent). `react` enters as an OPTIONAL peer (+ devDep for types and
+  `react-dom/server`); `jsdom`/`@testing-library/{dom,user-event}` are dev-only
+  for the `/v1/testing/page` suite `test/widget-page.test.tsx`. The typecheck
+  now runs `bun check --incremental --jsx react-jsx` and
+  `tsconfig.build.json` emits `src/**/*.tsx`. Suite 24/24 across the three new
+  files; `bun run check` 379 pass / 0 fail, 0 type errors in 211 files;
+  `bun run build` 8 entry points; `bun fmt --check` clean on the touched files
+  (seven pre-existing docs files drift untouched). Record: SPEC evidence rows
+  (RED P19, AC9c, AC9d, RED P19b, AC9e, AC9f, AC9 gate) — next: AC8 catalog
+  tooling or AC10 (P21 vendor sweep + P22 close-out).
 
 ## Next
 
