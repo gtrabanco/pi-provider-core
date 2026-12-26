@@ -802,3 +802,59 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Summary:** Relay 13-suite-consolidacion-cobertura leg 5 (P5 / AC4, commit ccb0f099): wave 2 — the four documentary vendor-sweeps left bun test into tools/doc-sweeps.ts (new, 20 rows carrying every retired assertion with its tolerances: core-vendor-marks, profile-identity-sweep textual rows, unit-12-closeout, manifest-contract textual pins); test/core-vendor-marks.test.ts and test/unit-12-closeout.test.ts removed, manifest-contract keeps 5 behavioral rows, profile.test.ts its 22, and pi-roam-vendor-freedom's seam row reads the script's SEAM_FILES. Suite 431→412 pass / 1889→1755 expect / 41→39 files, test lines 10,665→10,339; bun run check green four times (coverage-gate PASS at 38.76% lines / 51.43% functions vs the 0.38 floor), bun run tools/doc-sweeps.ts PASS, phase-lint PASS 16/16, O5 verified; baton refreshed to legs 5→6 and leg 6 dispatched. Note: after leg 5's dispatch the leg-6 session already advanced P6–P10 (commits through 4ea7bc12 P10 evidence) — this turn's own work is leg 5 only.
 - **Decisions:** Placed the documentary script in tools/ rather than scripts/ — scripts/ is the published build/release tooling, tools/ is repo-only documentary surface that never enters the npm tarball. The script is not wired into package.json or bun run check on purpose: the CI step (P14) and the close-out (P16) invoke it by path, so check stays the coverage verdict. Kept the four retired suites' peer-cross-references coherent (pi-roam-vendor-freedom reads the script instead of the deleted suite) so no dangling test-file reference remains. P5's changes touch no src/ code, so no changeset fragment is warranted.
 - **Next:** Leg 6 (session 01a2b3f0 at dispatch) owns P6 per the baton — wave 3 widget merge (six widget suites → two, DOM vs non-DOM, duration pair against P5's 39-file baseline) — but its session has already landed P6–P10 (commits 22922a07…4ea7bc12); remaining: P11 (engines+floor+snapshot), P12 (threshold move to 0.85/0.85 via DEFAULT_THRESHOLD in scripts/coverage-gate.ts), P13 (pre-push hook), P14 (tests.yml wiring doc-sweeps into CI), P15 (adoption checklist), P16 (coherence review + close-out ladder: push, PR 'Closes #25', review-change receipt current at head, relay check PASS) before State: Complete in .agentic-workflow/relays/13-suite-consolidacion-cobertura/status.md.
+
+## 2026-12-26T21:19:31Z — feat/13-suite-consolidacion-cobertura — narrative
+- **Commits:** 24 (`4423b3c2…4ea7bc12`)
+- **Files:** 41 files
+- **Summary:** This session carried relay legs 4–10 of unit 13 (`closes #25`)
+  through P4→P10: wave 1 merged the three profile/parity suites into one file
+  (22 tests / 37 expect() reconciled, duration pair no-regression), wave 2
+  retired the four textual vendor-sweeps into `tools/doc-sweeps.ts`, wave 3
+  merged the six widget suites into two (DOM isolated), P7 landed the
+  RED-first `test/dummy-provider/` package on the P3 helpers, P8 the failure
+  taxonomy (400 → admission+policy, hung stream → idle-watchdog, oversize →
+  cold-jump-retry), and P9–P10 the nine behavioral micro-test suites with
+  declared error taxonomies. `bun run check` green at every phase boundary;
+  the coverage gate still at the 0.38 floor moving up at P12.
+- **Decisions:** Profile fixtures stayed literal (not `dummyProfile()`) —
+  they pin provider env semantics byte-for-byte, so the helper would change
+  what is asserted; the documentary sweeps became script-owned (any later
+  phase touching changesets/README/peer ranges re-runs `tools/doc-sweeps.ts`,
+  not `bun test`); the dummy package builds only on `test/helpers/` fixtures
+  (AC2, no re-declared fixtures).
+- **Next:** Leg 11 (fresh session) owns P11 — `engines.node >= 22.19.0`, the
+  README pi-roam floor (≥26.15.1), the public-surface snapshot JSON + its
+  re-deriving test, and the changeset fragment; then P12 (threshold →
+  0.85/0.85 via `DEFAULT_THRESHOLD` in `scripts/coverage-gate.ts`), P13–P15
+  (hook, tests.yml, adoption checklist) and the coherence-review close-out
+  ladder (push, PR `Closes #25`, receipt, relay check PASS).
+
+## 2026-12-26T21:19:29Z — feat/13-suite-consolidacion-cobertura — narrative
+- **Commits:** 24 (`4423b3c2…4ea7bc12`)
+- **Files:** 41 files
+- **Summary:** Relay ladder advanced 10 phases in one stretch (this session
+  ran leg 3 = P3; legs 4–10 continued through the dispatched successors):
+  P3 shared fixture builders; P4 wave-1 merge (profile +
+  profile-identity-sweep + provider-parity); P5 wave-2 documentary sweeps to
+  `tools/doc-sweeps.ts`; P6 wave-3 widget merge 6→2; P7–P8 dummy-provider
+  package (fixtures + composed e2e + the failure taxonomy) over an injected
+  fetch; P9–P10 behavioral micro-tests for the hollow modules (admission,
+  policy, stream-idle-guard, context-ceiling-guard, cold-jump-retry,
+  feedback-flow, api-key, approvals, operations). Suite grew 419 → 640 pass
+  with coverage lifting from 38.74% lines / 51.43% functions to 60.47% /
+  70.60% against the 0.38 floor; SPEC O1–O8 all verified, evidence rows
+  through P10 written.
+- **Decisions:** P3 helpers stay vendor-free with the dummyProfile quartet
+  coupling pinned by contract test; P5 places the documentary script in
+  `tools/` (repo-only surface, not in the npm tarball) and deliberately
+  unwired from `package.json` (P14's CI and the close-out call it by path);
+  P7's `withDummyProvider().dispose()` restores profile + catalog adapter —
+  a suite that builds a provider must dispose it; P9/P10 suites declare their
+  chain paths and error taxonomy in-suite. Status.md carries the measured
+  facts (idle-guard timer semantics, admission 429 taxonomy) for P11+ legs.
+- **Next:** Leg 11 (P11 per the phase list): `engines.node >= 22.19.0`,
+  README pi-roam ≥26.15.1 floor line, public-surface snapshot JSON + its
+  re-deriving test, changeset fragment. Then P12 (threshold → 0.85/0.85 via
+  `DEFAULT_THRESHOLD` in `scripts/coverage-gate.ts`), P13–P15 (hook, CI,
+  checklist), and the leg-17 coherence-review close-out ladder (push, PR
+  `Closes #25`, review-change receipt, relay check PASS).
