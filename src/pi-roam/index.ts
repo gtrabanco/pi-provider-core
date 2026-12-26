@@ -25,3 +25,12 @@ export {
   type RoamPluginMaker,
   type RoamProviderPluginKit,
 } from "./plugin-kit.ts";
+export {
+  defineRoamWorkerFacet,
+  requestComposition,
+  workerHarnessPart,
+  type RoamWorkerDeclarations,
+  type WorkerHarnessDeclarations,
+  type WorkerHarnessPart,
+  type WorkerPromptSection,
+} from "./worker-facet.ts";

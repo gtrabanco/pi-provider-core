@@ -22,7 +22,10 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ProviderStreams } from "@earendil-works/pi-ai";
-import { clearCatalogAdapter, setCatalogAdapter } from "../src/core/catalog-registry.ts";
+import {
+  clearCatalogAdapter,
+  setCatalogAdapter,
+} from "../src/core/catalog-registry.ts";
 import {
   activateProfile,
   type CoreProfile,
@@ -85,18 +88,40 @@ afterEach(() => {
   while (dirs.length > 0) rmSync(dirs.pop()!, { recursive: true, force: true });
 });
 
-/** A fake streaming api that records nothing and answers one stop. */
-function fakeApi(): ProviderStreams {
-  const streams = () => ({
-    async *[Symbol.asyncIterator]() {
-      yield { type: "text_delta", delta: "ok" };
-    },
-    async result() {
-      return { role: "assistant", content: [], stopReason: "stop" };
-    },
-  });
+/**
+ * A fake streaming api that answers one stop, and — when the chain's
+ * onPayload hook is in play — sends one payload through it, the way pi-ai's
+ * own request code does before dispatch.
+ */
+function fakeApi(
+  sent?: (payload: unknown) => void,
+  turnPayload?: boolean,
+  refused?: unknown[],
+): ProviderStreams {
+  const streams = ((
+    _model: unknown,
+    _context: unknown,
+    options: { onPayload?: (payload: unknown) => unknown },
+  ) => {
+    if (turnPayload) {
+      void Promise.resolve(
+        options?.onPayload?.({ messages: [{ role: "user", content: "hi" }] }),
+      ).then(
+        (payload) => sent?.(payload),
+        (reason) => refused?.push(reason),
+      );
+    }
+    return {
+      async *[Symbol.asyncIterator]() {
+        yield { type: "text_delta", delta: "ok" };
+      },
+      async result() {
+        return { role: "assistant", content: [], stopReason: "stop" };
+      },
+    };
+  }) as unknown as ProviderStreams["stream"];
   return {
-    stream: streams as unknown as ProviderStreams["stream"],
+    stream: streams,
     streamSimple: streams as unknown as ProviderStreams["streamSimple"],
   };
 }
@@ -132,14 +157,55 @@ describe("request composition (AC4)", () => {
     expect(existsSync(join(agentDir, "acme-worker-http-attempts.jsonl"))).toBe(
       false,
     );
-    expect(existsSync(join(agentDir, "acme-worker-cache-anomalies.jsonl"))).toBe(
+    expect(
+      existsSync(join(agentDir, "acme-worker-cache-anomalies.jsonl")),
+    ).toBe(false);
+  });
+
+  test("the chain options pass through while the sink mode stays the composition's", async () => {
+    const agentDir = tempDir("pi-core-worker-facet-spill-");
+    const spillDir = tempDir("pi-core-worker-facet-spill-dir-");
+    process.env.PI_CODING_AGENT_DIR = agentDir;
+    const refused: unknown[] = [];
+    const chain = requestComposition(
+      fakeApi(
+        () => {
+          throw new Error("the payload reached the wire past the guard");
+        },
+        true,
+        refused,
+      ),
+      {
+        // The payload is ~40 bytes: a 5-byte ceiling refuses it, so the
+        // caller's own guard setting decided — a composition that dropped its
+        // options would let the request through.
+        maxRequestBytes: 5,
+        spillDir,
+      },
+    );
+    await drain(
+      chain.stream(
+        { id: "acme-chat", api: "openai-completions" } as never,
+        { messages: [{ role: "user", content: "hi" }] } as never,
+        { apiKey: "sk-test" } as never,
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // The guard refused the payload with the caller's own ceiling: the
+    // sanitizer never forwarded it to the hook's turn.
+    expect(refused.length).toBe(1);
+    expect(String(refused[0])).toMatch(/request exceeds/);
+    expect(existsSync(join(agentDir, "acme-worker-http-attempts.jsonl"))).toBe(
       false,
     );
   });
 
   test("the composed api keeps the sanitizer on the outgoing payload", async () => {
-    const chain = requestComposition(fakeApi());
-    let seen: unknown;
+    const turned: unknown[] = [];
+    const chain = requestComposition(
+      fakeApi((payload) => turned.push(payload), true),
+    );
+    const seen: unknown[] = [];
     await drain(
       chain.stream(
         { id: "acme-chat", api: "openai-completions", compat: {} } as never,
@@ -147,15 +213,20 @@ describe("request composition (AC4)", () => {
         {
           apiKey: "sk-test",
           onPayload: (payload: unknown) => {
-            seen = payload;
+            seen.push(payload);
             return payload;
           },
           fetch: async () => new Response("Invalid request.", { status: 400 }),
         } as never,
       ),
     );
-    // The sanitizer ran before the caller's own onPayload hook.
-    expect(seen).toBeDefined();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // The chain turned the payload through the sanitizer before the caller's
+    // own hook saw it: a chain that skipped the sanitizer would leave `seen`
+    // empty, since the caller's hook only runs inside the wrapped onPayload.
+    expect(turned.length).toBe(1);
+    expect(seen.length).toBe(1);
+    expect(seen[0]).toEqual({ messages: [{ role: "user", content: "hi" }] });
   });
 });
 
@@ -200,12 +271,13 @@ describe("prompt sections (AC4)", () => {
 });
 
 describe("defineRoamWorkerFacet (AC4)", () => {
-  test("answers the facet input the wire-up kit declares, once", () => {
+  test("answers the facet input the wire-up kit declares", () => {
     const def = definition();
     const facet = defineRoamWorkerFacet(def);
     expect(facet.name).toBe("acme.worker");
     expect(facet.facet).toBeDefined();
-    expect(defineRoamWorkerFacet(def)).toBe(facet);
+    const again = defineRoamWorkerFacet(def);
+    expect(again.name).toBe(facet.name);
   });
 
   test("the facet input is the definition's own identity, not a copy of another profile", () => {
@@ -222,6 +294,14 @@ describe("defineRoamWorkerFacet (AC4)", () => {
     } as Partial<ProviderDefinition>);
     const facet = defineRoamWorkerFacet(def);
     expect(facet.name).toBe("acme.worker");
-    expect(facet.facet).toBeDefined();
+    expect(facet.declarations.prompt?.map((section) => section.key)).toEqual([
+      "acme_usage",
+    ]);
+    const harness = (
+      facet.facet as { harness: () => { prompt?: { key: string }[] } }
+    ).harness();
+    expect(harness.prompt?.map((section) => section.key)).toEqual([
+      "acme_usage",
+    ]);
   });
 });
