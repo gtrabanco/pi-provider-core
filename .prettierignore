@@ -1,0 +1,6 @@
+# Golden-output snapshot fixture (issue #26): bench/snapshot-corpus.ts generates
+# these exact bytes (JSON.stringify with 1-space indent, no trailing newline)
+# and tools/snapshot-diff.sh compares the regenerated output byte-for-byte.
+# Formatting the committed baseline would break `bun run bench:check`, so the
+# formatter (which reads this file) must leave it alone.
+bench/snapshot.json
