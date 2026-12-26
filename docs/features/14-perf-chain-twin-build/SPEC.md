@@ -38,7 +38,7 @@ baseline failures of this machine (see "Baseline") — no new failures enter.
 | P4    | Measurement + revert    | `bench/target-apis.bench.ts`: neither switch eligible (semantics for writer(), byte-identity for Bun.hash); no `BUILD_TARGET` seam (nothing consumes it)                                                                                                                                                                                            | `deaa73f9`    |
 | P5    | Twin-target build       | `scripts/build.ts`: node bundle in `dist/`, bun bundle in `dist-bun/`, declarations via tsc, externals, Bun-API-free node check; `test/manifest-contract.test.ts` host-free tree copies all of `dist/**/*.js`                                                                                                                                       | `caeefc4b`    |
 | P6    | Dual verification       | `bench/snapshot-bundle.ts` + `test/dual-target-bundle.test.ts`: 3 pass (38 expects), both runtimes, shared module state within a target (M1), node bundle Bun-free, snapshot byte-identical to baseline and across targets                                                                                                                          | `c04f50aa`    |
-| P7    | Publication             | `package.json` export conditions + `files`, `test/publication.test.ts` (5 pass), changeset `2026-12-26-breaking-abd4a8b1.md`                                                                                                                                                                                                                        | `5f0363e3`    |
+| P7    | Publication             | `package.json` export conditions + `files`, `test/publication.test.ts` (5 pass), changeset `2026-12-26-perf-abd4a8b1.md` (filed as `breaking`; relabeled `perf` by owner decision, see L4)                                                                                                                                                          | `5f0363e3`    |
 | P8    | Local review + report   | this section; no push, no PR                                                                                                                                                                                                                                                                                                                        | (this commit) |
 
 ## Baseline (before this branch)
@@ -269,13 +269,14 @@ consumer path) and lands in `dist/`, a Bun process resolves all four through
 `dist-bun/`, and consumer-strict tsc over the shipped declarations reports
 zero errors.
 
-Changeset: `.changesets/2026-12-26-breaking-abd4a8b1.md` (`type: breaking`,
-issue 26) — the published artifact changes (twin bundles + export
-conditions). Open question for the owner: `breaking` makes the next release
-2.0.0, while AGENTS.md keeps MAJOR aligned with the pi line (1.11.x); the
-issue asked for `feat!` and this repo's fragment grammar has no `feat!`, only
-`breaking`. Left as `breaking` per the issue text; easy to swap to `feature`
-if the release line matters more.
+Changeset: `.changesets/2026-12-26-perf-abd4a8b1.md` (`type: perf`, issue 26)
+— the published artifact changes (twin bundles + export conditions). History:
+the issue asked for `feat!`, the repo's fragment grammar has no `feat!`, and
+the fragment first landed as `breaking` pending the owner. Owner decision
+(2026-12-26, after PR #29): no provider release has shipped yet, so the
+fragment is `perf` — the release stays on the PATCH cadence. Nothing in this
+branch breaks consumers (same exported names 407/407/20/71, Node still
+resolves `dist/`, `exports` gains conditions, a superset).
 
 ### Tarball proof (before → after)
 
@@ -357,7 +358,7 @@ Findings recorded at this head:
   `bench/snapshot-bundle.ts`, `bench/target-apis.bench.ts`,
   `bench/snapshot.json`, `test/bench-check.test.ts`,
   `test/dual-target-bundle.test.ts`, `test/bundle-runtime-contract.test.ts`,
-  `.github/workflows/bench.yml`, `.changesets/2026-12-26-breaking-abd4a8b1.md`,
+  `.github/workflows/bench.yml`, `.changesets/2026-12-26-perf-abd4a8b1.md`,
   `docs/features/14-perf-chain-twin-build/SPEC.md`.
 
 Not touched from #25/#27/#28: `bunfig.toml`, `test/helpers/`,
@@ -380,15 +381,14 @@ sweeps, `engines`, `tests.yml`, git hooks, public-surface snapshot,
 3. **Seam**: `src/core/runtime.ts` with `declare const BUILD_TARGET` is not
    committed because no switch consumes it. Commit it unused now so the next
    measured switch is a one-line change, or wait for the switch?
-4. **Changeset type**: left `breaking` as the issue asks. Evidence: nothing
-   in this change breaks consumers (same exported names 407/407/20/71, Node
-   still resolves `dist/`, `exports` gains conditions), and
-   `origin/main` already carries a pending `breaking` fragment
-   (`2026-12-24-breaking-afa699f3.md`, package rename) so both `breaking` and
-   `feature` give v2.0.0 today (`bun run release -- --auto --dry-run`: 26
-   pending fragments, `v1.11.0 -> v2.0.0`). Keep `breaking` or relabel to
-   `feature` for honesty? Neither changes the next version while the rename
-   fragment is pending.
+4. **Changeset type**: RESOLVED by the owner (2026-12-26): relabeled to
+   `perf` — no provider release has shipped yet, and nothing here breaks
+   consumers (same exported names 407/407/20/71, Node still resolves `dist/`,
+   `exports` gains conditions). Evidence retained: the repo's fragment
+   grammar has no `patch` type (feature, fix, perf, refactor, docs,
+   breaking); any type other than `breaking`/`feature` yields the PATCH bump
+   under `--auto`, and the default release mode is PATCH regardless of
+   fragment types.
 5. **`bun run typecheck` shadowing** (finding 1): rename the `check` script
    (e.g. `gate`) or invoke the builtin another way?
 6. **Baseline red on `origin/main`**: two tests fail here (widget-page
@@ -583,8 +583,9 @@ one built (`dist/` 669.2 KB + `dist-bun/` 301.6 KB), two printed
 
 ### L4 — changeset type evidence
 
-The fragment stays `breaking` (`.changesets/2026-12-26-breaking-abd4a8b1.md`),
-as the issue asks. Evidence, reproduced on the corrected branch:
+The fragment landed as `breaking` (filed at commit `5f0363e3` as
+`.changesets/2026-12-26-breaking-abd4a8b1.md`) pending the owner; evidence,
+reproduced on the corrected branch:
 
 - `bun run release -- --auto --dry-run` → `release: 26 pending fragment(s)` /
   `release: v1.11.0 -> v2.0.0 (auto: inferred from the fragment types)`.
@@ -597,9 +598,11 @@ as the issue asks. Evidence, reproduced on the corrected branch:
   (407/407/20/71), Node still resolves `dist/`, `exports` gains conditions
   (a superset), deep `./dist/...` subpaths were already blocked by `exports`.
 
-Question for the owner: keep `breaking` (the issue's `feat!`) or relabel to
-`feature` for honesty? Neither changes the next version while the rename
-fragment is pending.
+Owner decision (2026-12-26): relabel to `perf` — no provider version has
+been released from any of these branches yet, so the unit takes the PATCH
+cadence. The fragment is now
+`.changesets/2026-12-26-perf-abd4a8b1.md`; the `breaking` label never
+shipped in a release.
 
 ### L5 — report figures that vary by machine
 
