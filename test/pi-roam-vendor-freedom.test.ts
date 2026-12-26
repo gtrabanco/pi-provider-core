@@ -107,6 +107,14 @@ describe("vendor freedom (AC10)", () => {
     expect(offenders(ROAM_DIR, roamFiles(), ROAM_SEAM_FILES)).toEqual([]);
   });
 
+  test("src/core has no provider usage table, quota row or model mark", () => {
+    for (const file of sources(CORE_DIR, "*.ts")) {
+      const source = readFileSync(join(CORE_DIR, file), "utf8");
+      expect(source).not.toContain("MODEL_QUOTAS");
+      expect(source).not.toMatch(/deepseek|DeepSeek|mimo|MiMo/);
+    }
+  });
+
   test("src/core names no provider image-model row", () => {
     for (const file of sources(CORE_DIR, "*.ts")) {
       const source = readFileSync(join(CORE_DIR, file), "utf8");

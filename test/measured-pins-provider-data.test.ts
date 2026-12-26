@@ -46,7 +46,7 @@ describe("measured pins are provider data (AC10)", () => {
       isDedicatedModelId: () => false,
       responsesTwinBaseId: () => undefined,
       chatCompletionsToolPolicyFor: () => "keep",
-      measuredPinFor: (id) => (id === "acme-1" ? { contextWindow: 2_000_000 } : undefined),
+      measuredPins: new Map([["acme-1", { contextWindow: 2_000_000 }]]),
     });
     try {
       expect(measuredPinFor("acme-1")).toEqual({ contextWindow: 2_000_000 });

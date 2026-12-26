@@ -32,7 +32,8 @@ export interface GeneratedModelEntry {
    * Mapping from pi-ai's user-facing thinking levels to model-specific effort
    * strings. When `reasoning: "off"` maps to undefined in pi-ai,
    * thinkingLevelMap.off supplies the effort value that the gateway understands
-   * (e.g. "none" for deepseek-v4-flash, "minimal" for glm5.3-flash).
+   * (e.g. "none" for a model that turns reasoning off, "minimal" for one that
+   * cannot).
    * Without this, no reasoning_effort is sent and the gateway does NOT disable
    * reasoning, causing runaway reasoning (issue #16).
    */

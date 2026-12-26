@@ -5,8 +5,8 @@
  * file is a smell — add a config entry (see src/providers.ts) and, if needed,
  * catalog data, never a parallel implementation.
  *
- * The resulting provider follows pi-ai's built-in provider shape (see
- * `deepseekProvider()` in pi-ai): `createProvider` + `envApiKeyAuth` + the
+ * The resulting provider follows pi-ai's built-in provider shape (see its
+ * bundled providers): `createProvider` + `envApiKeyAuth` + the
  * openai-completions streaming API, with a `fetchModels` overlay that merges
  * the live /models listing (ids, mode and token limits) with the committed
  * catalog snapshot (`scripts/manual-overrides.ts`).
