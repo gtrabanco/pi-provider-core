@@ -779,3 +779,20 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
   baseline; then P3 (`test/helpers/`). After P16 the coherence-review leg
   runs the close-out ladder (push, PR `Closes #25`, review-change receipt
   current at head, relay check PASS) before `State: Complete`.
+
+## 2026-12-26T18:48:49Z — feat/13-suite-consolidacion-cobertura — narrative
+- **Commits:** 10 (`4423b3c2…4489be00`)
+- **Files:** 6 files
+- **Summary:** Conductor turn after dispatching relay leg 2: leg 2 probed the
+  coverage gate live and blocked — bun 1.5.1-canary.1's `coverageThreshold`
+  object form exits 1 whenever the `lines` key is present at any value (0.0
+  included) and enforces per file, so 23 files at 0.00% functions make every
+  threshold > 0 red; the 56.75%-aggregate day-one-green plan (D4) is
+  unachievable with bun's documented grammar. `bunfig.toml` left unchanged;
+  SPEC evidence row `AC1 gate probe (P2, BLOCKED)` + progress line written
+  by leg 2, now committed (4489be00) with the relay log/status carrying the
+  blocker and the three owner options.
+- **Next:** Owner picks the gate shape (relay log options a/b/c); then leg 3
+  finishes P2 (bunfig block per the chosen shape, `bun test` exit 0 with the
+  coverage table) and the ladder continues P3–P16 + the coherence-review
+  close-out leg.
