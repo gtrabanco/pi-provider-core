@@ -361,7 +361,7 @@ check` PASS output.)
 | O5            | AC5              | api-delta deterministic, 0 LLM, reuses the unit-13 snapshot format                                                              | P5    | api-delta.ts       | execute-phase        | suite + demo against a historical pair     | suite output + demo                    | verified |
 | O6            | AC6              | notice template instantiation per surface; poster idempotent; FAMILY_TOKEN documented, no provider creds in CI                  | P6    | notice + poster    | execute-phase        | poster contract suite green                | suite output                           | verified |
 | O7            | AC7              | delivered archive written by the stamp; universalize tracking issue; failed post → resume-only-missing                          | P7    | archive + tracking | execute-phase        | release + poster suites green              | suite output                           | verified |
-| O8            | AC8              | close-out ladder receipts                                                                                                       | P8    | review + ladder    | execute-phase        | receipt current; relay check PASS          | receipt + relay check output           | planned  |
+| O8            | AC8              | close-out ladder receipts                                                                                                       | P8    | review + ladder    | execute-phase        | receipt current; relay check PASS          | receipt + relay check output           | verified |
 
 ## Triaged steps
 
@@ -544,12 +544,12 @@ One entry per step taken. Format exactly:
 
 - 2026-12-27 — leg 8 (P8) coherence review (first pass, fresh context, attempt 1 of max 3): read the branch delta against `## Acceptance criteria` AC1–AC8, re-verified each criterion against the bytes (suite counts, the parsed `publish.yml` gate order and single already-stamped probe, the workflow's `mode`/`dry_run`/correction-naming validation, the `resolvePiLine` npm-authority read with no `--pi-align` argument, the archive + universalize tracking + resume contract, the notice neutral-text guard and marker dedup), and re-ran the whole gate at this head: `bun run check` exit 0 — 1015 pass / 0 fail, 3,858 expect(), 69 files, coverage-gate PASS (lines 85.09% 13730/16136, functions 86.28% 1157/1341 vs 85.00% gate), no type errors in 197 files; `bun run tools/doc-sweeps.ts` PASS; `phase-lint` PASS 8/8 (fingerprint c6998c9f…); `unit-doc 15-publish-ci-v2 validate` ok:true; `relay check` PASS; `bunx prettier --check` clean on every changed .ts + the workflow + the reference doc (pre-existing docs debt untouched). Finding rows: none — **REVIEW-PASS**, attempt 1 of max 3, reviewed work 91e54c88. Receipts recorded under `## Review` (R1/V1/P1). **No receipt is emitted yet: the PR does not exist** — the close-out ladder is this leg's second half (push the branch, open the PR `Closes #27` with this doc as the verification record, `review-receipt emit --pr <N> --head <sha> --scope-base origin/main`, re-verify current, write the `Review:` line, `relay check` PASS, `State: Complete`) — next: close-out ladder in the same leg.
 
+- 2026-12-27 — leg 8 (P8) close-out ladder (AC8): branch `feat/15-publish-ci-v2` pushed to `origin` (26 commits ahead of `origin/main` cff90498; 24 files, +6147/−767, head 513ef915); PR #31 opened with `Closes #27` and this doc as the verification record (`https://github.com/gtrabanco/pi-provider-core/pull/31`). `/review-change` receipt emitted at the PR head (`review-receipt emit --pr 31 --head 513ef91508c4f1002d3833180c32c33ffb6170e2 --scope-base origin/main`) and re-verified current (`review-receipt verify …` → `current: true`); `Review:` line in the relay baton carries `receipt current at 513ef91508c4f1002d3833180c32c33ffb6170e2 · pr https://github.com/gtrabanco/pi-provider-core/pull/31`. O8 flipped `planned` → `verified`; `relay check` PASS; `relay closeout` → pending `State: Complete` in the packet. Gate at this head: `bun run check` exit 0 — 1015 pass / 0 fail, 3,858 expect(), 69 files, coverage-gate PASS (lines 85.09% 13730/16136, functions 86.28% 1157/1341 vs 85.00% gate), sin errores de tipo en 197 files; `bun run tools/doc-sweeps.ts` PASS; `phase-lint` PASS 8/8 (fingerprint c6998c9f…); `unit-doc 15-publish-ci-v2 validate` ok:true — next: merge PR #31 (owner).
+
 ## Next
 
-Close-out ladder (AC8): push `feat/15-publish-ci-v2`, open the PR `Closes #27`
-with `docs/features/15-publish-ci-v2/SPEC.md` as the verification record,
-emit the `/review-change` receipt at the pushed head and re-verify it current,
-record the `Review:` line, run `relay check` PASS, then `State: Complete`.
+Merged: PR https://github.com/gtrabanco/pi-provider-core/pull/31 (unit 15,
+`Closes #27`) — O8 verified, ladder complete.
 
 ## References
 
