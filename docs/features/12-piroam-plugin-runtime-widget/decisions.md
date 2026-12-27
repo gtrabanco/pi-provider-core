@@ -1,14 +1,7 @@
 # Decisions — 12-piroam-plugin-runtime-widget
 
-```text
 open-questions@1
-Unit: 12-piroam-plugin-runtime-widget
-Open questions: 0
-Pending: none
-Route back: none
-Continuation: none
-Decision: none
-```
+id | date | type | question | blocks | search-receipt | options | route
 
 ## Ledger entries
 

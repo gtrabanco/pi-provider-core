@@ -222,3 +222,360 @@ describe("the wire-up kit carries the images facet", () => {
     expect(kit.names.images).toBe("acme.images");
   });
 });
+
+const PNG_B64 = "iVBORw0KGgoAAAANSUhEUg";
+
+const imageModel = (overrides: Record<string, unknown> = {}) => ({
+  id: "acme-image-1",
+  type: "image" as const,
+  name: "Acme Image 1",
+  api: "acme-images",
+  provider: "acme",
+  baseUrl: "https://api.acme.test/v1/",
+  input: ["text", "image"],
+  output: ["image"],
+  headers: { "X-Model": "yes" },
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  ...overrides,
+});
+
+function jsonImageResponse(b64 = PNG_B64, status = 200): Response {
+  return new Response(JSON.stringify({ data: [{ b64_json: b64 }] }), {
+    status,
+  });
+}
+
+describe("the images generation path over an injected fetch", () => {
+  test("text generation sends the JSON body with size and metadata options", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const api = defineProviderImages({
+      apiId: "acme-images",
+      config: acmeImages,
+      timeoutMs: 5_000,
+      fetchImpl: (async (url: string, init: RequestInit) => {
+        calls.push({ url, init });
+        return jsonImageResponse();
+      }) as unknown as typeof fetch,
+    });
+
+    const answer = await api.generateImages(
+      imageModel() as never,
+      { input: [{ type: "text", text: "  a cat  " }] },
+      {
+        apiKey: "sk-test",
+        headers: {
+          "X-Caller": "1",
+          Authorization: "Bearer evil",
+          "X-Skip": null,
+        },
+        size: "1024x1024",
+        metadata: { n: 2, seed: 7, guidance: 5.5, ignored: "no" },
+      },
+    );
+
+    expect(answer.stopReason).toBe("stop");
+    expect(answer.output).toEqual([
+      { type: "image", data: PNG_B64, mimeType: "image/png" },
+    ]);
+    expect(answer.api).toBe("acme-images");
+    expect(answer.provider).toBe("acme");
+    expect(answer.model).toBe("acme-image-1");
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe("https://api.acme.test/v1/images/generations");
+    const init = calls[0]!.init;
+    expect(init.method).toBe("POST");
+    expect(init.headers).toEqual({
+      "X-Model": "yes",
+      "X-Caller": "1",
+      Authorization: "Bearer sk-test",
+      "Content-Type": "application/json",
+    });
+    expect(JSON.parse(String(init.body))).toEqual({
+      model: "acme-image-1",
+      prompt: "a cat",
+      response_format: "b64_json",
+      size: "1024x1024",
+      n: 2,
+      seed: 7,
+      guidance: 5.5,
+    });
+    expect(init.signal).toBeDefined();
+  });
+
+  test("reference images take the multipart edits endpoint", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    const api = defineProviderImages({
+      apiId: "acme-images",
+      config: acmeImages,
+      fetchImpl: (async (url: string, init: RequestInit) => {
+        calls.push({ url, init });
+        return jsonImageResponse();
+      }) as unknown as typeof fetch,
+    });
+
+    const answer = await api.generateImages(
+      imageModel() as never,
+      {
+        input: [
+          { type: "text", text: "make it blue" },
+          { type: "image", data: PNG_B64, mimeType: "image/png" },
+        ],
+      },
+      { apiKey: "sk-test", aspectRatio: "16:9" },
+    );
+
+    expect(answer.stopReason).toBe("stop");
+    expect(calls[0]?.url).toBe("https://api.acme.test/v1/images/edits");
+    const init = calls[0]!.init;
+    const headers = init.headers as Record<string, string>;
+    expect(headers["Content-Type"]).toBeUndefined();
+    const form = init.body as FormData;
+    expect(form.get("model")).toBe("acme-image-1");
+    expect(form.get("prompt")).toBe("make it blue");
+    expect(form.get("response_format")).toBe("b64_json");
+    expect(form.get("size")).toBe("1536x864");
+    expect(form.getAll("image[]")).toHaveLength(1);
+  });
+
+  test("refuses missing prompt, model image-input mismatch and invalid reference base64", async () => {
+    let fetched = 0;
+    const api = defineProviderImages({
+      apiId: "acme-images",
+      config: acmeImages,
+      fetchImpl: (async () => {
+        fetched++;
+        return jsonImageResponse();
+      }) as unknown as typeof fetch,
+    });
+
+    const noPrompt = await api.generateImages(
+      imageModel() as never,
+      { input: [] },
+      { apiKey: "sk-test" },
+    );
+    expect(noPrompt.stopReason).toBe("error");
+    expect(noPrompt.errorMessage).toContain(
+      "requires a text prompt or a reference image",
+    );
+
+    const textOnlyModel = await api.generateImages(
+      imageModel({ input: ["text"] }) as never,
+      {
+        input: [
+          { type: "text", text: "edit" },
+          { type: "image", data: PNG_B64, mimeType: "image/png" },
+        ],
+      },
+      { apiKey: "sk-test" },
+    );
+    expect(textOnlyModel.stopReason).toBe("error");
+    expect(textOnlyModel.errorMessage).toContain("does not accept image input");
+
+    const badImage = await api.generateImages(
+      imageModel() as never,
+      {
+        input: [
+          { type: "text", text: "edit" },
+          { type: "image", data: "not base64 !!!", mimeType: "image/png" },
+        ],
+      },
+      { apiKey: "sk-test" },
+    );
+    expect(badImage.stopReason).toBe("error");
+    expect(badImage.output).toEqual([]);
+    expect(fetched).toBe(0);
+  });
+
+  test("surfaces transport, HTTP and empty-data failures without throwing", async () => {
+    const transport = defineProviderImages({
+      apiId: "acme-images",
+      config: acmeImages,
+      fetchImpl: (async () => {
+        throw new Error("socket hang up");
+      }) as unknown as typeof fetch,
+    });
+    const transportAnswer = await transport.generateImages(
+      imageModel() as never,
+      { input: [{ type: "text", text: "x" }] },
+      { apiKey: "sk-test" },
+    );
+    expect(transportAnswer.stopReason).toBe("error");
+    expect(transportAnswer.errorMessage).toContain("socket hang up");
+
+    const http = defineProviderImages({
+      apiId: "acme-images",
+      config: acmeImages,
+      providerLabel: "Labeled",
+      fetchImpl: (async () =>
+        new Response("gateway said no", {
+          status: 503,
+        })) as unknown as typeof fetch,
+    });
+    const httpAnswer = await http.generateImages(
+      imageModel() as never,
+      { input: [{ type: "text", text: "x" }] },
+      { apiKey: "sk-test" },
+    );
+    expect(httpAnswer.stopReason).toBe("error");
+    expect(httpAnswer.errorMessage).toBe(
+      "Labeled image request failed: HTTP 503 gateway said no",
+    );
+
+    const silentHttp = defineProviderImages({
+      apiId: "acme-images",
+      config: acmeImages,
+      fetchImpl: (async () =>
+        ({
+          ok: false,
+          status: 502,
+          text: async () => {
+            throw new Error("unreadable body");
+          },
+        }) as unknown as Response) as unknown as typeof fetch,
+    });
+    const silentAnswer = await silentHttp.generateImages(
+      imageModel() as never,
+      { input: [{ type: "text", text: "x" }] },
+      { apiKey: "sk-test" },
+    );
+    expect(silentAnswer.stopReason).toBe("error");
+    expect(silentAnswer.errorMessage).toBe(
+      "Acme image request failed: HTTP 502",
+    );
+
+    const empty = defineProviderImages({
+      apiId: "acme-images",
+      config: acmeImages,
+      fetchImpl: (async () =>
+        new Response(JSON.stringify({ data: [{ b64_json: "" }, {}] }), {
+          status: 200,
+        })) as unknown as typeof fetch,
+    });
+    const emptyAnswer = await empty.generateImages(
+      imageModel() as never,
+      { input: [{ type: "text", text: "x" }] },
+      { apiKey: "sk-test" },
+    );
+    expect(emptyAnswer.stopReason).toBe("error");
+    expect(emptyAnswer.errorMessage).toContain("contained no image data");
+  });
+
+  test("a caller signal combines with the configured timeout and unknown magic falls back to png", async () => {
+    const calls: RequestInit[] = [];
+    const api = defineProviderImages({
+      apiId: "acme-images",
+      config: acmeImages,
+      timeoutMs: 5_000,
+      fetchImpl: (async (_url: string, init: RequestInit) => {
+        calls.push(init);
+        return jsonImageResponse();
+      }) as unknown as typeof fetch,
+    });
+    const controller = new AbortController();
+    const answer = await api.generateImages(
+      imageModel() as never,
+      { input: [{ type: "text", text: "x" }] },
+      { apiKey: "sk-test", signal: controller.signal },
+    );
+    expect(answer.stopReason).toBe("stop");
+    expect(calls[0]?.signal).toBeInstanceOf(AbortSignal);
+
+    const plainSignalApi = defineProviderImages({
+      apiId: "acme-images",
+      config: acmeImages,
+      fetchImpl: (async (_url: string, init: RequestInit) => {
+        calls.push(init);
+        return jsonImageResponse();
+      }) as unknown as typeof fetch,
+    });
+    await plainSignalApi.generateImages(
+      imageModel() as never,
+      { input: [{ type: "text", text: "y" }] },
+      { apiKey: "sk-test", signal: controller.signal },
+    );
+    expect(calls[1]?.signal).toBe(controller.signal);
+
+    expect(sniffImageMimeType("AAAAAAAAAAAA")).toBe("image/png");
+  });
+
+  test("aborted calls answer stopReason aborted and a non-Error rejection stringifies", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const api = defineProviderImages({
+      apiId: "acme-images",
+      config: acmeImages,
+      fetchImpl: (async () => {
+        throw "aborted";
+      }) as unknown as typeof fetch,
+    });
+    const answer = await api.generateImages(
+      imageModel() as never,
+      { input: [{ type: "text", text: "x" }] },
+      { apiKey: "sk-test", signal: controller.signal },
+    );
+    expect(answer.stopReason).toBe("aborted");
+    expect(answer.errorMessage).toBe("aborted");
+  });
+});
+
+describe("the size and ratio validators reject every out-of-envelope shape", () => {
+  test("validateImageSize refuses non-strings, malformed sizes and broken limits", () => {
+    expect(() =>
+      validateImageSize(42 as unknown as string, acmeImages),
+    ).toThrow(/got 42/);
+    expect(validateImageSize(" AUTO ", acmeImages)).toBe("auto");
+    expect(() => validateImageSize("huge", acmeImages)).toThrow(
+      /expect size WIDTHxHEIGHT/,
+    );
+    expect(() => validateImageSize("1000x1000", acmeImages)).toThrow(
+      /divisible by 16/,
+    );
+    expect(() => validateImageSize("64x64", acmeImages)).toThrow(
+      /between 256 and 1536/,
+    );
+    expect(() => validateImageSize("2048x2048", acmeImages)).toThrow(
+      /between 256 and 1536/,
+    );
+    expect(() => validateImageSize("256x1536", acmeImages)).toThrow(
+      /aspect ratio between 1:3-3:1/,
+    );
+    expect(() => validateImageSize("1536x256", acmeImages)).toThrow(
+      /aspect ratio between 1:3-3:1/,
+    );
+    expect(validateImageSize("512x512", acmeImages)).toBe("512x512");
+  });
+
+  test("imageSizeForAspectRatio refuses non-strings, unknown ratios and zero sides", () => {
+    expect(() =>
+      imageSizeForAspectRatio(16 as unknown as string, acmeImages),
+    ).toThrow(/got 16/);
+    expect(() => imageSizeForAspectRatio("4:3", acmeImages)).toThrow(
+      /supported aspectRatio values are 1:1, 16:9/,
+    );
+    expect(() => imageSizeForAspectRatio("0:9", acmeImages)).toThrow(
+      /take no aspect ratio/,
+    );
+    expect(imageSizeForAspectRatio("32/18", acmeImages)).toBe("1536x864");
+  });
+
+  test("resolveImageSize answers undefined for empty options and metadata", () => {
+    expect(resolveImageSize(undefined, acmeImages)).toBeUndefined();
+    expect(resolveImageSize({}, acmeImages)).toBeUndefined();
+    expect(resolveImageSize({ metadata: null }, acmeImages)).toBeUndefined();
+    expect(
+      resolveImageSize({ metadata: { size: "  " } }, acmeImages),
+    ).toBeUndefined();
+    expect(
+      resolveImageSize({ metadata: { size: "512x512" } }, acmeImages),
+    ).toBe("512x512");
+  });
+
+  test("imageSizeRule spells non-canonical ratio bounds through its fallback", () => {
+    expect(
+      imageSizeRule({
+        side: { divisibleBy: 8, min: 64, max: 1024 },
+        ratio: { min: 0.5, max: 2.5 },
+      }),
+    ).toBe("WIDTHxHEIGHT, each side divisible by 8 and 64-1024, ratio 1:2-3:1");
+  });
+});

@@ -1,14 +1,11 @@
 # Decisions — 15-publish-ci-v2 (open-questions@1)
 
-```text
 open-questions@1
-Unit: 15-publish-ci-v2
-Open questions: 0
-Pending: none
-Route back: none
-Continuation: none
-Decision: none — Q1 answered (owner, ask 8bfba529, 2026-12-27): "selected relay"
-```
+id | date | type | question | blocks | search-receipt | options | route
+
+## Owner answer
+
+Q1 answered (owner, ask 8bfba529, 2026-12-27): "selected relay".
 
 ## Ledger entries
 

@@ -1,14 +1,7 @@
 # Decisions — 08-core-completion
 
-```text
 open-questions@1
-Unit: 08-core-completion
-Open questions: 0
-Pending: none
-Route back: none
-Continuation: none
-Decision: none
-```
+id | date | type | question | blocks | search-receipt | options | route
 
 ## Ledger entries
 
