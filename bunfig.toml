@@ -3,3 +3,8 @@ preload = ["./test/network-guard.ts", "./test/agent-dir-isolation.ts"]
 coverage = true
 coverageReporter = ["text", "lcov"]
 coverageDir = "coverage"
+# *.component.test.tsx files run in Chromium through pi-roam's node register
+# (`node --import @earendil-works/pi-roam/v1/testing/register --test`), which
+# imports /v1/testing/component — a subpath bun cannot resolve. The name is
+# the fence: bun's runner never opens these files.
+pathIgnorePatterns = ["**/*.component.test.tsx"]

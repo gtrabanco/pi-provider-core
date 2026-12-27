@@ -129,6 +129,7 @@ One row per acceptance criterion: what was run, exit status/digest, observed out
 | AC  | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
 | --- | ------------ | ------------- | ----------------- | ----------- |
 | P1 (AC3 RED probe) | `tsc --noEmit --jsx react-jsx` with `test/widget-page.component.test.tsx` importing `@earendil-works/pi-roam/v1/testing/component` at the 1.11.0 pin | exit 2 | `test/widget-page.component.test.tsx(26,31): error TS2307: Cannot find module '@earendil-works/pi-roam/v1/testing/component' …` | leg 1 (2026-12-27) |
+| P2 (bunfig fence) | `rg -n 'pathIgnorePatterns' bunfig.toml` then `bun test` with `test/widget-page.component.test.tsx` present | exit 0 · 899 pass / 0 fail · 64 files | `pathIgnorePatterns = ["**/*.component.test.tsx"]` · `899 pass / 0 fail / Ran 899 tests across 64 files` (the component file no longer enters bun's runner; `bun run check` still exits 1 only on the P1 TS2307 probe, cleared when P5 pins 1.12.0) | leg 2 (2026-12-27) |
 
 ### Triaged steps
 
@@ -154,6 +155,7 @@ One entry per step taken. Format exactly:
 
 - 2026-12-27 01:30 — pre-spec written and machine-checked (ELICITATION CHECK PASS · 5 rows · 0 questions · feature); unit doc created via `unit-doc create` + section writes; phase-lint PASS (7/7 phases); triage pasted verbatim; roadmap row 16 registered in-progress — next: commit the lane's opening state, then the relay-seam answer (relay legs vs inline).
 - 2026-12-27 02:30 — P1 (leg 1): RED-first skeleton `test/widget-page.component.test.tsx` written with the 1.12-only `@earendil-works/pi-roam/v1/testing/component` import; at the 1.11.0 pin the typechecker reports `TS2307` naming that file (raw `tsc --noEmit` exit 2; `bun check --incremental --jsx react-jsx` exit 1) — the inverse of AC3, as designed; `bun test` also stops on the new file until the P2 fence lands — next: P2 (bunfig `pathIgnorePatterns` fence so `bun test` returns to 899 pass / 0 fail).
+- 2026-12-27 03:10 — P2 (leg 2): `bunfig.toml` `[test]` gains `pathIgnorePatterns = ["**/*.component.test.tsx"]` with the fence rationale comment; `bun test` back to 899 pass / 0 fail across 64 files with the component file present, coverage-gate PASS (85.30 % lines, 85.94 % functions) — `bun run check` still exits 1 only on the P1 TS2307 probe (cleared when P5 pins 1.12.0) → commit — next: P3 (un-break `test/widget-renderers.test.tsx`: drop the `/v1/testing/page` import and the window/document probe).
 
 ## Next
 
