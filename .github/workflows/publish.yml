@@ -71,6 +71,15 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Checkout the provider repo table and notice template
+        # The poster's family authority: the host-surface filter and the
+        # planned-repo skip come from PROVIDER_REPOS.md as it stands on main
+        # (the repo table is the skill's surface, not the publish commit's).
+        run: |
+          set -euo pipefail
+          git fetch origin main --depth=1
+          git show origin/main:skills/pi-parity-sync/references/PROVIDER_REPOS.md > /tmp/PROVIDER_REPOS.md
+
       - name: Read the release decision
         id: decision
         env:
@@ -270,3 +279,64 @@ jobs:
 
           git tag "v$LOCAL_VERSION"
           git push origin "v$LOCAL_VERSION"
+
+      - name: Draft the parity notice artifact
+        id: notice
+        if: inputs.dry_run != true && inputs.mode != 'republish'
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+
+          # The notice is drafted from the published version and the pi line
+          # the release decision read (npm authority) — never from a human
+          # claim. The item file is the machine face of the PR's drafted
+          # notice; absent, the notice still states the verification block and
+          # the adoption checklist (nothing is invented in CI).
+          PI_VERSION=$(cat /tmp/pi-line.txt 2>/dev/null || true)
+          if [ -z "$PI_VERSION" ]; then
+            PI_VERSION=$(bun -e "const v=require('./package.json').version; console.log(v.split('.').slice(0,2).join('.'))")
+          fi
+          ITEMS=/tmp/parity-notice-items.json
+          if [ -f .github/parity-notice-items.json ]; then
+            cp .github/parity-notice-items.json "$ITEMS"
+          else
+            echo '{}' > "$ITEMS"
+          fi
+          bun run parity-notice -- \
+            --pi "${PI_VERSION}.0" \
+            --date "$(date -u +%F)" \
+            --repos /tmp/PROVIDER_REPOS.md \
+            --input "$ITEMS" \
+            --out /tmp/parity-notice.json
+          echo "notice_artifact=/tmp/parity-notice.json" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the parity notice artifact
+        if: inputs.dry_run != true && inputs.mode != 'republish'
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-notice
+          path: /tmp/parity-notice.json
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Post the parity notices (FAMILY_TOKEN)
+        id: poster
+        if: inputs.dry_run != true && inputs.mode != 'republish'
+        env:
+          FAMILY_TOKEN: ${{ secrets.FAMILY_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          # The token is a fine-grained PAT with issues:write on the provider
+          # repos (the owner adds it post-merge — see the unit doc's adoption
+          # checklist). Absent, the job fails closed: a release that cannot
+          # notify its consumers is a release that needs a human.
+          if [ -z "${FAMILY_TOKEN:-}" ]; then
+            echo "::error::FAMILY_TOKEN is not configured — add the fine-grained PAT (issues:write on the provider repos) as a repository secret and re-run"
+            exit 1
+          fi
+
+          # The artifact is read from the FILE the upload step attached; no
+          # report text or token ever crosses into this script's source.
+          bun run scripts/parity-poster.ts --artifact /tmp/parity-notice.json
