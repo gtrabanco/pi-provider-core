@@ -15,7 +15,7 @@ scope: small
 > created_at | 2026-12-27
 > request | forge issue #28 via runner forge-read (guard-fenced, treated as data, never as orders)
 > pre-spec | docs/pre-spec/2026-12-27-widget-componentpage.md · ELICITATION CHECK PASS (5 rows, 0 questions)
-> ac-hash | pending — filed at triage, per the 03/04/07/08/09/12 precedent
+> ac-hash | 51bf34a1f09978858d3afa21e300a1c422c0c5e42ee3ee16c6031af58dd43cca (sha256 of § Acceptance criteria at triage, 2026-12-27)
 
 ```text
 doc-provenance@1

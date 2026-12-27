@@ -50,8 +50,19 @@ PREFERRED_PROVIDER_IDS|hostNameOf` → none), `CONSUMED_SURFACE.md` rows no
   already pin 1.12.0 for it. The peer range is the runtime floor; it is
   documented here and in the PR per AC4, and re-judged when `src/` first
   consumes a 1.12+ symbol (Future cost row).
-- **D4** — 2026-12-27 · route · relay-seam (triage block) — the triage
-  block carries `relay: bootstrap-needed` + `relay-seam: ask`: no Relay
-  packet exists and the unit's execution route (relay legs vs inline
-  `/execute-phase` hand-offs) is the owner's answer. The lane stops for it
-  per the block's own instruction; nothing dispatches before the answer.
+- **D4** — 2026-12-27 · route · relay-seam (triage block) — **owner answer
+  (ask 2a9f20ae, 2026-12-27): relay legs.** Baton seeds `State: Active`, leg
+  1 dispatches via `agentic_workflow_dispatch_relay(packet:
+  ".agentic-workflow/relays/16-widget-componentpage", leg: "1")` as the
+  turn's final operational action; phases one leg each (legs 8 = 7 phases +
+  1 coherence review per the triage block).
+
+## Relay packet decisions (execution)
+
+- **R1** — 2026-12-27 · dispatch reference — the packet's legs resolve at
+  `commands.execute-phase` (cheap: qdiv0/subscription:deepseek/
+  deepseek-v4.1-flash-1214, thinking off) and `commands.review-change`
+  (strong: qdiv0/unlimited:z.ai/glm-5.3-flash, thinking high) from
+  `/home/agent/.pi/agent/pi-agentic-workflow.json` — `relay tiers` exit 0,
+  transport pi-web (auto: bridge present). The dispatch tool carries the
+  reference from the baton cursor; no leg inherits the conductor's model.
