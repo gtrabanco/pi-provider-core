@@ -1128,3 +1128,82 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
   PR https://github.com/gtrabanco/pi-provider-core/pull/32 — the owner merges
   PR #32 (closes #28) and flips roadmap row 16 to done. Resume from
   `.agentic-workflow/relays/16-widget-componentpage/status.md`.
+
+## 2026-12-27T04:52:49Z — feat/16-widget-componentpage — narrative
+
+- **Commits:** 17 (`2673fd51…12bc361d`)
+- **Files:** 13 files
+- **Summary:** Relay 16-widget-componentpage leg 8 (the relay's last leg) ran
+  the close-out verification: the gate re-measured green at b2c7af37 —
+  `bun run check` exit 0 (898 pass / 0 fail, 64 files, coverage-gate PASS
+  85.30 % / 85.94 %, typecheck clean in 190 files), doc-sweeps PASS,
+  `unit-doc validate` ok:true — and AC1–AC7 were re-verified against the
+  bytes with § Acceptance criteria byte-identical to the opening commit
+  2673fd51. `relay check` PASS (state Complete, legs 8 → done) and
+  `relay closeout` PASS routing to `/audit-pr` PR #32. The leg's doc-only
+  commit moved the head past the reviewed 327a975c, so the receipt was
+  re-emitted at b2c7af37 (`--scope-base main`) and re-verified
+  `current: true`; review budget still 1 of max 3 used. Finding recorded,
+  not a relay blocker: PR #32 is CONFLICTING/DIRTY — origin/main moved 41
+  commits ahead of the base cff90498 (unit 15 merged as b5585aff), and
+  merge-tree names only docs/ROADMAP.md and docs/LOGS.md
+  (package.json overlaps but auto-merges). The relay closes Complete with
+  the deliverable in place.
+- **Decisions:** (1) No re-review was opened: the leg's commits are ceremony
+  bookkeeping only (`branch-substantive: 0`), so the attempt-1 REVIEW-PASS
+  stands and the stale receipt is cured by re-emission, not a second review.
+  (2) The merge conflict is external to the packet: the charter's deliverable
+  is the open PR with the receipt current at its head, so the resolution of
+  those two docs files belongs to the merge owner (roadmap row 16 stays
+  in-progress until merge). (3) The relay packet is git-excluded
+  (.git/info/exclude), so the leg's only landed commit is the unit-doc record
+  b2c7af37; the PR head then carries the current receipt at exactly that sha.
+- **Next:** PR #32 verified OPEN (mergeable CONFLICTING, mergedAt null) — the
+  owner resolves the docs/ROADMAP.md + docs/LOGS.md conflicts, then merges
+  (it closes forge issue #28) and flips roadmap row 16 to done. If any
+  further commit lands on the branch, run `review-receipt verify --pr 32` at
+  the new head and re-emit only when it reads stale. Relay packet:
+  `.agentic-workflow/relays/16-widget-componentpage` (State: Complete, no
+  successor dispatched); the PR review asks the `/audit-pr` gate before
+  merge. Resume from the packet's status.md.
+
+## 2026-12-27T04:51:32Z — feat/16-widget-componentpage — narrative
+
+- **Commits:** 16 (`2673fd51…b2c7af37`)
+- **Files:** 13 files
+- **Summary:** Conductor session for unit 16-widget-componentpage, opened
+  from forge issue #28 by `/unit-lane --from-issue 28`: pre-spec written and
+  machine-checked (ELICITATION CHECK PASS · 5 rows · 0 questions), unit doc
+  created with phase-lint PASS (P1–P7), risk tier **high** (ci signal on
+  `tests.yml`, verdict pasted verbatim into §Impact), triage pasted
+  verbatim, ac-hash stamped (`51bf34a1…`), roadmap row 16 registered, the
+  Relay packet bootstrapped at `.agentic-workflow/relays/16-widget-componentpage/`
+  and leg 1 dispatched on the owner's **relay legs** answer (ask 2a9f20ae).
+  Legs 1–2 (P1 RED probe — TS2307 on `/v1/testing/component` at the 1.11.0
+  pin; P2 bunfig `pathIgnorePatterns` fence) and legs 3–6 (P3 un-break,
+  P4 component cases, P5 pin pi-roam 1.12.0 + pi-schema collapse, P6 CI
+  browser job + changeset) landed in their own sessions; legs 7–8 ran the
+  close-out ladder and closed the relay — see the leg entries above.
+- **Decisions:** (1) D1 scope correction (repository receipts, no owner
+  re-ask): the issue's two test files are already one on this tree — unit
+  13's P6 (f993b670/#30) folded `test/widget-page.test.tsx` into
+  `test/widget-renderers.test.tsx`; the migration un-breaks one file and
+  adds `test/widget-page.component.test.tsx`. (2) D2 page-block design,
+  forced by live probes: the register opens one browser page per component
+  file regardless of case-level skips and the in-page `/v1/testing` shim
+  has no `BROWSER_SKIP` (and `/v1/testing` cannot import under bun 1.5.0 at
+  all — missing `node:module.findPackageJSON`), so the page file is fenced
+  out of bun's runner by name and its cases skip with pi-roam's named
+  reason; the skip guard reads `process.env.PI_ROAM_BROWSER_TESTS`
+  directly. (3) D3: peer range stays `^1.11.0` — runtime floor (src/
+  consumes no 1.12-only symbol); documented per AC4. (4) Runner sharp edges
+  pinned for future lanes: `unit-route` takes ONE arg (`--triage <slug>`
+  mode); triage scope reads frontmatter `scope:`; `needs-input` demands the
+  ledger block UNFENCED; the typed roadmap writer needs a `| NN |` header,
+  so this repo's `| # |` table is hand-edited.
+- **Next:** Relay 16 is Complete: PR #32 open with `Closes #28`, review
+  receipt current at the PR head; the ladder routes
+  `/audit-pr https://github.com/gtrabanco/pi-provider-core/pull/32`. The
+  owner merges PR #32 (note: `mergeable: CONFLICTING` vs the moved
+  `origin/main` — only `docs/ROADMAP.md`/`docs/LOGS.md` content overlaps)
+  and flips roadmap row 16 to done on merge.
