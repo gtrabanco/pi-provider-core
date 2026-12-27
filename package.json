@@ -90,7 +90,7 @@
   "devDependencies": {
     "@earendil-works/pi-ai": "1.11.0",
     "@earendil-works/pi-coding-agent": "1.11.0",
-    "@earendil-works/pi-roam": "1.11.0",
+    "@earendil-works/pi-roam": "1.12.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/user-event": "^14.6.15",
     "@types/bun": "1.4",
@@ -111,5 +111,8 @@
   },
   "dependencies": {
     "marked": "^18.3.0"
+  },
+  "overrides": {
+    "@earendil-works/pi-schema": "1.12.0"
   }
 }

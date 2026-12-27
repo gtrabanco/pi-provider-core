@@ -53,7 +53,7 @@ PREFERRED_PROVIDER_IDS|hostNameOf` → none), `CONSUMED_SURFACE.md` rows no
 - **D4** — 2026-12-27 · route · relay-seam (triage block) — **owner answer
   (ask 2a9f20ae, 2026-12-27): relay legs.** Baton seeds `State: Active`, leg
   1 dispatches via `agentic_workflow_dispatch_relay(packet:
-  ".agentic-workflow/relays/16-widget-componentpage", leg: "1")` as the
+".agentic-workflow/relays/16-widget-componentpage", leg: "1")` as the
   turn's final operational action; phases one leg each (legs 8 = 7 phases +
   1 coherence review per the triage block).
 
@@ -66,3 +66,29 @@ PREFERRED_PROVIDER_IDS|hostNameOf` → none), `CONSUMED_SURFACE.md` rows no
   `/home/agent/.pi/agent/pi-agentic-workflow.json` — `relay tiers` exit 0,
   transport pi-web (auto: bridge present). The dispatch tool carries the
   reference from the baton cursor; no leg inherits the conductor's model.
+
+## Execution decisions (relay legs)
+
+- **E1** — 2026-12-27 · dependency resolution (P5) · repository — devDep
+  `@earendil-works/pi-roam` → `1.12.0` **plus** a `package.json` override
+  pinning `@earendil-works/pi-schema` to `1.12.0`. Why the override is not
+  optional: at the 1.12.0 pin bun nests **two physical copies** of
+  `pi-schema@1.12.0` (under `chord/` and under `pi-roam/`) and hoists a
+  third at `1.11.0` for pi-ai/pi-coding-agent, so `Optional` is a _class_
+  from two module instances: chord's `obj()` does `instanceof Optional`
+  against its copy, pi-roam's schema builders wrap with their own, and the
+  check fails — the wrapper `{schema}` leaks into the schema as data and
+  `@earendil-works/chord`'s snapshot walker throws
+  `pi.things.group.admission…managedBy.anyOf[2].properties.name: expected a
+schema`. The failure is upstream class-identity, not our code: measured by
+  building `chord.obj({ name: roamPS.opt(roamPS.str()) })` →
+  `{"schema":{"type":"string"}}` versus the same with chord's own `opt` →
+  `{"type":"string"}`. `overrides` is the only declarative lever that
+  collapses the tree to one instance (symlinking the nested copies was tried
+  and works, but is not installable). Cost, recorded: it also moves
+  pi-ai/pi-coding-agent/pi-agent-core/pi-mcp's `pi-schema` from 1.11.0 to
+  1.12.0 although those packages still pin `1.11.0`; measured coherent —
+  `pi-ai` 1.11's compat-schema exports load and the whole gate is green
+  (`bun test` 898 pass / 0 fail, `bun run check` exit 0). Drop condition:
+  when pi-ai/pi-coding-agent move to 1.12.0 (the upcoming release the unit's
+  non-goals name) the override becomes redundant and must be removed.
