@@ -290,7 +290,8 @@ future work.
   decision engine — command output recorded in this doc; `bun run check`
   exit 0.)
   (Implements: AC1)
-  - Relevant files: test/release-decision-v2.test.ts (path fixed at P1)
+  - Relevant files: test/release-decision-v2.test.ts (path fixed at the
+    phase; placeholder until P1 lands)
 - P2 — release core v2: `scripts/release-changesets.ts` (decideVersion v2
   with line-zero/split + npm-authority pi-line resolution + selective
   consumption) and `scripts/release.ts` (the CLI wiring: mode flags, the
@@ -307,8 +308,7 @@ future work.
   semantics, the summary lines and the validation. (validator: the
   workflow suite green; `bun run check` exit 0.)
   (Implements: AC3)
-  - Relevant files: .github/workflows/publish.yml,
-    test/publish-workflow.test.ts (path fixed at P3)
+  - Relevant files: .github/workflows/publish.yml, test/publish-workflow.test.ts (path fixed at the phase)
 - P4 — gate order: the pi-align track bumps the devDeps to the new pins
   with `bun install` + full test + typecheck BEFORE the stamp; the
   auto/republish tracks lean on unit 13's `tests.yml` required check
@@ -333,16 +333,14 @@ future work.
   workflow step + repository README/process note. (validator: the
   poster contract suite green; `bun run check` exit 0.)
   (Implements: AC6)
-  - Relevant files: skills/pi-parity-sync/references/,
-    .github/workflows/publish.yml, test/parity-notice.test.ts (path
-    fixed at P6)
+  - Relevant files: skills/pi-parity-sync/references/, .github/workflows/publish.yml, test/parity-notice.test.ts (path fixed at the phase)
 - P7 — archive + universalize tracking: `.changesets/delivered/<version>/`
-  written by the release stamp (the consumed fragments' final copy), the
-  universalize rows' tracking-issue step (this-repo REST call with the
-  default token, dedup by title search), the notice-post failure → job
-  fail → next run completes only missing rows, contract suite updated.
-  (validator: the release + poster suites green with the archive rows;
-  `bun run check` exit 0.)
+  written by the release stamp (the consumed fragments' final copy);
+  the universalize rows' tracking-issue step (this-repo REST call with the
+  default token, dedup by title search); the notice-post failure contract
+  (job fails, the next run completes only the missing surface rows)
+  pinned in the poster contract suite. (validator: the release + poster
+  suites green with the archive rows; `bun run check` exit 0.)
   (Implements: AC7)
   - Relevant files: scripts/release-changesets.ts,
     .github/workflows/publish.yml, test/parity-notice.test.ts
