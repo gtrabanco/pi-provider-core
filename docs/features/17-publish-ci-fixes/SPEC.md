@@ -200,7 +200,7 @@ tarball ships with built dist/, a GitHub Release exists, and npmjs carries
 | ------------- | ---------------- | -------------------------------------------------------------------------------------------------- | ----- | ------------------ | -------------------- | ---------------------- | ----------------- | ------- |
 | O1            | AC1              | forced validates against npm latest with an injected probe; already-stamped publishable            | P1    | contract tests RED | execute-phase        | suite RED recorded     | RED output        | planned |
 | O2            | AC2              | `bun run release -- --mode forced --version 1.12.0 --dry-run` exits 0 on this tree                 | P2    | release core       | execute-phase        | CLI demo + suite green | dry-run output    | planned |
-| O3            | AC3              | workflow: precheck before decision; decision skipped when already stamped; build+guard; GH release | P3    | workflow edits     | execute-phase        | workflow suite green   | suite output      | planned |
+| O3            | AC3              | workflow: precheck before decision; decision skipped when already stamped; build+guard; GH release | P3    | workflow edits     | execute-phase        | workflow suite green   | suite output      | verified |
 | O4            | AC4              | full gate green + S7 demo recorded, nothing published                                              | P4    | verification       | execute-phase        | `bun run check` exit 0 | gate output       | planned |
 
 ## Evidence
@@ -211,7 +211,10 @@ tarball ships with built dist/, a GitHub Release exists, and npmjs carries
 | AC1 (P1 RED) | `bun test test/release-decision-v2.test.ts test/release-changesets.test.ts` | 1    | 43 pass / 8 fail — the 8 forced-vs-registry rows fail on the current engine (decideVersion compares package.json; CLI refuses forced == current; no `registryLatest` option). Rows: 4 in the new `forced validates against the npm registry` block + the rewritten precedence row (release-decision-v2), 3 CLI rows + the `registryLatest` contract row (release-changesets)                                                                        | leg 1                      |
 | AC2 (P2)     | `bun test test/release-decision-v2.test.ts test/release-changesets.test.ts` | 0    | 51 pass / 0 fail — forced validated against the injected registry latest: refuse forced ≤ registry naming both sides, `alreadyStamped` publish-only when forced == package.json above registry, stamp-all when package.json is behind, refusal when no registry reading. Engine: `DecideOptions.registryLatest` + `VersionDecision.alreadyStamped`; CLI probes its own package with `npmProbe`, prints the publish-only path, never calls the stamp | leg 2                      |
 | AC2 (P2 CLI) | `bun run release -- --mode forced --version 1.12.0 --dry-run`               | 0    | `release: pi line 1.12 (pins + npm)` · `release: v1.12.0 -> v1.12.0 (forced by --version: already stamped at v1.12.0 and above the npm registry latest 1.11.0 — publish only, no stamp)` · `release: dry-run, nothing written`                                                                                                                                                                                                                      | leg 2                      |
-| AC4 (gate)   | `bun run check`                                                             | 0    | 1049 pass / 0 fail across 71 files · coverage-gate PASS (lines 86.67% / functions 87.63%) · typecheck clean 200 files                                                                                                                                                                                                                                                                                                                               | leg 2                      |
+| AC3 (P3 RED) | `bun test test/publish-workflow.test.ts`                                   | 1    | 25 pass / 4 fail — the four new rows fail on the pre-P3 yaml: precheck after decision (B4 order), decision step carries no already-stamped skip, no build step before publish, no GitHub Release step. Guard row + `package.json files` row green from the start                                                                                                                                                                                   | leg 3                      |
+| AC3 (P3)     | `bun test test/publish-workflow.test.ts`                                   | 0    | 29 pass / 0 fail — publish.yml: precheck (the one already-stamped probe) moved BEFORE the decision step and the decision step skipped on `already_stamped=true` with the summary rendering the publish-only verdict instead of a missing DECISION_LOG; `Build the package before packing` runs `bun run build` + `npm pack --dry-run --json` listing guard requiring dist/index.js, dist/core/index.js, dist/pi/index.js, dist/pi-roam/index.js, dist-bun/index.js (108 files in the real listing, all present); `GitHub Release (idempotent)` after publish (`gh release view` → skip, else `gh release create`)                                                                                                                                                                                                                                                                                                                                                                                                       | leg 3                      |
+| AC3 (P3 pack) | `bunx npm pack --dry-run --json`                                             | 0    | npm 12 returns a name-keyed object (array on older npm) — the guard reads both; real listing 108 files, all five required entry bundles present; the guard script run verbatim exits 0 with `pack integrity: 108 files, entries present`                                                                                                                                                                                                                            | leg 3                      |
+| AC4 (gate)   | `bun run check`                                                             | 0    | 1054 pass / 0 fail across 71 files · coverage-gate PASS (lines 86.67% / functions 87.63%) · typecheck clean 200 files                                                                                                                                                                                                                                                                                                                               | leg 3                      |
 
 ## Triaged steps
 
@@ -256,6 +259,24 @@ forced --version 1.12.0 --dry-run` exits 0 with the already-stamped
   publish decision; `bun run check` green (1049 pass / 0 fail).
   → next: P3 (publish.yml ordering + build + GitHub Release, RED-first in
   `test/publish-workflow.test.ts`).
+- 2026-12-27 — P3: publish.yml ordering + build + GitHub Release (AC3).
+  RED first: `test/publish-workflow.test.ts` gains the `publish order and the
+  built tarball` block (precheck before decision; decision skipped on
+  `already_stamped`; build step + pack-integrity guard before publish; the
+  idempotent GitHub Release after publish; `package.json files` ships
+  dist/+dist-bun/) → 25 pass / 4 fail on the pre-P3 yaml. Workflow edit: the
+  one already-stamped precheck moves ahead of the decision step, the decision
+  step is skipped when already stamped and the summary renders the
+  publish-only verdict (no `cat` of an unset DECISION_LOG), `Build the package
+  before packing` runs `bun run build` then `npm pack --dry-run --json` and
+  refuses unless the entry bundles are in the listing, and `GitHub Release
+  (idempotent)` runs after the publish (`gh release view` → skip, else `gh
+  release create`). The pack listing guard was run verbatim: npm 12 returns a
+  name-keyed object (array on older npm) so both shapes are read; 108 files,
+  all five required entries present. `bun test
+  test/publish-workflow.test.ts` → 29 pass / 0 fail; `bun run check` → 1054
+  pass / 0 fail, coverage PASS, typecheck clean.
+  → next: P4 (verification + evidence + docs).
 
 ## Next
 
