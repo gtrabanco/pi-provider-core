@@ -152,6 +152,64 @@ relay-next: create .agentic-workflow/relays/16-widget-componentpage/ (charter �
 
 No `Fused:` line — design and plan run separated, one turn-commit each. Memory probe verdict (2026-12-27): **degraded** — `session-ambiguity · failed:doctor-error · ambiguous_active_runtime_sessions: 2 finding(s) · sync_target_closed_space: 20 finding(s)`; recorded once, not blocking (a down layer never blocks a unit).
 
+## Review
+
+**R1** — 2026-12-27 · R · review-change cycle 1 (attempt 1 of max 3) · HEAD
+`9a57d47d9e71e51d2a6f883c1e935366e87835a6` (branch
+`feat/16-widget-componentpage`; base `main` @ `b5585aff`) · fresh context ·
+scope: the whole unit result against `## Acceptance criteria` (AC1–AC7) ·
+axes code, verify, security, perf · design/a11y/brand/seo skipped
+(library/SDK; the one user-facing surface is a test fixture in Chromium, no
+shipped UI) · reviewed work: the branch delta vs `main` (13 commits, 13
+files, +908/−37) re-measured at this head · findings: **0 blockers**, 0
+corrections owed · Decision: **REVIEW-PASS** (attempt 1 of max 3).
+
+| id | S# / file:line | axis | severity | impact | class | route |
+| --- | --- | --- | --- | --- | --- | --- |
+| — | no row | — | — | — | — | — |
+
+- **AC1** — `rg -n "v1/testing/page" test/ src/` exits 1 (no match);
+  `test/widget-renderers.test.tsx` carries no import of the removed subpath
+  and its describe is renamed `AC9f page pins through the server renderer`, so
+  no removed-subpath string survives.
+- **AC2** — `bun test` at the 1.12.0 pin: 898 pass / 0 fail across 64 files;
+  the page cases are present in `test/widget-page.component.test.tsx` and
+  fenced from bun by `bunfig.toml` `pathIgnorePatterns =
+  ["**/*.component.test.tsx"]` (`rg -n pathIgnorePatterns bunfig.toml` →
+  line 10); they are never silently dropped — the file names the register
+  command in its header and names the absent browser in its describe title.
+- **AC3** — `bun check --incremental --jsx react-jsx` → `✓ No type errors in
+  190 files` (exit 0) with 1.12.0 installed.
+- **AC4** — `rg -n '"@earendil-works/pi-roam"' package.json` → devDep
+  `1.12.0`, peer `^1.11.0`; `pi-ai`/`pi-coding-agent` still `1.11.0` in
+  devDeps (lines 67–68, 91–92).
+- **AC5** — one fragment in `.changesets/`:
+  `2026-12-27-fix-82cc8bde.md` (type fix, issue 28), carrying the pi-roam
+  1.12.0 pin note and the peer-range boundary.
+- **AC6** — `test/widget-renderers.test.tsx` keeps the four server-rendered
+  AC9f page pins (per-kind markup, theme, AnswerFoot entry) under the renamed
+  describe; the mounted-page pins (real document before React DOM, the six
+  kinds from one gallery mount, the theme slot reaching every drawn kind, the
+  AnswerFoot slot with its real transcript token, the audio a11y
+  name/controls) live in `test/widget-page.component.test.tsx`, mirroring the
+  old block case-for-case.
+- **AC7** — `.github/workflows/tests.yml` step `Widget page contract
+  (Chromium)` (line 90): `PI_ROAM_BROWSER_TESTS=1 node --import
+  @earendil-works/pi-roam/v1/testing/register --test
+  "test/widget-page.component.test.tsx"`; the workflow parses (`Bun.YAML`,
+  `jobs.gate.steps[5]`), Chromium comes from ubuntu-latest's own
+  `google-chrome` and a missing browser is the runner's named skip, never a
+  red run.
+
+Non-blocking observations (not findings; recorded so the next reader does not
+re-derive them): the `overrides["@earendil-works/pi-schema"] = "1.12.0"` entry
+is a deliberate, recorded cost (decision E1) — it also moves the four
+transitive consumers' `pi-schema` to 1.12.0; drop it when pi-ai /
+pi-coding-agent move to 1.12.0 (the unit's non-goals name that release). The
+component file's page-side `node:test` shim ignores `skip` (decision E2), so
+the file is a browser-host file by contract: it runs only under the register
+runner, never under bun.
+
 ## Progress log
 
 One entry per step taken. Format exactly:
@@ -163,11 +221,11 @@ One entry per step taken. Format exactly:
 - 2026-12-27 05:10 — P4 (leg 4): `test/widget-page.component.test.tsx` carries the five `componentPage` cases mirroring the old AC9f block case-for-case (the page's real document, the six kinds from one gallery mount, the theme slot reaching every drawn kind, the `AnswerFoot` entry and its mounted media beside the built-in row, the audio player's a11y name and controls), each mounted through `componentPage` and skipped under `describe.skipIf` with the named reason when `PI_ROAM_BROWSER_TESTS` is unset; polyfills written so typecheck stays on `lib: ["ESNext"]` (no DOM lib added — `bun test` 898 pass / 0 fail, coverage-gate PASS, `tsc` reports only the designed TS2307 probe at the 1.11.0 pin) — next: P5 (pin pi-roam → 1.12.0 + CONSUMED_SURFACE row).
 - 2026-12-27 04:20 — P3 (leg 3): `test/widget-renderers.test.tsx` drops the `@earendil-works/pi-roam/v1/testing/page` import and the jsdom window/document probe (its describe renamed `AC9f page pins through the server renderer` so no removed subpath string survives); the four server-rendered page pins stay verbatim. `rg -n "v1/testing/page" test/ src/` → 0 occurrences; `bun test` 898 pass / 0 fail (64 files), coverage-gate PASS 85.30 % lines / 85.94 % functions, `tsc --noEmit --jsx react-jsx` still reports only the P1 TS2307 probe → commit — next: P4 (component cases under `componentPage`).
 - 2026-12-27 06:40 — P5 (leg 5): devDep `@earendil-works/pi-roam` → `1.12.0` (pi-ai/pi-coding-agent stay `1.11.0`, peer range stays `^1.11.0`), `CONSUMED_SURFACE.md` gains the `v1/testing/component` migration row, and `package.json` gains `overrides["@earendil-works/pi-schema"] = "1.12.0"` (decision E1 in `decisions.md`): at the pin bun nests two `pi-schema@1.12.0` copies plus a hoisted `1.11.0`, so `Optional` is a class from two instances, chord's `obj()` `instanceof` fails and the snapshot walker throws `…managedBy.anyOf[2].properties.name: expected a schema` on 2 contract-blueprint cases; the override collapses the tree to one instance. `bun install --frozen-lockfile` exit 0 · `bun test` 898 pass / 0 fail (64 files) · `bun run check` exit 0 (coverage-gate PASS 85.30 % lines / 85.94 % functions; `bun check` ✓ No type errors in 190 files — the P1 TS2307 probe clears) · doc-sweeps PASS; § Acceptance criteria untouched (edits only in `## Evidence`, `## Progress log`, `## Next`) → commit — next: P6 (tests.yml Chromium job + one changeset fragment).
-- 2026-12-27 07:20 — P6 (leg 6): `.github/workflows/tests.yml` gains the `Widget page contract (Chromium)` step running pi-roam's register with `PI_ROAM_BROWSER_TESTS=1` over `test/widget-page.component.test.tsx` (Chromium comes from ubuntu-latest's own `google-chrome`, which pi-roam's chromium-path finds on PATH; no browser download), and `.changesets/2026-12-27-fix-82cc8bde.md` (type fix, issue 28) records the pi-roam 1.12.0 pin note. P6's own finding, recorded as decision E2: the component file must speak the runner's API — `node:test` (`describe`/`it`) and `node:assert/strict` (`assert.equal`/`assert.ok`) — because pi-roam's page bundler resolves only those; the P4 draft's `bun:test` + `expect` typechecked but could never bundle (`Could not resolve "bun:test"`, then `no matching export … expect`). The page bundle also defines `process.env` as `{}` and the in-page `node:test` shim ignores `skip` options, so the skip guard is the runner's `BROWSER_SKIP` naming the absent browser in the describe title, not an in-page skip. Measured on the real node: `rg -n "testing/register" .github/workflows/tests.yml` exit 0 · fragment in `.changesets/` · `bun run check` exit 0 (898 pass / 0 fail, 64 files, coverage-gate PASS 85.30 % / 85.94 %, no type errors in 190 files) · doc-sweeps PASS; § Acceptance criteria untouched → commit — next: P7 (close-out: roadmap row 16, `/review-change` receipt at head, PR with `Closes #28`).
+- 2026-12-27 09:10 — P7 (leg 7): close-out ladder. Coherence review (attempt 1 of max 3, fresh context) **REVIEW-PASS** — AC1–AC7 re-verified against the bytes, 0 blockers, 0 corrections; recorded in `## Review`. Roadmap row 16 stays `in-progress` until merge (the PR is the deliverable); the branch was pushed, the PR opened with `Closes #28` and the unit doc as the verification record, and the `/review-change` receipt emitted at the PR head; `Review: receipt current at <40-hex> · pr <url>` recorded — next: coherence-review leg (leg 8) re-verifies the receipt at the PR head and closes the relay.
 
 ## Next
 
-Triage paste, then execute P1. — P1 done (leg 1); P2 (fence) done (leg 2); P3 (un-break the suite) done (leg 3); P4 (component cases) done (leg 4); P5 (pin + peer record) done (leg 5); P6 (CI browser job + changeset) done (leg 6); P7 (close-out: roadmap row 16, `/review-change` receipt at head, PR with `Closes #28`) next.
+Triage paste, then execute P1. — P1 done (leg 1); P2 (fence) done (leg 2); P3 (un-break the suite) done (leg 3); P4 (component cases) done (leg 4); P5 (pin + peer record) done (leg 5); P6 (CI browser job + changeset) done (leg 6); P7 (close-out: roadmap row 16, `/review-change` receipt at head, PR with `Closes #28`) — close-out ladder run by leg 7; coherence review leg 8 follows.
 
 ## References
 
