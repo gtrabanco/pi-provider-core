@@ -1062,3 +1062,13 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Files:** 24 files
 - **Summary:** Session-close for the unit 15-publish-ci-v2 relay (issue #27): the relay is Complete (relay check + closeout PASS), PR #31 open with `Closes #27`, receipt re-emitted current at the branch head after bookkeeping-only commits.
 - **Next:** Owner merges PR #31; post-merge add the FAMILY_TOKEN secret.
+## 2026-12-27T03:53:56Z — feat/15-publish-ci-v2 — narrative
+- **Commits:** 37 (`3f0f9ef5…08f91378`)
+- **Files:** 24 files
+
+## 2026-12-27T03:54:01Z — feat/15-publish-ci-v2 — manual
+- **Commits:** 37 (`3f0f9ef5…08f91378`)
+- **Files:** 24 files
+- **Summary:** /log-session for the unit 15-publish-ci-v2 relay session (issue #27), closing pass: the relay is Complete (relay check + relay closeout PASS, receipt current) with PR #31 open at 08f91378 — verified OPEN via gh this turn; this context's own work was leg 6 = P6 (parity notice renderer + poster, commits 462ab4bd + 02996f65) and the session log bookkeeping; successor legs landed P7 and the P8 review + close-out ladder (REVIEW-PASS attempt 1 of 3). No further agent work pending.
+- **Decisions:** Receipt-currency bookkeeping: docs/LOGS commits after the review froze 513ef915 were handled by re-emitting the SHA-bound receipt at each new branch head (bookkeeping-only delta, 0 branch-substantive paths — the unit-09 precedent) instead of re-running the coherence review; the last receipts posted current at c6c17cc7, b4ddb220 and 08f91378. session-close close required the entry to sit appended-but-uncommitted; its own commit lands the entry (08f91378).
+- **Next:** Owner side only: merge PR #31 (closes #27; if the branch moves again before merge, re-emit the receipt at the new head: agentic-workflow review-receipt emit --pr 31 --head <40-hex> --scope-base origin/main --scope docs/features/15-publish-ci-v2/SPEC.md,.github/workflows/publish.yml,scripts,test,skills/pi-parity-sync,.changesets/README.md --axes code,verify,security,perf — then post). Post-merge: add the FAMILY_TOKEN fine-grained PAT (issues:write on the 4 provider repos) as a repo secret; the poster step fails closed until then.
