@@ -92,3 +92,27 @@ schema`. The failure is upstream class-identity, not our code: measured by
   (`bun test` 898 pass / 0 fail, `bun run check` exit 0). Drop condition:
   when pi-ai/pi-coding-agent move to 1.12.0 (the upcoming release the unit's
   non-goals name) the override becomes redundant and must be removed.
+
+- **E2** — 2026-12-27 · component-runner contract (P6) · repository — the
+  component test file must use `node:test` (`describe`/`it`) and
+  `node:assert/strict` (`assert.equal`/`assert.ok`), **not** `bun:test`. Why,
+  measured with the real runner (the host's real node, `node --import
+@earendil-works/pi-roam/v1/testing/register --test
+test/widget-page.component.test.tsx`): pi-roam's page bundler resolves only
+  `node:test` and `node:assert(/strict)?` into its in-page shims — a
+  `bun:test` import fails the bundle with `Could not resolve "bun:test"`,
+  and `expect` from `node:test` fails with `no matching export` (the shim
+  exports `describe`/`it`/`skip`/`todo`, not `expect`). The P4 draft's
+  `bun:test` + `expect` passed `tsc` only because bun types were installed; it
+  could never have run in the page. Two further facts the successor needs
+  from the same measurement: (a) the page bundle defines `process.env` as
+  `{}` (`bundle.ts` `define`), so an in-page `PI_ROAM_BROWSER_TESTS` read is
+  always `undefined`; the skip guard is therefore not a feature of the page —
+  the register's own `BROWSER_SKIP` is the only host that knows, and the
+  file's `describe` title names the absent browser (`— skipped: …`); (b) the
+  page-side `node:test` shim ignores `skip` options (`registering()` never
+  reads `options.skip`), so `describe.skipIf`/`it.skip` are **not** a way to
+  park the cases — the honest contract is: the file runs only in a browser
+  host, and a browserless host fails at `Browser.start` before cases register
+  (measured: `Browser: a page test needs Chrome or Chromium …`). The CI job
+  adds the Chromium that makes it green (P6's `tests.yml` step).

@@ -27,7 +27,8 @@
  * finds) answers, so typecheck keeps running under the repo's `lib: ["ESNext"]`.
  */
 
-import { describe, expect, test } from "bun:test";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import { componentPage } from "@earendil-works/pi-roam/v1/testing/component";
 import { createElement } from "react";
 import {
@@ -166,10 +167,12 @@ async function draw(node: unknown): Promise<Page> {
   return page;
 }
 
-describe.skipIf(BROWSER_SKIP_ABSENT !== undefined)(
-  "AC9f page tests under /v1/testing/component",
+describe(
+  BROWSER_SKIP_ABSENT === undefined
+    ? "AC9f page tests under /v1/testing/component"
+    : `AC9f page tests under /v1/testing/component — skipped: ${BROWSER_SKIP_ABSENT}`,
   () => {
-    test("the page mounts in a real document before React DOM draws", async () => {
+    it("the page mounts in a real document before React DOM draws", async () => {
       const page = await draw(
         createElement(WidgetGallery, { theme: THEME, items: SIX_KINDS }),
       );
@@ -177,33 +180,33 @@ describe.skipIf(BROWSER_SKIP_ABSENT !== undefined)(
         window?: unknown;
         document?: unknown;
       };
-      expect(typeof scope.window).toBe("object");
-      expect(typeof scope.document).toBe("object");
-      expect(found(widget(page, "gallery"))).toBe(true);
+      assert.equal(typeof scope.window, "object");
+      assert.equal(typeof scope.document, "object");
+      assert.equal(found(widget(page, "gallery")), true);
       page.render(null);
     });
 
-    test("each of the six artifact kinds draws inline from one gallery mount", async () => {
+    it("each of the six artifact kinds draws inline from one gallery mount", async () => {
       const page = await draw(
         createElement(WidgetGallery, { theme: THEME, items: SIX_KINDS }),
       );
-      expect(found(widget(page, "gallery"))).toBe(true);
+      assert.equal(found(widget(page, "gallery")), true);
       const image = widget(page, "image");
-      expect(found(image)).toBe(true);
-      expect(image?.attribute("src")).toBe("blob:one");
-      expect(image?.attribute("alt")).toBe("a picture");
-      expect(found(widget(page, "audio"))).toBe(true);
-      expect(found(widget(page, "video"))).toBe(true);
+      assert.equal(found(image), true);
+      assert.equal(image?.attribute("src"), "blob:one");
+      assert.equal(image?.attribute("alt"), "a picture");
+      assert.equal(found(widget(page, "audio")), true);
+      assert.equal(found(widget(page, "video")), true);
       const text = (page.screen as unknown as PageScreen).container as {
         textContent?: string | null;
       };
-      expect(text.textContent).toContain("report.pdf");
-      expect(text.textContent).toContain("notes.md");
-      expect(text.textContent).toContain("plan.docx");
+      assert.ok(text.textContent?.includes("report.pdf"));
+      assert.ok(text.textContent?.includes("notes.md"));
+      assert.ok(text.textContent?.includes("plan.docx"));
       page.render(null);
     });
 
-    test("the theme slot reaches every drawn kind", async () => {
+    it("the theme slot reaches every drawn kind", async () => {
       const themed: WidgetTheme = {
         ...THEME,
         radius: "44px",
@@ -212,15 +215,15 @@ describe.skipIf(BROWSER_SKIP_ABSENT !== undefined)(
       const page = await draw(
         createElement(WidgetGallery, { theme: themed, items: SIX_KINDS }),
       );
-      expect(found(widget(page, "gallery"))).toBe(true);
-      expect(widget(page, "image")?.styled("borderRadius")).toBe("44px");
+      assert.equal(found(widget(page, "gallery")), true);
+      assert.equal(widget(page, "image")?.styled("borderRadius"), "44px");
       const card = widget(page, "file-card");
-      expect(card?.styled("borderRadius")).toBe("44px");
-      expect(card?.styled("background")).toContain("rgb(1, 2, 3)");
+      assert.equal(card?.styled("borderRadius"), "44px");
+      assert.ok(card?.styled("background").includes("rgb(1, 2, 3)"));
       page.render(null);
     });
 
-    test("the AnswerFoot slot mounts its media beside the built-in row", async () => {
+    it("the AnswerFoot slot mounts its media beside the built-in row", async () => {
       const calls: { token: unknown; options: unknown }[] = [];
       const componentOf = (
         token: unknown,
@@ -231,18 +234,18 @@ describe.skipIf(BROWSER_SKIP_ABSENT !== undefined)(
         return { token, component, ...(options as object) };
       };
       const entry = answerFootEntry(componentOf as never);
-      expect(calls.length).toBe(1);
-      expect(entry.token.name).toBe("answer-foot");
-      expect(entry.replaces).toBe(true);
+      assert.equal(calls.length, 1);
+      assert.equal(entry.token.name, "answer-foot");
+      assert.equal(entry.replaces, true);
       const page = await draw(createElement(WidgetAnswerFoot, footProps()));
       const foot = widget(page, "answer-foot");
-      expect(found(foot)).toBe(true);
-      expect(found(foot?.finds('[data-widget="image"]') ?? null)).toBe(true);
-      expect(foot?.text).toContain("built-in-foot");
+      assert.equal(found(foot), true);
+      assert.equal(found(foot?.finds('[data-widget="image"]') ?? null), true);
+      assert.ok(foot?.text.includes("built-in-foot"));
       page.render(null);
     });
 
-    test("an audio player carries the a11y name and controls a keyboard can reach", async () => {
+    it("an audio player carries the a11y name and controls a keyboard can reach", async () => {
       const page = await draw(
         renderFile(
           {
@@ -255,11 +258,11 @@ describe.skipIf(BROWSER_SKIP_ABSENT !== undefined)(
         ),
       );
       const player = widget(page, "audio")?.finds("audio") ?? null;
-      expect(found(player)).toBe(true);
+      assert.equal(found(player), true);
       const audio = player as ElementParts;
-      expect(audio.attribute("aria-label")).toBe("the spoken summary");
-      expect(audio.html).toContain("controls");
-      expect(audio.html).toContain('preload="metadata"');
+      assert.equal(audio.attribute("aria-label"), "the spoken summary");
+      assert.ok(audio.html?.includes("controls"));
+      assert.ok(audio.html?.includes('preload="metadata"'));
       page.render(null);
     });
   },

@@ -76,3 +76,16 @@ jobs:
 
       - name: Documentary sweeps
         run: bun run tools/doc-sweeps.ts
+
+      # The widget's page contract (`test/widget-page.component.test.tsx`)
+      # runs in a real Chromium against a real pi-roam server, through
+      # pi-roam's node register — never through bun's runner, which cannot
+      # resolve `/v1/testing/component` and is fenced off by name in
+      # `bunfig.toml`. Chromium comes from ubuntu-latest's own
+      # `google-chrome` (pi-roam's chromium-path finds it on PATH), so the
+      # job needs no browser download. When no browser answers, the runner
+      # reports its named skip instead of failing the gate.
+      - name: Widget page contract (Chromium)
+        run: |
+          PI_ROAM_BROWSER_TESTS=1 node --import @earendil-works/pi-roam/v1/testing/register \
+            --test "test/widget-page.component.test.tsx"
