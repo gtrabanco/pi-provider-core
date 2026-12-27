@@ -44,7 +44,12 @@ const {
   isTextKind,
 } = kinds as typeof kinds & Record<string, unknown>;
 
-const { MAX_WIDGET_BYTES, loadWidgetFile } = load as typeof load & {
+const {
+  MAX_WIDGET_BYTES,
+  loadWidgetFile,
+  isOversizedWidgetFile,
+  widgetFileName,
+} = load as typeof load & {
   MAX_WIDGET_BYTES: number;
   loadWidgetFile: (
     files: WidgetFilesAccess,
@@ -52,6 +57,8 @@ const { MAX_WIDGET_BYTES, loadWidgetFile } = load as typeof load & {
     ctx: { abortSignal?: AbortSignal },
     hooks?: unknown,
   ) => Promise<LoadedWidgetFile | undefined>;
+  isOversizedWidgetFile: (answer: { kind: string } | undefined) => boolean;
+  widgetFileName: (path: string) => string;
 };
 
 /** The `Files` slice the loaders use; the harness conforms to it exactly. */
@@ -600,6 +607,176 @@ describe("AC9b the downloaded URL becomes the player source", () => {
     );
     expect(answer).toBeUndefined();
     expect(urls.created).toEqual([]);
+  });
+});
+
+describe("AC9b the platform decoder, filename and oversized verdict", () => {
+  test("an image with no injected decoder reads the platform Image's natural size", async () => {
+    const holder = globalThis as { Image?: unknown };
+    const originalImage = holder.Image;
+    const originalFetch = globalThis.fetch;
+    try {
+      holder.Image = class {
+        src = "";
+        naturalWidth = 640;
+        naturalHeight = 480;
+        async decode(): Promise<void> {}
+      };
+      globalThis.fetch = (async () =>
+        new Response(pngBlob())) as unknown as typeof fetch;
+      const { files } = fakeFiles();
+      const urls = scriptedUrls();
+      const answer = await loadWidgetFile(
+        files,
+        { path: "/tmp/photo.png", kind: "image", alt: "" },
+        { abortSignal: new AbortController().signal },
+        { urls: urls.script },
+      );
+      expect(answer).toEqual({
+        kind: "image",
+        src: urls.created[0]!,
+        alt: "photo.png",
+        filename: "photo.png",
+        width: 640,
+        height: 480,
+      });
+    } finally {
+      holder.Image = originalImage;
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test("a platform Image that fails to decode revokes the URL", async () => {
+    const holder = globalThis as { Image?: unknown };
+    const originalImage = holder.Image;
+    try {
+      holder.Image = class {
+        src = "";
+        naturalWidth = 0;
+        naturalHeight = 0;
+        async decode(): Promise<void> {
+          throw new Error("decode failed");
+        }
+      };
+      const { files } = fakeFiles();
+      const urls = scriptedUrls();
+      const answer = await loadWidgetFile(
+        files,
+        { path: "/tmp/broken.png", kind: "image", alt: "" },
+        { abortSignal: new AbortController().signal },
+        {
+          urls: urls.script,
+          fetchImpl: async () => new Response(pngBlob()),
+        },
+      );
+      expect(answer).toBeUndefined();
+      expect(urls.revoked).toEqual(urls.created);
+    } finally {
+      holder.Image = originalImage;
+    }
+  });
+
+  test("no platform Image answers no image and still revokes the URL", async () => {
+    const holder = globalThis as { Image?: unknown };
+    const originalImage = holder.Image;
+    try {
+      holder.Image = undefined;
+      const { files } = fakeFiles();
+      const urls = scriptedUrls();
+      const answer = await loadWidgetFile(
+        files,
+        { path: "/tmp/no-decoder.png", kind: "image", alt: "" },
+        { abortSignal: new AbortController().signal },
+        {
+          urls: urls.script,
+          fetchImpl: async () => new Response(pngBlob()),
+        },
+      );
+      expect(answer).toBeUndefined();
+      expect(urls.revoked).toEqual(urls.created);
+    } finally {
+      holder.Image = originalImage;
+    }
+  });
+
+  test("the platform object-URL factory serves a load when no url hook is injected", async () => {
+    const { files } = fakeFiles();
+    const answer = await loadWidgetFile(
+      files,
+      { path: "/tmp/platform.mp3", kind: "audio", alt: "" },
+      { abortSignal: new AbortController().signal },
+      {
+        fetchImpl: async () => new Response(new Blob([new Uint8Array([1, 2])])),
+      },
+    );
+    expect(answer?.kind).toBe("audio");
+    const loaded = answer as LoadedWidgetFile;
+    expect(loaded.src.startsWith("blob:")).toBe(true);
+    URL.revokeObjectURL(loaded.src);
+  });
+
+  test("the platform object-URL factory revokes a failed image decode", async () => {
+    const holder = globalThis as { Image?: unknown };
+    const originalImage = holder.Image;
+    try {
+      holder.Image = class {
+        src = "";
+        naturalWidth = 0;
+        naturalHeight = 0;
+        async decode(): Promise<void> {
+          throw new Error("decode failed");
+        }
+      };
+      const { files } = fakeFiles();
+      const answer = await loadWidgetFile(
+        files,
+        { path: "/tmp/platform-broken.png", kind: "image", alt: "" },
+        { abortSignal: new AbortController().signal },
+        {
+          fetchImpl: async () => new Response(pngBlob()),
+        },
+      );
+      expect(answer).toBeUndefined();
+    } finally {
+      holder.Image = originalImage;
+    }
+  });
+
+  test("a rejecting fetch answers nothing and creates no URL", async () => {
+    const { files } = fakeFiles();
+    const urls = scriptedUrls();
+    const answer = await loadWidgetFile(
+      files,
+      { path: "/tmp/clip.mp3", kind: "audio", alt: "" },
+      { abortSignal: new AbortController().signal },
+      {
+        urls: urls.script,
+        fetchImpl: async () => {
+          throw new Error("network down");
+        },
+      },
+    );
+    expect(answer).toBeUndefined();
+    expect(urls.created).toEqual([]);
+  });
+
+  test("the oversized verdict and the filename helper answer their boundary cases", () => {
+    expect(
+      isOversizedWidgetFile({ kind: "oversized", path: "/x", size: 1 }),
+    ).toBe(true);
+    expect(isOversizedWidgetFile(undefined)).toBe(false);
+    expect(
+      isOversizedWidgetFile({
+        kind: "audio",
+        src: "blob:x",
+        alt: "",
+        filename: "a.mp3",
+      }),
+    ).toBe(false);
+
+    expect(widgetFileName("C:\\dir\\clip.mp4")).toBe("clip.mp4");
+    expect(widgetFileName("/tmp/trailing/")).toBe("/tmp/trailing/");
+    expect(widgetFileName("/tmp/plain.mp4")).toBe("plain.mp4");
   });
 });
 

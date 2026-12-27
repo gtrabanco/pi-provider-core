@@ -162,7 +162,7 @@ runtime and the inline-files widget standard this package composes against.
 ## Version policy (identical to the providers')
 
 MAJOR and MINOR match the pi release line this release is verified against;
-PATCH is this package's own cadence. pi 1.11.0 verified → `1.11.0`.
+PATCH is this package's own cadence. pi 1.12.0 verified → `1.12.0`.
 
 Verify with:
 

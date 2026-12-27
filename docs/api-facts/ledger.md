@@ -130,6 +130,7 @@ pi-ai-loader.ts` resolves the streaming factories from the host's instance —
 
 # Version pins verified against (history)
 
+- pi / pi-ai / pi-roam **1.12.0** (release 1.12.0, 2026-12-27): the three family devDeps moved to 1.12.0 together and `bun run check` passed at that pin; peer ranges stay `^1.11.0` (runtime floor).
 - pi / pi-ai / pi-roam **1.11.0** (founding import, 2026-12-22): the three
   provider repos at 1.10.x–1.11.0 were merged; the chain composition and env
   semantics are pinned by tests.

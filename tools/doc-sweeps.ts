@@ -380,10 +380,25 @@ const UNIT_12_FRAGMENTS = [
   "2026-12-26-feature-measured-pins-provider-data.md",
 ];
 
-const changesets = readdirSync(CHANGESET_DIR)
-  .filter((name) => name.endsWith(".md") && name !== "README.md")
-  .sort()
-  .map((file) => ({ file, text: read(join(CHANGESET_DIR, file)) }));
+const changesetDirs = [
+  CHANGESET_DIR,
+  ...readdirSync(CHANGESET_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name === "delivered")
+    .flatMap((entry) =>
+      readdirSync(join(CHANGESET_DIR, entry.name), { withFileTypes: true })
+        .filter((inner) => inner.isDirectory())
+        .map((inner) => join(CHANGESET_DIR, entry.name, inner.name)),
+    ),
+];
+
+const changesets = changesetDirs
+  .flatMap((dir) =>
+    readdirSync(dir)
+      .filter((name) => name.endsWith(".md") && name !== "README.md")
+      .sort()
+      .map((file) => ({ file, text: read(join(dir, file)) })),
+  )
+  .sort((left, right) => left.file.localeCompare(right.file));
 
 {
   const problems: string[] = [];

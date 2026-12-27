@@ -105,6 +105,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: parity-report
+          path: parity-report
 
       - name: Create or update the parity issue
         uses: actions/github-script@v8
@@ -114,8 +115,8 @@ jobs:
             // The report is read from the artifact FILE, never interpolated
             // into this script's source text.
             const fs = require('fs');
-            const rows = JSON.parse(fs.readFileSync('/tmp/parity-rows.json', 'utf8'));
-            const verification = fs.readFileSync('/tmp/parity-verification.txt', 'utf8').trim();
+            const rows = JSON.parse(fs.readFileSync('parity-report/parity-rows.json', 'utf8'));
+            const verification = fs.readFileSync('parity-report/parity-verification.txt', 'utf8').trim();
 
             const errors = rows.filter((r) => r.status && r.status.error);
             const updates = rows.filter((r) => r.status && !r.status.error && r.fresh === false);

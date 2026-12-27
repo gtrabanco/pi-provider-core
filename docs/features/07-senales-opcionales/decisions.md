@@ -1,14 +1,7 @@
 # Decisions — 07-senales-opcionales
 
-```text
 open-questions@1
-Unit: 07-senales-opcionales
-Open questions: 0
-Pending: none
-Route back: none
-Continuation: none
-Decision: none
-```
+id | date | type | question | blocks | search-receipt | options | route
 
 ## Ledger entries
 
