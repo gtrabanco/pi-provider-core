@@ -18,13 +18,17 @@ The parity pass settles the adoption content in the PR. Its machine face is
       "surface": "the pi API name (compat key, ExtensionAPI method, facet)",
       "what": "what it enables for THIS repo's models/users",
       "how": "the compat key / hook / setting to change",
-      "measurement": "no probe needed | probe needed? ask filed? adopted upstream"
-    }
+      "measurement": "no probe needed | probe needed? ask filed? adopted upstream",
+    },
   ],
   "adoptLater": [{ "item": "…", "waitingOn": "…" }],
   "notApplicable": [{ "item": "…", "reason": "…" }],
   "workaroundsObsolete": [
-    { "symptom": "…", "behavior": "…", "verifyWith": "the local test that pins it" }
+    {
+      "symptom": "…",
+      "behavior": "…",
+      "verifyWith": "the local test that pins it",
+    },
   ],
   "wireBehavior": "No request payloads change in this migration.",
   "registryNote": "only when the registry disagrees with the named version",
@@ -33,9 +37,9 @@ The parity pass settles the adoption content in the PR. Its machine face is
     {
       "item": "the pi surface that needs universalizing (e.g. one debug command)",
       "detail": "what the universal version gives every provider",
-      "gate": "what must land before a repo can adopt it"
-    }
-  ]
+      "gate": "what must land before a repo can adopt it",
+    },
+  ],
 }
 ```
 
