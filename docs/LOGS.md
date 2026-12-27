@@ -1056,3 +1056,9 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Summary:** /log-session for the unit 15-publish-ci-v2 relay session (issue #27): leg 6 = P6 parity notice + poster landed (462ab4bd + 02996f65), successor legs completed P7 and the P8 review + close-out ladder (REVIEW-PASS attempt 1 of 3; PR #31 open with Closes #27); relay check + closeout PASS with the receipt re-emitted current at c6c17cc7 after the bookkeeping commits.
 - **Decisions:** Neutral-text enforced in the renderer (a core name throws, never ships); dedup marker keyed repo+version+surface so re-runs cannot double-post; failed rows recorded not thrown with exit 1 while missing (resume-only-missing); receipt re-emitted at the moved head per the unit-09 bookkeeping-only precedent.
 - **Next:** Relay Complete. Owner: merge PR #31 (verified OPEN, closes #27); post-merge add the FAMILY_TOKEN secret (poster fails closed until then). If another commit lands on the branch first, re-emit the receipt at the new head before merging.
+
+## 2026-12-27T03:24:00Z — feat/15-publish-ci-v2 — manual
+- **Commits:** 35 (`3f0f9ef5…c6c17cc7` at render; two bookkeeping commits later)
+- **Files:** 24 files
+- **Summary:** Session-close for the unit 15-publish-ci-v2 relay (issue #27): the relay is Complete (relay check + closeout PASS), PR #31 open with `Closes #27`, receipt re-emitted current at the branch head after bookkeeping-only commits.
+- **Next:** Owner merges PR #31; post-merge add the FAMILY_TOKEN secret.
