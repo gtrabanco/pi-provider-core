@@ -74,9 +74,16 @@ on:
 permissions:
   contents: read
 
+# One in-flight release per ref: a second dispatch queues instead of racing
+# the stamp or double-posting the notices. Queued — never cancelled — so an
+# accidental double-click publishes once, then once again but idempotently.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   publish:
-    if: github.repository == 'gtrabanco/pi-provider-core'
+    if: github.repository == 'gtrabanco/pi-provider-core' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write # the stamp's release commit and the version tag
@@ -431,7 +438,7 @@ jobs:
   # needs is satisfied by skipped jobs, so the notices still run alone.
   parity-issues:
     name: Post the parity notices (FAMILY_TOKEN)
-    if: inputs.dry_run != true
+    if: github.repository == 'gtrabanco/pi-provider-core' && github.ref == 'refs/heads/main' && inputs.dry_run != true
     needs: publish
     runs-on: ubuntu-latest
     # Un-gated permissions floor: this job opens/updates issues in the

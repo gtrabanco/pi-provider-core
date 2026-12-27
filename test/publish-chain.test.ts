@@ -77,6 +77,7 @@ interface Workflow {
   readonly name?: string;
   readonly on?: Record<string, unknown>;
   readonly permissions?: Record<string, unknown>;
+  readonly concurrency?: Record<string, unknown>;
   readonly jobs?: Record<string, WorkflowJob>;
 }
 
@@ -199,6 +200,57 @@ describe("publish.yml — every writing step carries the dry_run guard", () => {
         expect(step.guarded).toMatch(/dry_run/i);
       }
     }
+  });
+});
+
+describe("publish.yml — abuse hardening of the issues leg (anti-spam)", () => {
+  test("the parity job only references the production environment, which must carry protection rules", () => {
+    // The composition the secrets isolation relies on: only ONE job names
+    // the environment, so only that job can touch FAMILY_TOKEN — and the
+    // environment is the layer a maintainer cannot bypass without admin.
+    const workflow = loadWorkflow();
+    const envs = Object.values(workflow.jobs ?? {})
+      .map((job) => job?.environment)
+      .filter((environment) => environment !== undefined);
+    expect(envs).toEqual(["parity-issues"]);
+  });
+
+  test("runs of the publish workflow never overlap (one in-flight release)", () => {
+    // Two concurrent dispatches would double-post dedupable notices and
+    // race the stamp; the group pins whole runs per ref, the later queues.
+    const concurrency = loadWorkflow().concurrency as
+      { group?: string; "cancel-in-progress"?: boolean } | undefined;
+    expect(concurrency?.group).toMatch(/github\.ref/);
+    expect(concurrency?.["cancel-in-progress"]).toBe(false);
+  });
+
+  test("the parity job refuses to run off protected refs (antipattern guard)", () => {
+    // PROT pattern note: a pusher (non-admin) cannot dispatch into an env
+    // with this guard plus deployment branch protection; the environment
+    // must carry deployment_branch_policy=selected (configured owner-side).
+    const parity = parityJob(loadWorkflow());
+    // The repo only publishes from main: keep the notices bound to it too.
+    expect(`${parity.if ?? ""}`).toMatch(/github\.ref == 'refs\/heads\/main'/);
+  });
+
+  test("a failed notice post still fails the run (no silent retries forever)", () => {
+    // Spam vector the other way: a retry loop he can trigger. The poster
+    // posts once per run — no workflow-level retry exists (searched).
+    const parityText = JSON.stringify(parityJob(loadWorkflow()));
+    expect(parityText).not.toContain("retry");
+    expect(parityText).not.toContain("continue-on-error");
+  });
+
+  test("the dispatch-triggered workflow cannot run on a fork", () => {
+    // Fork dispatches run with the fork's own zero secrets; the guard pins
+    // the ore repo so a forged dispatch from a fork context is inert.
+    const workflow = loadWorkflow();
+    expect(publishJob(workflow).if).toMatch(
+      /github\.repository == 'gtrabanco\/pi-provider-core'/,
+    );
+    expect(parityJob(workflow).if).toMatch(
+      /github\.repository == 'gtrabanco\/pi-provider-core'/,
+    );
   });
 });
 
