@@ -354,8 +354,8 @@ check` PASS output.)
 
 | obligation-id | authority-source | affected-use-case-or-invariant                                                                                                  | phase | task               | implementation-owner | validator                                  | required-evidence                      | status  |
 | ------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------------ | -------------------- | ------------------------------------------ | -------------------------------------- | ------- |
-| O1            | AC1              | the decision contract (line-zero pi-align, split, discordance refusal, empty refusal) is RED-first and the tests pin the policy | P1    | contract suite     | execute-phase        | the suite RED then GREEN over the v2 shape | suite output + discriminated-at record | planned |
-| O2            | AC2              | npm authority: the pi line comes from dist-tags.devDeps pins, never a CI argument; selective consumption; breaking left pending | P2    | release core v2    | execute-phase        | rewritten suites green + dry-run demo      | suite output + demo                    | planned |
+| O1            | AC1              | the decision contract (line-zero pi-align, split, discordance refusal, empty refusal) is RED-first and the tests pin the policy | P1    | contract suite     | execute-phase        | the suite RED then GREEN over the v2 shape | suite output + discriminated-at record | verified |
+| O2            | AC2              | npm authority: the pi line comes from dist-tags.devDeps pins, never a CI argument; selective consumption; breaking left pending | P2    | release core v2    | execute-phase        | rewritten suites green + dry-run demo      | suite output + demo                    | verified |
 | O3            | AC3              | one real mode + dry_run; self-explanatory validation; no duplicated already-stamped logic                                       | P3    | publish.yml v2     | execute-phase        | workflow contract suite green              | suite output                           | planned |
 | O4            | AC4              | pi-align gates against the NEW pins before publishing; auto leans on tests.yml without re-testing                               | P4    | gate order         | execute-phase        | workflow suite order rows green            | suite output                           | planned |
 | O5            | AC5              | api-delta deterministic, 0 LLM, reuses the unit-13 snapshot format                                                              | P5    | api-delta.ts       | execute-phase        | suite + demo against a historical pair     | suite output + demo                    | planned |
@@ -394,6 +394,10 @@ confirms it — the lane asks via the triage's relay-seam = ask.
 | AC1 (P1 RED)  | `bun test test/release-decision-v2.test.ts` | exit 1                 | `0 pass / 11 fail` — the pre-v2 engine has no v2 shape               | leg 1       |
 | AC1 (P1 gate) | `bun test`                                  | exit 1, new suite only | `899 pass / 11 fail / 910 tests` — the new suite is the ONLY failure | leg 1       |
 | AC1 (P1 gate) | `bun run coverage-gate`                     | exit 0                 | `lines 85.30% / functions 85.94% (threshold 85.00%)`                 | leg 1       |
+| AC2 (P2)      | `bun test`                                  | exit 0                 | `910 pass / 0 fail` — the P1 contract (11/11) is green over the v2 engine | leg 2       |
+| AC2 (P2 gate) | `bun run coverage-gate`                     | exit 0                 | `lines 85.39% / functions 86.17% (threshold 85.00%)`                 | leg 2       |
+| AC2 (P2)      | `bun run typecheck`                         | exit 0                 | `No type errors in 190 files`                                        | leg 2       |
+| AC2 (P2 demo) | `bun run release --dry-run`                 | exit 0                 | `v1.11.0 -> v1.11.1 (auto (split): PATCH +27 fragment(s), 1 pending for the next pi-align)`; `pi line 1.11 (pins + npm)` | leg 2       |
 
 ## Progress log
 
@@ -405,14 +409,16 @@ One entry per step taken. Format exactly:
 - 2026-12-27 — triage run (`unit-route --triage 15-publish-ci-v2`): 9 steps, tiers cheap/strong, budget strong, relay 9 legs = 8 phases + 1 coherence review; block pasted verbatim under `## Triaged steps`; decisions.md D1 carries the relay-seam question — commit 0248b106; roadmap row 15 in-progress — commit 01e1ef15 — next: owner answer on the route.
 - 2026-12-27 — owner answered D1 (ask 8bfba529): **relay legs** (9 = 8 phases + coherence review). Packet bootstrapped at `.agentic-workflow/relays/15-publish-ci-v2/` (git-excluded); `relay check` PASS; memory probe degraded (session-ambiguity) recorded at lane start, work continues — next: leg 1 = P1 (RED-first decision contract suite), dispatched via the relay seam.
 - 2026-12-27 — leg 1 = P1: `test/release-decision-v2.test.ts` written (11 rows: line-zero pi-align x.y.0 + the core's PATCH cadence 1.12.1→1.12.2; auto split consumes non-breaking and leaves breaking; all-breaking → refuse with the pi-align instruction; empty release → refuse; pi-line discordance across the three family pins → refuse; unreadable pi line → refuse; forced > pi-align > auto precedence; manual-patch orthogonal). RED verified against the pre-v2 `decideVersion`: `0 pass / 11 fail`; `bun test` → `899 pass / 11 fail` (the new suite is the ONLY failure), `bun run coverage-gate` PASS (85.30% / 85.94%) → commit b22af535 — next: P2 (release core v2 + the two rule-8 rewrites).
+- 2026-12-27 — leg 2 = P2: `decideVersion` v2 (pi-align lands x.y.0 of the pi line and keeps the PATCH cadence when the line did not move; auto splits a breaking backlog and leaves the breaking fragments pending; all-breaking and empty releases refused; discordant/unreadable pi line refused; forced > pi-align > auto, manual-patch orthogonal) + npm-authority `resolvePiLine` (dist-tags `latest` + the three devDeps pins, injected probe) + selective consumption in `stampChangelogAndPackage` (`only` list, `{ consumed, pending }`) in `scripts/release-changesets.ts`; `scripts/release.ts` CLI wired to the v2 `--mode` surface (auto default, manual-patch, pi-align, forced + `--version`, republish) with dry-run and the pending-breaking report, no `--pi-align` CI argument. Rule-8 rewrites: `test/release-changesets.test.ts` (27 rows: fragments, resolvePiLine, stamp, the CLI end to end with a stub `npm` on PATH) and `test/publication.test.ts` (9 rows: manifest/tarball surface, the unscoped `pi-provider-core` identity, the three family pins the npm read uses, the version sitting on its pins' line). Registry fact confirmed: `pi-provider-core` is published, latest 1.11.0 (time.modified 2026-12-24T17:29:21.818Z). Checks: P1 contract 11/11 GREEN; `bun test` → `910 pass / 0 fail`; `bun run coverage-gate` PASS (85.39% / 86.17%); `bun run typecheck` clean; `bun run tools/doc-sweeps.ts` PASS; dry-run demo recorded (28 pending → 27 consume + 1 breaking pending, pi line 1.11 from pins+npm) → commit eb54d9fb — next: P3 (publish.yml v2 + workflow contract suite).
 
 ## Next
 
-P2 — release core v2: `decideVersion` v2 (line-zero pi-align, split, empty
-refusal, pi-line discordance refusal) + npm-authority `resolvePiLine` +
-selective consumption in `scripts/release-changesets.ts`, the CLI wiring in
-`scripts/release.ts`, and the two rule-8 rewrites (`test/release-changesets.test.ts`,
-`test/publication.test.ts`). P1's suite must turn GREEN as P2 lands.
+P3 — `publish.yml` v2: one real `mode` choice input (auto default,
+manual-patch, pi-align, forced, republish) + `dry_run`, validation errors that
+name the correction, the duplicated already-stamped logic collapsed into one
+step, and the workflow contract suite `test/publish-workflow.test.ts`
+(RED-first, unit-13 style: parse the yaml, assert the modes, dry_run, summary
+and validation). P4 pins the gate order afterwards.
 
 ## References
 
