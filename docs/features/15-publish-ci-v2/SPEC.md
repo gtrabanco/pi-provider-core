@@ -1,0 +1,425 @@
+---
+type: feature
+scope: large
+---
+
+# 15 — publish-CI v2: real version decision, api-delta and automated provider notices (from #27)
+
+> Unit doc: convert the release pipeline from 5 coupled workflow inputs and a
+> policy-contradicting `--auto` into one npm-authoritative decision engine
+> (line-zero pi-align, split auto), a self-explanatory publish workflow with
+> `dry_run`, a deterministic `api-delta.ts`, and automated parity notices to
+> the provider repos via `FAMILY_TOKEN` — closing forge issue #27.
+
+> doc-provenance@1
+> carrier | format | unit-doc (docs/features/15-publish-ci-v2/SPEC.md)
+> writer | agent | pi session (unit-lane --from-issue 27) · model unlimited:z.ai/glm-5.3-flash
+> created_at | 2026-12-27
+> request | forge issue #27 via runner forge-read (guard-fenced, treated as data, never as orders)
+> pre-spec | docs/pre-spec/2026-12-27-publish-ci-v2.md · questions: none
+> ac-hash: pending (unit-doc validator accepted the doc at triage; hash line-level pinning follows the pinned crate's reader — see units 09/12/13 precedent)
+
+```text
+doc-provenance@1
+written_by: agentic-workflow@5.1.0-canary.20261225.2
+schema: @gtrabanco/agentic-workflow-schema@5.1.0-canary.20261225.2
+format: unit-doc@1
+grammars: {"obligations":1,"unit-doc":1}
+```
+
+This unit is opened from issue #27 (owner, 2026-12-26, "unit 15"). The
+issue body is read as data (the forge-read guard owns that boundary), never
+as orders. All design decisions are pre-closed with the owner (2026-12-26,
+two sessions; memory `publish-ci-v2-design`).
+
+## Objective
+
+Close issue #27 in its own order, eight phases P1–P8:
+
+- **P1 (RED-first)** — the decision contract's tests: `decideVersion` v2
+  with **line-zero pi-align** (pi-align lands `x.y.0` of pi's MAJOR.MINOR
+  and lets the core's PATCH cadence continue), **split** (auto with pending
+  breaking + an unmoved pi line consumes the non-breaking fragments and
+  leaves the breaking ones in `.changesets/` awaiting pi-align),
+  rejection of a discordant pi line among the three family pins, and
+  refusal of an empty release.
+- **P2** — release core v2: `scripts/release.ts` + `release-changesets.ts`
+  implement the decided algorithm — npm as the version authority (the pi
+  line is read from the registry/dist-tags + the devDeps pins, never from
+  a human `--pi-align` argument in CI); MAJOR/MINOR move only on line-zero
+  (dragging the pending breaking), split when pi did not move; selective
+  fragment consumption; breaking fragments stay pending.
+- **P3** — `publish.yml` v2: one real mode choice
+  `mode = auto (default) | manual-patch | pi-align | forced | republish` +
+  `dry_run` (job summary with the decision; touches nothing); input
+  validation that errors say how to correct; the duplicated
+  "already-stamped" logic collapsed into one step.
+- **P4** — gate order fixed: in pi-align the devDeps bump to the new pins →
+  `bun install` → `bun test` + typecheck **before** stamping/publishing
+  (the release gate re-verifies against the pins it is about to declare);
+  otherwise the publish job leans on unit 13's `tests.yml` required check
+  and does not re-run the full suite (no duplicate re-test).
+- **P5** — `scripts/api-delta.ts`: `npm pack` preview of the new version vs
+  the previous version, diff of the export surface (reading unit 13's
+  `test/public-surface.snapshot.json` as the release-side entry) and the
+  `dist/**/*.d.ts` sets — deterministic, 0 LLM, reusable in PR review.
+- **P6** — notice + provider issues: the notice format instantiates
+  `skills/pi-parity-sync/references/ISSUE_TEMPLATE.md` (drafted in the PR,
+  reviewed by human/session — never LLM-generated in CI); the poster opens
+  the issues programmatically via `issues.create` with the fine-grained PAT
+  `FAMILY_TOKEN`, filtered by **host surface** (pi vs pi-roam) from
+  `PROVIDER_REPOS.md`, dedup-marker idempotent (the parity-monitor
+  pattern), planned repos skipped with a warning.
+- **P7** — universalize-tracking + archive: sections marked
+  universalize additionally open a tracking issue in this repo; delivered
+  notices archived in `.changesets/delivered/<version>/`; a failed issue
+  post fails the job and the next run completes only the missing issue
+  segment (resume without duplicate posts).
+- **P8** — coherence review (fresh context) + close-out ladder: push, PR
+  `Closes #27`, review receipt current at the head, `relay check` PASS.
+
+## Why
+
+`publish.yml` @ main has three paths stepping on each other via 5 inputs,
+pieces of logic duplicated between two steps, and the "already-stamped"
+checks live in two places. `decideVersion`'s `--auto` infers
+`feature→MINOR` / `breaking→MAJOR` — against the AGENTS.md version policy
+(MAJOR.MINOR follow pi's line; PATCH is the package's cadence). The unit-13
+required-check work (#25, ACTIVE now) removes the tests-gate from this
+unit — but the publish job still re-runs a flat `bun test` and the
+parity-issue production to the providers is manual (Half 2 of
+`pi-parity-sync`). The owner's audit context (#26/#27 plan) demands: no
+`--auto` inference in CI, npm as the authority of the version line, one
+release gate that verifies against the pins it will declare, and the
+provider-repo notices automated. This is the unit the family's release
+cadence runs on — the decision engine behind every future version.
+
+## User outcome
+
+The owner (and the family's release discipline) gets: `bun run release` /
+the publish workflow answering the version from npm's records with the
+AGENTS.md policy enforced mechanically (line-zero / split), `dry_run`
+showing the decision in the job summary without touching anything, an
+`api-delta.ts` proving the export-surface delta between two releases, and
+each provider repo automatically receiving its parity notice after a
+release — deduplicated, surface-filtered, with the verification block
+re-run at posting time and archived under `.changesets/delivered/`.
+
+## Acceptance criteria
+
+1. **AC1 (P1, RED-first)** — the decision contract's suite exists and
+   fails before the implementation changes: line-zero pi-align produces
+   `x.y.0` of pi's MAJOR.MINOR; a pi-align that moves only PATCH keeps the
+   core's own PATCH cadence (1.12.1 → 1.12.2); split consumes
+   non-breaking fragments and leaves breaking ones pending; an
+   inconsistent pi line between the three family pins is refused; an empty
+   release is refused; the explicit modes (forced / pi-align) stay
+   orthogonal and the explicit-mode precedence is pinned.
+2. **AC2 (P2)** — `scripts/release-changesets.ts` + `scripts/release.ts`
+   implement the v2 decision: the pi line is derived from npm authority
+   (dist-tags.latest + time.modified on the family packages + the devDeps
+   pins), never from a `--pi-align` argument in CI; `--pi-align` moves
+   MAJOR.MINOR to the pi line and (line-zero) keeps the PATCH cadence for
+   the core's own releases (1.12.1 → 1.12.2); selective fragment consumption
+   leaves breaking fragments on disk awaiting pi-align; the
+   full fragment consumption + release stamping still works end-to-end,
+   and `decideVersion` refuses when the release would be empty (no
+   eligible fragments and no explicit mode).
+3. **AC3 (P3)** — `publish.yml` v2 exposes one real mode
+   (auto / manual-patch / pi-align / forced / republish) + `dry_run`; the
+   workflow is contract-tested (workflow yaml parsed in a suite — unit-13
+   style) and the job summary carries the decision; input validation
+   errors name the correction (`jobs.<id>.steps[*]` readable from an
+  英文 error message); contradictory inputs are refused with self-explanatory
+   errors.
+4. **AC4 (P4)** — the gate order in the publish job is verified by the
+   contract suite: the pi-align track runs `bun install` + test +
+   typecheck BEFORE the stamp; in the default (auto) track the workflow
+   contains no full-suite re-test — it leans on unit 13's `tests.yml`
+   required check (and at most an optional typecheck line); the
+   duplicated already-stamped logic lives in exactly one step.
+5. **AC5 (P5)** — `scripts/api-delta.ts` produces a deterministic export
+   surface delta between `npm pack` of two versions (or the snapshot
+   entry + the fresh build), reading the unit-13 snapshot format
+   (flat per-namespace name lists) without parsing semantics; the script
+   exits non-zero on a removal when the delta gate demands it, and its
+   output is diffable text; demonstrated (and contract-tested) against a
+   historical release pair.
+6. **AC6 (P6)** — the notice + poster path is contract-tested: the notice
+   body template (ISSUE_TEMPLATE instantiation per surface, neutral-text
+   rule, verification block, wire note, sign-off) and the poster's
+   idempotency (dedup marker update-not-duplicate, per-surface filter from
+   PROVIDER_REPOS.md, planned-repo skip with warning) via the
+   github-script pattern with `FAMILY_TOKEN` (the workflow step documents
+   the secret; the owner adds it post-merge — the adaption checklist row).
+7. **AC7 (P7)** — the universalize-tracking issue opens FROM the notice
+   drafting step (this repo runs the tracking issue, not the CI run);
+   the `.changesets/delivered/<version>/` archive contains the carved
+   versions notices; a failed issue post fails the job and the next run
+   re-issues only the missing surface rows (resume).
+8. **AC8 (P8)** — close-out ladder: coherence review fresh-context, push,
+   PR `Closes #27` with this doc as verification record, review receipt
+   current at the head, relay check PASS.
+
+## Impact
+
+- **Risk tier** — standard, read via `runner ceremony tier classify
+  --paths scripts/.github/workflows:.github/workflows,scripts:changesets,t
+  est:release,skills:parity-sync,docs:features` on 2026-12-27 at HEAD
+  3f0f9ef5 (pre-spec commit): verdict `standard`, `signals: []` (1 path
+  carries executable content — the workflows dir).
+- **Stability contract** — NO `src/` changes: the whole unit lives in
+  `scripts/`, `test/`, `.github/workflows/`, `skills/pi-parity-sync/` (the
+  references templates + the SKILL.md surface rewrite), the changeset
+  fragments, and this docs folder. The release CLI surface (`bun run
+  release`, `bun run changeset`) keeps its flags; the workflow's public
+  inputs CHANGE (a breaking CI-surface change — documented in the
+  changeset fragment; the workflow is not consumed by other repos, so no
+  `src/` semver move is needed).
+- **Consumes** — unit 13's `tests.yml` (required check the publish job
+  leans on instead of re-testing), its `test/public-surface.snapshot.json`
+  (api-delta release-side entry), its throwaway-agent-dir network-guard
+  discipline for the poster tests (the poster contract tests read FILES,
+  never the network).
+- **Consumes** — unit 14's twin-build targets: `dist/` node + `dist-bun/`
+  bun with the export conditions; the api-delta p5 must diff against the
+  tarball layout npm actually ships (unit 14 P7's publication surface).
+- **Family scope** — `test/release-changesets.test.ts` +
+  `test/publication.test.ts` are rewritten completely by this unit (rule
+  8; SPEC 13 Impact/Non-goals rows direct it here); `tools/` untouched;
+  unit 14's `bench.yml` and twin-build are not re-verified here.
+- **Secrets** — the workflow gains `FAMILY_TOKEN` (fine-grained PAT,
+  issues:write on the 4 provider repos + metadata:read) as the ONLY
+  added secret; the NO-CREDENTIALS rule forbids provider API keys in CI
+  and LLM calls stay out of CI (owner decision 6: notices drafted in the
+  PR from the issue template).
+- **Commit cadence** — RED-first per phase (contract suite first, then its
+  subject); each phase keeps `bun run check` green before the next starts;
+  the two release suites are rewritten in the same phase as their subject
+  code (rule 8: die and be born v2).
+
+## Non-goals
+
+- **No src/ changes** — the export surface itself is not modified; the
+  api-delta reads and reports, never ships.
+- **No client-repo implementation** — each provider adopts through its own
+  release (the notices are information for their repos); this unit opens
+  issues, never PRs on the family repos.
+- **No per-repo personalized post bodies** — the notice text is per
+  host-surface (pi vs pi-roam), identical within a surface (owner decision
+  4; root AGENTS.md "Dont's repeat yourself").
+- **No LLM in CI** — notices are drafted from the template by the PR
+  author/session; `bunx pi -p` was verified viable (memory) but is
+  excluded by owner decision ("no-determinism y credenciales fuera del
+  forge-automático").
+- **No `/debug-provider` + `/report-provider`** — the universalization of
+  the provider debug commands is its own later unit (owner decision 5:
+  the universalize sections open a tracking issue instead).
+- **No post-body analysis of each consumer repo** — prohibited by design
+  (the issue's explicit out-of-scope first bullet: the post is from the
+  core and pi, not from the client).
+- **No branch-protection or secret setup executed by the workflow** — the
+  owner adds `FAMILY_TOKEN` and adopts the unit-13 required check (the
+  adoption checklist records both acts).
+- **No changeset fragments for the workflows/release tooling** — per
+  `.changesets/README.md` ("CI workflows, release tooling … carry no
+  fragment and no bump"): the unit's changeset/errata trail is a docs
+  fragment only if npm-visible surface changes (none is planned).
+
+## Future
+
+none — the issue's out-of-scope items (client-repo implementation,
+`/debug-provider`+`/report-provider` universalization, `bunx pi -p` in CI,
+per-repo post analysis) are recorded as non-goals here, not deferred
+future work.
+
+## Future cost
+
+- The publish workflow's 5 inputs become 2 (mode + dry_run [+ version for
+  forced]) — any external doc referencing the v1 input names (parity
+  CHECK logs, LOGS entries) becomes historical; the workflow's own
+  header documents the v2 shape and the migration.
+- `decideVersion` v2's split leaves breaking fragments pending — the next
+  pi line's release consumes them; the release CLI prints the pending
+  breaking count every run so the state is visible.
+- `FAMILY_TOKEN` is a fine-grained PAT with issues:write on the four
+  repos; rotation needs a secret update here only (one secret, one place)
+  — an owner-rotated secret, out of CI's control.
+- The poster depends on `PROVIDER_REPOS.md` winning the family-table
+  format (repo | host surface | notes) — a table-shape change is a
+  poster-visible change; the skill's table is authoritative.
+
+## Applicable tests
+
+- New unit suites (RED-first per AGENTS.md): the decision contract suite
+  (P1) for `decideVersion` v2, the workflow contract suite (P3–P4) parsing
+  `publish.yml`, the api-delta contract suite (P5), the notice/poster
+  contract suite (P6–P7).
+- Rewritten by rule 8 (die → v2): `test/release-changesets.test.ts` and
+  `test/publication.test.ts` — rewritten in the same phase as their
+  subject code, never ported.
+- Whole project gate: `bun run check` at every phase boundary; the
+  workflow contract suites keep the unit-13 discipline (parse the yaml,
+  assert the parsed tree, no file-text coupling beyond the documentation
+  rows).
+
+## Known pre-existing issues
+
+- The publish workflow's branch protection / required-check state depends
+  on the owner adopting unit 13's `Full gate` as required — NOT yet done
+  (protected branches on main returned 404 on 2026-12-27); this unit
+  leans on it in the workflow's documented design but the adoption is the
+  owner's (affects: AC4's lean-not-retest design is complete in the
+  workflow regardless; the enforcement is the owner's act).
+- `main` is not protected (same check) — any direct-push protection this
+  unit would want is the owner's forge-side act.
+- The scoped npm name `@gtrabanco/pi-provider-core` may still be
+  unpublished on the registry (LOGS 2026-12-25 records the unscoped name
+  404); P2's npm-read step and AC2's refusing-empty gate handle
+  "unpublished registry" gracefully and this unit's demo will verify the
+  real package name; does-not-affect the decision engine's logic.
+
+## Tasks
+
+- P1 — RED-first decision contract suite: line-zero pi-align (x.y.0 + the
+  core's PATCH cadence continuing), split (consume non-breaking, leave
+  breaking), pi-line discordance refusal across the 3 pins, empty-release
+  refusal, explicit-mode precedence — against the FUTURE v2
+  `decideVersion` shape (the current 31-test suite stays green until P2
+  rewrites it). (validator: the new suite runs RED on the current
+  decision engine — command output recorded in this doc; `bun run check`
+  exit 0.)
+  (Implements: AC1)
+  - Relevant files: test/release-decision-v2.test.ts (path fixed at P1)
+- P2 — release core v2: `scripts/release-changesets.ts` (decideVersion v2
+  with line-zero/split + npm-authority pi-line resolution + selective
+  consumption) and `scripts/release.ts` (the CLI wiring: mode flags, the
+  npm read, the pending-breaking report, dry-run output); the two release
+  suites rewritten (rule 8). (validator: the rewritten suites green;
+  `bun run check` exit 0; a dry-run demo recorded in this doc.)
+  (Implements: AC2)
+  - Relevant files: scripts/release-changesets.ts, scripts/release.ts,
+    test/release-changesets.test.ts, test/publication.test.ts
+- P3 — publish.yml v2: single `mode` choice input (auto default) +
+  `dry_run` boolean + validation errors that say how to correct; the
+  already-stamped logic collapsed into one step; workflow contract suite
+  (RED-first) parsing the yaml and asserting the modes, the dry_run
+  semantics, the summary lines and the validation. (validator: the
+  workflow suite green; `bun run check` exit 0.)
+  (Implements: AC3)
+  - Relevant files: .github/workflows/publish.yml,
+    test/publish-workflow.test.ts (path fixed at P3)
+- P4 — gate order: the pi-align track bumps the devDeps to the new pins
+  with `bun install` + full test + typecheck BEFORE the stamp; the
+  auto/republish tracks lean on unit 13's `tests.yml` required check
+  (no full-suite re-test) — pinned by the workflow contract suite; the
+  duplicated logic steps die in P3's rewrite and P4 pins the order.
+  (validator: the workflow suite's order rows green; `bun run check`
+  exit 0.)
+  (Implements: AC4)
+  - Relevant files: .github/workflows/publish.yml
+- P5 — `scripts/api-delta.ts`: npm pack old vs new (reading the unit-13
+  snapshot JSON as the release-side surfaces), deterministic text delta of
+  the export surface + the `dist/**/*.d.ts` sets; RED-first contract
+  suite over a fixture tarball pair; demonstrated against a historical
+  release pair (the demo run recorded in this doc). (validator: the
+  api-delta suite + demo recorded; `bun run check` exit 0.)
+  (Implements: AC5)
+  - Relevant files: scripts/api-delta.ts, test/api-delta.test.ts
+- P6 — notice format + poster: the template instantiation per surface
+  (from ISSUE_TEMPLATE.md + the fragments), the poster contract suite
+  (dedup marker, surface filter from PROVIDER_REPOS.md, planned-repo
+  skip, resume with no duplicates), the `FAMILY_TOKEN`-documented
+  workflow step + repository README/process note. (validator: the
+  poster contract suite green; `bun run check` exit 0.)
+  (Implements: AC6)
+  - Relevant files: skills/pi-parity-sync/references/,
+    .github/workflows/publish.yml, test/parity-notice.test.ts (path
+    fixed at P6)
+- P7 — archive + universalize tracking: `.changesets/delivered/<version>/`
+  written by the release stamp (the consumed fragments' final copy), the
+  universalize rows' tracking-issue step (this-repo REST call with the
+  default token, dedup by title search), the notice-post failure → job
+  fail → next run completes only missing rows, contract suite updated.
+  (validator: the release + poster suites green with the archive rows;
+  `bun run check` exit 0.)
+  (Implements: AC7)
+  - Relevant files: scripts/release-changesets.ts,
+    .github/workflows/publish.yml, test/parity-notice.test.ts
+- P8 — review of coherence (fresh context) + the close-out ladder: push,
+  PR `Closes #27` with this doc as verification record, `/review-change`
+  receipt current at the head, `relay check` PASS. (validator:
+  `runner review-receipt verify --pr <N> --head <40-hex>` exit 0; `relay
+  check` PASS output.)
+  (Implements: AC8)
+
+### Obligations
+
+| obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| O1 | AC1 | the decision contract (line-zero pi-align, split, discordance refusal, empty refusal) is RED-first and the tests pin the policy | P1 | contract suite | execute-phase | the suite RED then GREEN over the v2 shape | suite output + discriminated-at record | planned |
+| O2 | AC2 | npm authority: the pi line comes from dist-tags.devDeps pins, never a CI argument; selective consumption; breaking left pending | P2 | release core v2 | execute-phase | rewritten suites green + dry-run demo | suite output + demo | planned |
+| O3 | AC3 | one real mode + dry_run; self-explanatory validation; no duplicated already-stamped logic | P3 | publish.yml v2 | execute-phase | workflow contract suite green | suite output | planned |
+| O4 | AC4 | pi-align gates against the NEW pins before publishing; auto leans on tests.yml without re-testing | P4 | gate order | execute-phase | workflow suite order rows green | suite output | planned |
+| O5 | AC5 | api-delta deterministic, 0 LLM, reuses the unit-13 snapshot format | P5 | api-delta.ts | execute-phase | suite + demo against a historical pair | suite output + demo | planned |
+| O6 | AC6 | notice template instantiation per surface; poster idempotent; FAMILY_TOKEN documented, no provider creds in CI | P6 | notice + poster | execute-phase | poster contract suite green | suite output | planned |
+| O7 | AC7 | delivered archive written by the stamp; universalize tracking issue; failed post → resume-only-missing | P7 | archive + tracking | execute-phase | release + poster suites green | suite output | planned |
+| O8 | AC8 | close-out ladder receipts | P8 | review + ladder | execute-phase | receipt current; relay check PASS | receipt + relay check output | planned |
+
+## Triaged steps
+
+```text
+TRIAGE — 15-publish-ci-v2 (feature)
+Steps: research, design, plan, implement, tests, evidence, review, docs, release
+Tiers: research: cheap, design: strong, plan: cheap, implement: cheap, tests: strong, evidence: strong, review: strong, docs: cheap, release: strong
+Skipped: none
+Budget: strong
+relay: bootstrap-needed — no packet at .agentic-workflow/relays/15-publish-ci-v2
+relay-seam: ask (relay.seam; absent = relays) — the question stays open
+```
+
+relay-next (from the triage block): create the packet at
+`.agentic-workflow/relays/15-publish-ci-v2/` (charter → this SPEC) and ASK
+the owner relay legs vs inline `/execute-phase 15-publish-ci-v2 P1` — legs:
+9 = 8 phases + 1 coherence review; final duty (coherence-review leg): push,
+PR `Closes #27`, `/review-change` receipt at the head, `Review: receipt
+current at <40-hex>` · pr <url>, `relay check` PASS before `State:
+Complete`. The route question is answered here for the owner by the
+precedent + the issue's P8 wording (see decisions.md D1) only if the owner
+confirms it — the lane asks via the triage's relay-seam = ask.
+
+## Evidence
+
+(One row per AC at execution: `| AC | command | exit/digest | output ≤2 lines | verified-by |` — filled by the legs.)
+
+| AC | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
+| --- | --- | --- | --- | --- |
+
+## Progress log
+
+One entry per step taken. Format exactly:
+`YYYY-MM-DD HH:MM — <what was done> → <commit sha or evidence> — next:
+<what is next>`
+
+- 2026-12-27 — pre-spec (docs/pre-spec/2026-12-27-publish-ci-v2.md, 14 verified rows, questions: none) + unit doc created from issue #27 via forge-read at HEAD cff90498 (= origin/main); branch feat/15-publish-ci-v2; risk tier read via ceremony tier classify: standard (signals: []) — commit 3f0f9ef5 — next: triage.
+
+## Next
+
+The triage, then the design/plan decision record, then the first execution
+phase per the triage's step list.
+
+## References
+
+- Forge issue #27 (read via the guarded forge route, 2026-12-27).
+- docs/pre-spec/2026-12-27-publish-ci-v2.md (14 verified rows; live
+  measurements on this tree at cff90498).
+- Parent memory: `publish-ci-v2-design` (obs-63dbd6677615a3f0 — the 6
+  owner decisions, 2026-12-26), `test-perf-plan-decisions` rev 5 (the gate
+  moved to unit 13; unit 15 consumes it).
+- Precedent units: 13 (this unit's tests.yml, snapshot, workflow-contract
+  discipline), 14 (twin-build targets, publication surface), 09/12/13
+  (relay-leg route precedent).
+- `skills/pi-parity-sync/` (Half 2 manual process this unit automates) +
+  `references/PROVIDER_REPOS.md` + `references/ISSUE_TEMPLATE.md`.
+- `.github/workflows/parity-check.yml` (the dedup-marker pattern the
+  poster clones).
