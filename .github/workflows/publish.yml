@@ -253,7 +253,9 @@ jobs:
           if [ -f bun.lock ]; then git add bun.lock; fi
           if [ -f bun.lockb ]; then git add bun.lockb; fi
           # release.ts already removed the consumed fragments from disk
-          # (release-changesets.ts), so the deletions are staged here too.
+          # (release-changesets.ts) and archived their copy under
+          # .changesets/delivered/<version>/ — the deletions AND the archive
+          # land in this same release commit.
           git add -- .changesets
           git commit -m "release: v${STAMPED_VERSION}"
           git push origin HEAD:"${GITHUB_REF_NAME}"
@@ -325,6 +327,8 @@ jobs:
         if: inputs.dry_run != true && inputs.mode != 'republish'
         env:
           FAMILY_TOKEN: ${{ secrets.FAMILY_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRACKING_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
 
@@ -339,4 +343,10 @@ jobs:
 
           # The artifact is read from the FILE the upload step attached; no
           # report text or token ever crosses into this script's source.
-          bun run scripts/parity-poster.ts --artifact /tmp/parity-notice.json
+          #
+          # The universalize tracking issues open in THIS repo
+          # (TRACKING_REPO) with the default GITHUB_TOKEN — never with the
+          # provider PAT: this repo's backlog is not a cross-repo write.
+          bun run scripts/parity-poster.ts \
+            --artifact /tmp/parity-notice.json \
+            --tracking-repo "${TRACKING_REPO}"

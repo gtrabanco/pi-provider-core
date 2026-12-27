@@ -134,6 +134,19 @@ export interface NoticeWorkaround {
   verifyWith: string;
 }
 
+/**
+ * An item the parity pass marked for **universalization**: it is not adopted
+ * per repo yet, it needs work on the pi surface itself. The notice lists it so
+ * the consumer repo knows it is coming, and the poster opens one tracking
+ * issue in this repo per item (dedup by title) — the universalize section of
+ * the parity report, owner decision 5.
+ */
+export interface NoticeUniversalizeItem {
+  item: string;
+  detail: string;
+  gate: string;
+}
+
 export interface NoticeInput {
   piVersion: string;
   verifiedAt: string;
@@ -143,6 +156,7 @@ export interface NoticeInput {
   adoptLater: readonly NoticeLaterItem[];
   notApplicable: readonly NoticeNotApplicable[];
   workaroundsObsolete: readonly NoticeWorkaround[];
+  universalize?: readonly NoticeUniversalizeItem[];
   wireBehavior: string;
   signOff?: string;
   registryNote?: string;
@@ -218,6 +232,11 @@ export function renderNotice(input: RenderInput): string {
     assertNeutral("workaroundsObsolete.behavior", workaround.behavior);
     assertNeutral("workaroundsObsolete.verifyWith", workaround.verifyWith);
   }
+  for (const item of input.universalize ?? []) {
+    assertNeutral("universalize.item", item.item);
+    assertNeutral("universalize.detail", item.detail);
+    assertNeutral("universalize.gate", item.gate);
+  }
 
   const marker = noticeMarker(input.repo, input.piVersion, input.surface);
   const out: string[] = [
@@ -268,6 +287,16 @@ export function renderNotice(input: RenderInput): string {
   }
   out.push("");
 
+  if ((input.universalize ?? []).length > 0) {
+    out.push("### Universalize (tracked in this core repo)", "");
+    for (const item of input.universalize ?? []) {
+      out.push(
+        `- ${item.item} — ${item.detail}. Tracking issue opened in this core repo; adopt per repo after the pi surface lands (${item.gate}).`,
+      );
+    }
+    out.push("");
+  }
+
   out.push("### Adoption checklist", "");
   out.push(
     "- [ ] re-run the verification block above right before applying (a newer release may have landed in the meantime)",
@@ -300,6 +329,8 @@ export interface NoticeArtifact {
   piVersion: string;
   verifiedAt: string;
   rows: NoticeRowArtifact[];
+  /** The universalize items the poster opens tracking issues for (this repo). */
+  universalize: NoticeUniversalizeItem[];
 }
 
 export interface BuildArtifactInput extends NoticeInput {
@@ -329,11 +360,24 @@ export function buildNoticeArtifact(input: BuildArtifactInput): NoticeArtifact {
       body,
     });
   }
-  return { piVersion: input.piVersion, verifiedAt: input.verifiedAt, rows };
+  return {
+    piVersion: input.piVersion,
+    verifiedAt: input.verifiedAt,
+    rows,
+    universalize: [...(input.universalize ?? [])],
+  };
 }
 
 export interface PostedRow {
   repo: string;
+  action: "created" | "updated";
+  issue: number;
+}
+
+/** One tracking issue row: the universalize item, opened in this repo. */
+export interface PostedTrackingRow {
+  repo: string;
+  title: string;
   action: "created" | "updated";
   issue: number;
 }
@@ -344,14 +388,42 @@ export interface ResumeReport {
   exitCode: number;
 }
 
+/** The tracking issue title for one universalize item (the dedup key). */
+export function trackingTitle(piVersion: string, item: string): string {
+  return `pi ${piVersion} parity — universalize: ${item}`;
+}
+
+/** The tracking issue body: the item, its detail and its gate. */
+export function trackingBody(
+  piVersion: string,
+  item: NoticeUniversalizeItem,
+  signOff: string = DEFAULT_SIGN_OFF,
+): string {
+  return [
+    `## pi ${piVersion} universalize — ${item.item}`,
+    "",
+    item.detail,
+    "",
+    `**Gate:** ${item.gate}`,
+    "",
+    `_Opened by the parity poster after the ${piVersion} release._`,
+    `_${signOff}_`,
+  ].join("\n");
+}
+
 /**
  * The resume report: which rows landed and which still need a post. A run
  * with a missing row exits 1 — the job fails loudly and the next run posts
  * only the rows the report names as missing (no duplicate issues).
+ *
+ * Tracking rows (the universalize tracking issues opened in this repo) count
+ * too: a missing tracking issue is a missing row, reported as
+ * `tracking:<title>`.
  */
 export function resumeReport(
   artifact: NoticeArtifact,
   posted: readonly PostedRow[],
+  tracking: readonly PostedTrackingRow[] = [],
 ): ResumeReport {
   const postedRepos = new Set(posted.map((row) => row.repo));
   const target = artifact.rows.filter((row) => !row.planned);
@@ -361,6 +433,13 @@ export function resumeReport(
   const missing = target
     .filter((row) => !postedRepos.has(row.repo))
     .map((row) => row.repo);
+
+  const trackingDone = new Set(tracking.map((row) => row.title));
+  for (const item of artifact.universalize ?? []) {
+    const title = trackingTitle(artifact.piVersion, item.item);
+    if (trackingDone.has(title)) done.push(`tracking:${title}`);
+    else missing.push(`tracking:${title}`);
+  }
   return { done, missing, exitCode: missing.length > 0 ? 1 : 0 };
 }
 
@@ -436,6 +515,7 @@ if (import.meta.main) {
     adoptLater: raw.adoptLater ?? [],
     notApplicable: raw.notApplicable ?? [],
     workaroundsObsolete: raw.workaroundsObsolete ?? [],
+    universalize: raw.universalize ?? [],
     wireBehavior:
       raw.wireBehavior ?? "No request payloads change in this migration.",
     signOff: raw.signOff,

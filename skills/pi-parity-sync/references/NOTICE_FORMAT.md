@@ -28,7 +28,14 @@ The parity pass settles the adoption content in the PR. Its machine face is
   ],
   "wireBehavior": "No request payloads change in this migration.",
   "registryNote": "only when the registry disagrees with the named version",
-  "signOff": "the repo's conversation-language AI line (defaults to English)"
+  "signOff": "the repo's conversation-language AI line (defaults to English)",
+  "universalize": [
+    {
+      "item": "the pi surface that needs universalizing (e.g. one debug command)",
+      "detail": "what the universal version gives every provider",
+      "gate": "what must land before a repo can adopt it"
+    }
+  ]
 }
 ```
 
@@ -47,8 +54,22 @@ only.
   poster keys on.
 - An empty verification block is called out in the body, never rendered blank.
 
-The artifact (`parity-notice.json`) is `{ piVersion, verifiedAt, rows[] }`
-with `{ repo, surface, planned, title, marker, body }` per row.
+The artifact (`parity-notice.json`) is `{ piVersion, verifiedAt, rows[],
+universalize[] }` with `{ repo, surface, planned, title, marker, body }` per
+row and `{ item, detail, gate }` per universalize entry.
+
+## Universalize rows (tracking issues in this repo)
+
+An item the parity pass marks as **universalize** (a pi surface that every
+provider needs, not a per-repo adoption) travels in the item file's
+`universalize` list. It renders as its own notice section (same neutral-text
+rule: pi surfaces only) and the poster additionally opens **one tracking
+issue in this repo** per item — title `pi <version> parity — universalize:
+<item>`, deduped by title (an open issue with the same title is updated, never
+duplicated), with the default token (`GITHUB_TOKEN`) rather than
+`FAMILY_TOKEN`: the provider PAT has `issues:write` on the provider repos
+only and never opens issues here. A failed tracking post fails the run and
+the next run opens only the missing one.
 
 ## The poster (`scripts/parity-poster.ts`)
 
@@ -61,3 +82,6 @@ with `{ repo, surface, planned, title, marker, body }` per row.
   the job fails closed naming the secret.
 - One row failing does not stop the others; the job exits non-zero when any
   row is missing, and the next run posts only the rows that did not land.
+- The universalize tracking rows open in this repo (`--tracking-repo`,
+  default `gtrabanco/pi-provider-core`) with the default token, deduped by
+  title; they count toward the same resume report.

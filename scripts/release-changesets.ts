@@ -51,6 +51,14 @@ const TYPE_SECTION: Record<
 /** Directory the fragments live in (repo root relative). */
 export const CHANGESETS_DIR = ".changesets";
 
+/**
+ * Where the stamp archives the consumed fragments' final copy, under the
+ * released version: `<root>/.changesets/delivered/<version>/`. The delivered
+ * notices stay with the release they shipped, and `collectFragments` never
+ * reads them as pending.
+ */
+export const DELIVERED_DIR = "delivered";
+
 /** The three packages whose versions define the pi line (the family pins). */
 export const PI_FAMILY_PACKAGES = [
   "@earendil-works/pi-ai",
@@ -124,7 +132,6 @@ export function collectFragments(dir: string): ChangesetFragment[] {
   }
   return fragments;
 }
-
 /**
  * The pi line as npm authority reports it: one MAJOR.MINOR derived from the
  * registry dist-tags of the family packages and the repo's devDeps pins.
@@ -508,6 +515,19 @@ export function stampChangelogAndPackage(
 
   pkg.version = version;
   writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+
+  // Archive the consumed fragments' final copy under the released version
+  // before deleting them: the delivered record stays with the release.
+  if (selected.length > 0) {
+    const archiveDir = join(root, CHANGESETS_DIR, DELIVERED_DIR, version);
+    mkdirSync(archiveDir, { recursive: true });
+    for (const fragment of selected) {
+      writeFileSync(
+        join(archiveDir, fragment.file),
+        readFileSync(join(root, CHANGESETS_DIR, fragment.file)),
+      );
+    }
+  }
 
   for (const fragment of selected)
     rmSync(join(root, CHANGESETS_DIR, fragment.file));

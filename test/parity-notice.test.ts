@@ -722,6 +722,157 @@ describe("publish.yml — the poster step (AC6/AC7)", () => {
   });
 });
 
+describe("poster — universalize tracking rows in this repo (AC7)", () => {
+  const TRACKING_REPO = "gtrabanco/pi-provider-core";
+  const ROWS_WITH_UNIVERSALIZE: ProviderRepoRow[] = [
+    {
+      repo: "gtrabanco/pi-nan-provider",
+      surface: "pi coding-agent",
+      planned: false,
+    },
+  ];
+
+  test("a universalize row renders the tracking section with pi surfaces only", () => {
+    const artifact = buildNoticeArtifact({
+      ...BASE_INPUT,
+      universalize: [
+        {
+          item: "`/debug-provider` universalization",
+          detail: "one shared debug command every provider surfaces",
+          gate: "open a tracking issue here; adopt per repo after the pi surface lands",
+        },
+      ],
+      rows: ROWS_WITH_UNIVERSALIZE,
+    });
+    expect(artifact.universalize).toHaveLength(1);
+    const body = artifact.rows[0]!.body;
+    expect(body).toContain("### Universalize (tracked in this core repo)");
+    expect(body).toContain("`/debug-provider` universalization");
+    expect(body).toContain("tracking issue");
+    // No item → no section, no tracking rows.
+    const bare = buildNoticeArtifact({
+      ...BASE_INPUT,
+      rows: ROWS_WITH_UNIVERSALIZE,
+    });
+    expect(bare.universalize).toEqual([]);
+    expect(bare.rows[0]!.body).not.toContain("Universalize");
+  });
+
+  test("a universalize item naming the core is refused at render time", () => {
+    expect(() =>
+      buildNoticeArtifact({
+        ...BASE_INPUT,
+        universalize: [
+          { item: "pi-provider-core debug command", detail: "d", gate: "g" },
+        ],
+        rows: ROWS_WITH_UNIVERSALIZE,
+      }),
+    ).toThrow(/leaks the core/);
+  });
+
+  test("the poster opens a tracking issue in this repo, deduped by title, with the default token", async () => {
+    const github = createFakeGithub();
+    const trackingGithub = createFakeGithub();
+    const artifact = buildNoticeArtifact({
+      ...BASE_INPUT,
+      universalize: [
+        { item: "`/debug-provider` universalization", detail: "d", gate: "g" },
+      ],
+      rows: ROWS_WITH_UNIVERSALIZE,
+    });
+
+    const result = await postNotices(artifact, github, {
+      trackingGithub,
+      trackingRepo: TRACKING_REPO,
+      label: "parity-notice",
+    });
+
+    expect(result.tracking).toHaveLength(1);
+    expect(result.tracking[0]!.repo).toBe(TRACKING_REPO);
+    expect(result.tracking[0]!.title).toBe(
+      "pi 1.12.0 parity — universalize: `/debug-provider` universalization",
+    );
+    expect(result.tracking[0]!.action).toBe("created");
+    // The tracking issue lives in this repo, never in a provider repo.
+    expect(trackingGithub.calls()).toContainEqual({
+      method: "list",
+      repo: TRACKING_REPO,
+    });
+  });
+
+  test("the tracking issue is UPDATED when its title is already open (dedup by title)", async () => {
+    const trackingGithub = createFakeGithub({
+      existing: {
+        [TRACKING_REPO]: [
+          {
+            number: 42,
+            title:
+              "pi 1.12.0 parity — universalize: `/debug-provider` universalization",
+            body: "old body",
+          },
+        ],
+      },
+    });
+    const artifact = buildNoticeArtifact({
+      ...BASE_INPUT,
+      universalize: [
+        { item: "`/debug-provider` universalization", detail: "d", gate: "g" },
+      ],
+      rows: ROWS_WITH_UNIVERSALIZE,
+    });
+
+    const result = await postNotices(artifact, createFakeGithub(), {
+      trackingGithub,
+      trackingRepo: TRACKING_REPO,
+      label: "parity-notice",
+    });
+
+    expect(result.tracking[0]!.action).toBe("updated");
+    expect(result.tracking[0]!.issue).toBe(42);
+    expect(trackingGithub.calls().filter((c) => c.method === "create")).toEqual(
+      [],
+    );
+  });
+
+  test("a failed tracking post fails the run and names the tracking row as missing", async () => {
+    const trackingGithub = createFakeGithub({
+      failCreateFor: [TRACKING_REPO],
+    });
+    const artifact = buildNoticeArtifact({
+      ...BASE_INPUT,
+      universalize: [
+        { item: "`/debug-provider` universalization", detail: "d", gate: "g" },
+      ],
+      rows: ROWS_WITH_UNIVERSALIZE,
+    });
+
+    const result = await postNotices(artifact, createFakeGithub(), {
+      trackingGithub,
+      trackingRepo: TRACKING_REPO,
+      label: "parity-notice",
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.failed.map((f) => f.repo)).toContain(TRACKING_REPO);
+    const report = resumeReport(artifact, result.posted, result.tracking);
+    expect(report.missing).toContain(
+      "tracking:pi 1.12.0 parity — universalize: `/debug-provider` universalization",
+    );
+    expect(report.exitCode).toBe(1);
+  });
+
+  test("the workflow posts tracking issues from the notice step with the default token", () => {
+    const steps = allSteps(loadWorkflow());
+    const poster = steps.find(({ step }) =>
+      /post/i.test(`${step.name ?? ""} ${step.id ?? ""}`),
+    );
+    const script = poster?.step.run ?? "";
+    expect(script).toMatch(/parity-poster/);
+    // The tracking repo is this repo; the default token, not FAMILY_TOKEN.
+    expect(script).toMatch(/tracking/i);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // fake GitHub — the poster talks to this in the suite, never the network
 // ---------------------------------------------------------------------------

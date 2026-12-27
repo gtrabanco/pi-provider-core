@@ -31,8 +31,6 @@ repository secret. It is the only secret the publish workflow adds.
   `scripts/parity-poster.ts` and never interpolated into a script body.
 - Rotating it is one secret update here; nothing else in CI changes.
 
-## How a notice is drafted
-
 `scripts/parity-notice.ts` renders `skills/pi-parity-sync/references/ISSUE_TEMPLATE.md`
 from an items file the parity pass writes (the PR's drafted notice). The
 workflow reads the release's pi line, renders one row per repo, and attaches
@@ -52,3 +50,22 @@ marker-matched issue exists — a re-run never duplicates a notice.
 A failed post fails the job. The remaining rows still post; the next run
 carries the same marker, so the rows that already landed are updated in place
 and only the missing ones are created — a resume that posts exactly the gap.
+
+## Universalize tracking issues
+
+Items marked **universalize** in the item file are not per-repo adoptions:
+they are pi surfaces every provider will need. The notice lists them, and the
+poster opens one tracking issue **in this repo** per item (title
+`pi <version> parity — universalize: <item>`, deduped by title, default
+`GITHUB_TOKEN` — never `FAMILY_TOKEN`, which has `issues:write` on the
+provider repos only). A tracking post that fails fails the job and the next
+run opens only the missing one.
+
+## The delivered archive
+
+Consumed fragments are not deleted silently: the stamp copies each consumed
+fragment to `.changesets/delivered/<version>/` (the released version) before
+deleting it from the pending tree. The archive is the immutable record of what
+shipped in that version; `collectFragments` never reads it as pending, and a
+split's breaking fragments (left on disk) are not archived until the release
+that consumes them archives them.

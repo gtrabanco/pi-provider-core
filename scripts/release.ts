@@ -17,7 +17,9 @@
  * `--dry-run` prints the decision + the changelog body and writes nothing.
  *
  * Pending breaking fragments are reported on every run: in auto they stay on
- * disk awaiting the next pi line (split), never silently dropped.
+ * disk awaiting the next pi line (split), never silently dropped. Consumed
+ * fragments are archived to `.changesets/delivered/<version>/` by the stamp
+ * before they are deleted — the delivered record of the release.
  */
 import { parseArgs } from "node:util";
 import { join } from "node:path";

@@ -661,3 +661,66 @@ function addFragmentAt(
   );
   return name;
 }
+
+describe("delivered archive — .changesets/delivered/<version>/ (AC7)", () => {
+  test("the stamp archives the consumed fragments' final copy under the released version", () => {
+    seedPackageJson("1.11.0");
+    seedChangelog();
+    const fix = addFragment("fix", 110, "Fix one.");
+    const feature = addFragment("feature", 114, "Feature two.");
+
+    const result = stampChangelogAndPackage(work, "1.11.1", {}, "2099-01-02");
+    expect(result.consumed.sort()).toEqual([fix, feature].sort());
+
+    const archiveDir = join(work, CHANGESETS_DIR, "delivered", "1.11.1");
+    const archived = readdirSync(archiveDir).sort();
+    expect(archived).toEqual([fix, feature].sort());
+    // The delivered copy IS the fragment the changelog was stamped from.
+    expect(readFileSync(join(archiveDir, fix), "utf8")).toContain("Fix one.");
+    expect(readFileSync(join(archiveDir, feature), "utf8")).toContain(
+      "Feature two.",
+    );
+    // The pending list never names an archived fragment.
+    expect(result.pending).toEqual([]);
+  });
+
+  test("collectFragments ignores the delivered archive (it is not pending)", () => {
+    seedPackageJson("1.11.0");
+    seedChangelog();
+    addFragment("fix", 1, "Consumed.");
+    stampChangelogAndPackage(work, "1.11.1", {}, "2099-01-02");
+
+    const pending = collectFragments(join(work, CHANGESETS_DIR));
+    expect(pending).toEqual([]);
+    // A second release of the next version archives beside the first.
+    const next = addFragment("fix", 2, "Next.");
+    stampChangelogAndPackage(work, "1.11.2", {}, "2099-01-02");
+    expect(readdirSync(join(work, CHANGESETS_DIR, "delivered")).sort()).toEqual(
+      ["1.11.1", "1.11.2"],
+    );
+    expect(
+      existsSync(join(work, CHANGESETS_DIR, "delivered", "1.11.1", next)),
+    ).toBe(false);
+  });
+
+  test("a split archive holds only the consumed fragments; the breaking one stays pending", () => {
+    seedPackageJson("1.11.0");
+    seedChangelog();
+    const fix = addFragment("fix", 110, "Fix.");
+    const breaking = addFragment("breaking", undefined, "Breaking.");
+
+    stampChangelogAndPackage(work, "1.11.1", {}, "2099-01-02", [fix]);
+    const archiveDir = join(work, CHANGESETS_DIR, "delivered", "1.11.1");
+    expect(readdirSync(archiveDir)).toEqual([fix]);
+    expect(readdirSync(join(work, CHANGESETS_DIR)).sort()).toEqual(
+      ["delivered", breaking].sort(),
+    );
+  });
+
+  test("a version-only release (zero consumed fragments) writes no archive dir", () => {
+    seedPackageJson("1.11.0");
+    seedChangelog();
+    stampChangelogAndPackage(work, "2.0.0", {}, "2099-01-02");
+    expect(existsSync(join(work, CHANGESETS_DIR, "delivered"))).toBe(false);
+  });
+});

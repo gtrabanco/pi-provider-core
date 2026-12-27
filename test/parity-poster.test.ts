@@ -224,6 +224,7 @@ describe("parity-poster — the run and its summary (AC7)", () => {
         },
       ],
       ok: true,
+      tracking: [],
     };
     const text = summarize(result, artifact);
     expect(text).toContain("created 1");

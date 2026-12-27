@@ -19,8 +19,11 @@ import { readFileSync } from "node:fs";
 import {
   hasDedupMarker,
   resumeReport,
+  trackingBody,
+  trackingTitle,
   type NoticeArtifact,
   type PostedRow,
+  type PostedTrackingRow,
 } from "./parity-notice.ts";
 
 export interface IssueRef {
@@ -47,6 +50,16 @@ export interface GithubClient {
 export interface PostOptions {
   /** Warning sink; defaults to stderr. */
   warn?: (message: string) => void;
+  /**
+   * The client for the universalize tracking issues — this repo, default
+   * token. Absent, no tracking issue is opened and every universalize item is
+   * reported missing (a writer of this repo's issues is never guessed).
+   */
+  trackingGithub?: GithubClient;
+  /** Repo that owns the tracking issues (this core repo). */
+  trackingRepo?: string;
+  /** Label applied to the tracking issues (default `parity-monitor`). */
+  label?: string;
 }
 
 export interface PostResult {
@@ -55,11 +68,16 @@ export interface PostResult {
   skipped: string[];
   failed: Array<{ repo: string; error: string }>;
   posted: PostedRow[];
+  /** The universalize tracking rows that landed in this repo. */
+  tracking: PostedTrackingRow[];
   /** True when every non-planned row landed. */
   ok: boolean;
 }
 
 const LABELS = ["parity-monitor"];
+
+/** Repo that owns the universalize tracking issues when none is injected. */
+export const DEFAULT_TRACKING_REPO = "gtrabanco/pi-provider-core";
 
 /** `owner/name` from the family table, or an error naming the bad value. */
 export function splitRepo(repo: string): { owner: string; name: string } {
@@ -85,6 +103,7 @@ export async function postNotices(
     skipped: [],
     failed: [],
     posted: [],
+    tracking: [],
     ok: true,
   };
 
@@ -133,7 +152,55 @@ export async function postNotices(
     }
   }
 
-  result.ok = resumeReport(artifact, result.posted).exitCode === 0;
+  // Universalize rows: one tracking issue in THIS repo per item, deduped by
+  // title (the title carries the item and the release line). The provider
+  // repos never receive a tracking issue — it is this repo's own backlog.
+  const trackingGithub = options.trackingGithub;
+  const trackingRepo = options.trackingRepo ?? DEFAULT_TRACKING_REPO;
+  const trackingLabel = options.label ?? LABELS[0]!;
+  if (trackingGithub !== undefined) {
+    for (const item of artifact.universalize ?? []) {
+      const title = trackingTitle(artifact.piVersion, item.item);
+      try {
+        const existing = await trackingGithub.listForRepo(
+          trackingRepo,
+          trackingLabel,
+        );
+        const match = existing.find((issue) => issue.title === title);
+        const body = trackingBody(artifact.piVersion, item);
+        if (match !== undefined) {
+          await trackingGithub.update(trackingRepo, match.number, body);
+          result.tracking.push({
+            repo: trackingRepo,
+            title,
+            action: "updated",
+            issue: match.number,
+          });
+        } else {
+          const created = await trackingGithub.create(
+            trackingRepo,
+            title,
+            body,
+            [trackingLabel],
+          );
+          result.tracking.push({
+            repo: trackingRepo,
+            title,
+            action: "created",
+            issue: created.number,
+          });
+        }
+      } catch (error) {
+        result.failed.push({
+          repo: trackingRepo,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  }
+
+  result.ok =
+    resumeReport(artifact, result.posted, result.tracking).exitCode === 0;
   return result;
 }
 
@@ -207,16 +274,22 @@ export interface CliOptions {
   artifactPath: string;
   token: string;
   dryRun: boolean;
+  /** Repo that owns the universalize tracking issues (this repo). */
+  trackingRepo: string;
 }
 
 export function parseCliArgs(argv: readonly string[]): CliOptions {
   let artifactPath: string | undefined;
   let dryRun = false;
+  let trackingRepo = DEFAULT_TRACKING_REPO;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = argv[i + 1];
     if (arg === "--artifact" && next !== undefined) {
       artifactPath = next;
+      i += 1;
+    } else if (arg === "--tracking-repo" && next !== undefined) {
+      trackingRepo = next;
       i += 1;
     } else if (arg === "--dry-run") {
       dryRun = true;
@@ -227,7 +300,12 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
       "parity-poster: --artifact <path> is required (the attached parity-notice.json)",
     );
   }
-  return { artifactPath, token: process.env.FAMILY_TOKEN ?? "", dryRun };
+  return {
+    artifactPath,
+    token: process.env.FAMILY_TOKEN ?? "",
+    dryRun,
+    trackingRepo,
+  };
 }
 
 /** One summary block for the job log; names the missing rows, never secrets. */
@@ -235,9 +313,9 @@ export function summarize(
   result: PostResult,
   artifact: NoticeArtifact,
 ): string {
-  const report = resumeReport(artifact, result.posted);
+  const report = resumeReport(artifact, result.posted, result.tracking);
   return [
-    `parity-poster: created ${result.created.length}, updated ${result.updated.length}, skipped ${result.skipped.length}, failed ${result.failed.length}`,
+    `parity-poster: created ${result.created.length}, updated ${result.updated.length}, skipped ${result.skipped.length}, failed ${result.failed.length}, tracking ${result.tracking.length}`,
     report.missing.length > 0
       ? `parity-poster: missing ${report.missing.join(", ")} — the next run posts only these`
       : "parity-poster: every surface row landed",
@@ -247,6 +325,10 @@ export function summarize(
 export interface MainDeps {
   artifact: NoticeArtifact;
   client: GithubClient;
+  /** Client for the universalize tracking issues (this repo, default token). */
+  trackingClient?: GithubClient;
+  /** Repo that owns the tracking issues (defaults to this core repo). */
+  trackingRepo?: string;
   log?: (line: string) => void;
 }
 
@@ -255,6 +337,8 @@ export async function runPoster(deps: MainDeps): Promise<number> {
   const log = deps.log ?? ((line: string) => console.log(line));
   const result = await postNotices(deps.artifact, deps.client, {
     warn: (message) => console.error(message),
+    trackingGithub: deps.trackingClient,
+    trackingRepo: deps.trackingRepo,
   });
   log(summarize(result, deps.artifact));
   return result.ok ? 0 : 1;
@@ -283,13 +367,24 @@ if (import.meta.main) {
   if (options.dryRun) {
     const target = artifact.rows.filter((row) => !row.planned).length;
     const planned = artifact.rows.filter((row) => row.planned).length;
+    const tracking = (artifact.universalize ?? []).length;
     console.log(
-      `parity-poster: dry-run — would post ${target} row(s), skip ${planned} planned`,
+      `parity-poster: dry-run — would post ${target} row(s), skip ${planned} planned, open ${tracking} tracking issue(s)`,
     );
     process.exit(0);
   }
 
   const client = githubRestClient(options.token);
-  const code = await runPoster({ artifact, client });
+  // The tracking issues live in THIS repo and use the default token: the
+  // provider PAT has issues:write on the provider repos only, never here.
+  const trackingToken = process.env.GITHUB_TOKEN ?? "";
+  const trackingClient =
+    trackingToken.length > 0 ? githubRestClient(trackingToken) : undefined;
+  const code = await runPoster({
+    artifact,
+    client,
+    trackingClient,
+    trackingRepo: options.trackingRepo,
+  });
   process.exit(code);
 }
