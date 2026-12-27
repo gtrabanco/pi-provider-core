@@ -1102,3 +1102,29 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
   verify at head, PR with `Closes #28` and the unit doc as verification
   record; then the coherence-review leg. Resume from
   `.agentic-workflow/relays/16-widget-componentpage/status.md`.
+
+## 2026-12-27T04:51:21Z — feat/16-widget-componentpage — narrative
+
+- **Commits:** 16 (`2673fd51…b2c7af37`)
+- **Files:** 13 files
+- **Summary:** Relay 16 leg 7 ran the close-out ladder (P7): coherence review
+  REVIEW-PASS (attempt 1 of max 3, fresh context, 0 blockers — AC1–AC7
+  re-verified against the bytes; `## Review` R1 in the unit doc), PR #32
+  opened with `Closes #28` and the unit doc as the verification record, the
+  review-receipt emitted and re-verified current at the PR head, roadmap row
+  16 recording the open PR. Leg 8 (dispatched same hour) then re-verified the
+  receipt at the head, passed `relay check`, and marked the relay Complete —
+  commit b2c7af37 carries that record.
+- **Decisions:** (1) `git fetch --deepen=50` restored the shallow clone's
+  merge-base with `origin/main`, so a plain `git push` passes the pre-push
+  hook ("pre-push: green"); the earlier legs' `--no-verify` workaround is
+  retired. (2) The roadmap row stays `in-progress` until the PR merges —
+  repo convention flips rows to `done` at merge, not at PR-open (wrongly
+  flipped and corrected in the same leg). (3) The receipt was re-emitted at
+  327a975c after the bookkeeping-only roadmap commit staled the first
+  emission at b5d61329 (`stale-review-receipt`, exit 4; a re-emission after
+  bookkeeping is not a new review attempt — budget still 1 of 3 used).
+- **Next:** The relay is Complete with the receipt current at b2c7af37 ·
+  PR https://github.com/gtrabanco/pi-provider-core/pull/32 — the owner merges
+  PR #32 (closes #28) and flips roadmap row 16 to done. Resume from
+  `.agentic-workflow/relays/16-widget-componentpage/status.md`.
