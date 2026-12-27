@@ -18,6 +18,17 @@ name: Publish
 # Validation refuses contradictory inputs with an error that names the
 # correction (forced without a version; a version outside forced; an
 # unknown mode). The already-stamped probe lives in ONE step.
+#
+# Gate order (unit 15, AC4): the publish job leans on unit 13's
+# `tests.yml` `Full gate` required check — it runs NO flat full-suite
+# re-test of its own. The one exception is the pi-align track: when the
+# decision lands a NEW pi line, the devDeps pins bump to that line, the
+# lockfile is re-installed and the full gate (`bun test` + typecheck)
+# runs BEFORE the stamp — the release is re-verified against the pins it
+# is about to declare.
+#
+# A --dry-run decision still runs through the CLI first for human review:
+# the summary carries it and nothing else happens.
 on:
   workflow_dispatch:
     inputs:
@@ -100,9 +111,16 @@ jobs:
           fi
 
           DECISION_LOG=$(mktemp)
-          printf '%s\n' "${args[@]}" > /tmp/release-args.txt
+          # The decision pass is ALWAYS a dry run: it prints the decision and
+          # writes nothing, so the pin gate below can re-verify the new pins
+          # BEFORE the stamp step performs the one real write.
+          probe_args=("${args[@]}")
+          case " ${probe_args[*]} " in
+            *" --dry-run "*) ;;
+            *) probe_args+=("--dry-run") ;;
+          esac
           set +e
-          bun run release -- "${args[@]}" | tee "$DECISION_LOG"
+          bun run release -- "${probe_args[@]}" | tee "$DECISION_LOG"
           status=${PIPESTATUS[0]}
           set -e
           echo "DECISION_LOG=$DECISION_LOG" >> "$GITHUB_ENV"
@@ -112,6 +130,48 @@ jobs:
           if [ "$status" -ne 0 ]; then
             exit "$status"
           fi
+
+          # Does the decision land a NEW pi line? That is the gate condition
+          # for the pin-bump re-verification (AC4) and for the stamp guard.
+          # The stamp's own arguments are saved separately: the stamp replays
+          # them (without --dry-run) only after the gate passed.
+          if grep -qE 'pi line moved [0-9]+\.[0-9]+ ->' "$DECISION_LOG"; then
+            echo "line_moved=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "line_moved=false" >> "$GITHUB_OUTPUT"
+          fi
+          grep -oE 'pi line [0-9]+\.[0-9]+' "$DECISION_LOG" | head -1 | awk '{print $3}' > /tmp/pi-line.txt || true
+          echo "PI_LINE=$(cat /tmp/pi-line.txt)" >> "$GITHUB_ENV"
+          printf '%s\n' "${args[@]}" > /tmp/release-args.txt
+
+      - name: Gate the new pins (test + typecheck)
+        id: gate
+        if: inputs.dry_run != true && steps.decision.outputs.line_moved == 'true'
+        env:
+          GATE_PINS: ${{ steps.decision.outputs.line_moved }}
+        run: |
+          set -euo pipefail
+          # The pi-align track re-verifies against the pins it is about to
+          # declare: bump the three family devDeps to the decided line,
+          # re-install the lockfile, then run the full gate (suite +
+          # typecheck) BEFORE the stamp. A red gate fails the job — the
+          # stamp step is guarded on this verdict.
+          bun -e '
+            const fs = require("node:fs");
+            const FAMILY = ["@earendil-works/pi-ai", "@earendil-works/pi-coding-agent", "@earendil-works/pi-roam"];
+            const line = process.env.PI_LINE;
+            if (!line) { console.error("::error::no pi line was read by the decision step; refusing to bump pins blind"); process.exit(1); }
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            for (const name of FAMILY) {
+              pkg.devDependencies[name] = `${line}.0`;
+              pkg.peerDependencies[name] = `^${line}.0`;
+            }
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+          '
+          bun install
+          bun test
+          bun run typecheck
+          echo "pin_gate=pass" >> "$GITHUB_OUTPUT"
 
       - name: Release decision summary
         env:
@@ -164,12 +224,14 @@ jobs:
 
       - name: Stamp release (fragments + version)
         id: stamp
-        if: inputs.dry_run != true && inputs.mode != 'republish' && steps.precheck.outputs.already_stamped != true
+        if: inputs.dry_run != true && inputs.mode != 'republish' && steps.precheck.outputs.already_stamped != true && (steps.decision.outputs.line_moved != 'true' || steps.gate.outputs.pin_gate == 'pass')
+        env:
+          GATE_PINS: ${{ steps.decision.outputs.line_moved }}
         run: |
           set -euo pipefail
           mapfile -t argv < /tmp/release-args.txt
-          # Already executed in the decision step for the dry-run path; here
-          # the real stamp runs, so the arguments are replayed verbatim.
+          # The decision step ran a dry probe; the real stamp replays the
+          # saved arguments once, after the pin gate passed.
           bun run release -- "${argv[@]}"
 
           STAMPED_VERSION=$(bun -e "console.log(require('./package.json').version)")
@@ -177,6 +239,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json CHANGELOG.md
+          # The pin gate rewrote the family devDeps and the lockfile: both
+          # land in this same release commit.
+          if [ -f bun.lock ]; then git add bun.lock; fi
+          if [ -f bun.lockb ]; then git add bun.lockb; fi
           # release.ts already removed the consumed fragments from disk
           # (release-changesets.ts), so the deletions are staged here too.
           git add -- .changesets

@@ -41,6 +41,12 @@ import { join, resolve } from "node:path";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
 const WORKFLOW_PATH = join(REPO_ROOT, ".github", "workflows", "publish.yml");
+const TESTS_WORKFLOW_PATH = join(
+  REPO_ROOT,
+  ".github",
+  "workflows",
+  "tests.yml",
+);
 
 const MODES = [
   "auto",
@@ -329,5 +335,147 @@ describe("publish.yml — one already-stamped probe (AC3)", () => {
 
     expect(summary).toBeDefined();
     expect(summary).toMatch(/dry[_-]run/i);
+  });
+});
+
+/** Position of the first step whose name matches, or -1. */
+function stepIndex(job: WorkflowJob, pattern: RegExp): number {
+  const names = steps(job).map((step) => `${step.name ?? ""} ${step.id ?? ""}`);
+  return names.findIndex((name) => pattern.test(name));
+}
+
+describe("publish.yml — the gate order (AC4)", () => {
+  test("the pi-align track re-verifies against the new pins before the stamp", () => {
+    const job = publishJob(loadWorkflow());
+
+    const gate = steps(job).find((step) =>
+      /Gate the new pins \(test \+ typecheck\)/.test(step.name ?? ""),
+    );
+    expect(gate).toBeDefined();
+    // The gate is a pi-align-track act: it runs only when the stamping
+    // decision landed a new line, and the stamp guards on its verdict.
+    expect(`${gate?.env?.GATE_PINS ?? ""}${gate?.if ?? ""}`).toMatch(
+      /decision\.outputs\.line_moved/,
+    );
+    // The gate compares the pins it is about to declare against the
+    // current line and re-installs the bumped lockfile.
+    const run = gate?.run ?? "";
+    expect(run).toContain("devDependencies");
+    expect(run).toMatch(/bun install/);
+    expect(run).toMatch(/bun run check|bun test/);
+    expect(run).toMatch(/typecheck/);
+
+    const gateIndex = stepIndex(job, /Gate the new pins/);
+    const stampIndex = stepIndex(job, /^Stamp release/);
+    expect(gateIndex).toBeGreaterThanOrEqual(0);
+    expect(stampIndex).toBeGreaterThan(gateIndex);
+  });
+
+  test("the default track carries no full-suite re-test (unit 13 owns the gate)", () => {
+    const job = publishJob(loadWorkflow());
+    const testsGate = Bun.YAML.parse(
+      readFileSync(TESTS_WORKFLOW_PATH, "utf8"),
+    ) as Workflow;
+    const testsJobs = testsGate.jobs ?? {};
+    const testsJobNames = Object.keys(testsJobs);
+    // The required check this workflow leans on: one gate job named
+    // `Full gate` running the whole `bun run check`.
+    expect(testsJobNames.length).toBe(1);
+    expect(testsJobs[testsJobNames[0] as string]?.name).toBe("Full gate");
+
+    // Only the pin-bump gate may run the suite; the conditional guards it.
+    const gateSteps = steps(job).filter((step) =>
+      /\bbun test\b|bun run check|coverage-gate/.test(step.run ?? ""),
+    );
+    for (const step of gateSteps) {
+      expect(`${step.env?.GATE_PINS ?? ""}${step.if ?? ""}`).toMatch(
+        /decision\.outputs\.line_moved/,
+      );
+    }
+    // The head of the job no longer runs a flat `bun test` step at all.
+    const names = steps(job).map((step) => step.name ?? "");
+    expect(names).not.toContain("Test");
+    // `bun test` exists in the file only inside the gated re-verification.
+    const scripts = runSteps(job).map((step) => step.run);
+    const rawTests = scripts.filter((run) => /\bbun test\b/.test(run));
+    expect(rawTests.length).toBeLessThanOrEqual(gateSteps.length);
+  });
+
+  test("the stamp commits the pin bump and the lockfile the gate rewrote", () => {
+    const job = publishJob(loadWorkflow());
+    const stamp = steps(job).find((step) =>
+      /^Stamp release/.test(step.name ?? ""),
+    );
+    const run = stamp?.run ?? "";
+
+    // The release commit must carry the bumped pins and the lockfile the
+    // gate re-installed — otherwise the published package ships against a
+    // lockfile that disagrees with package.json.
+    expect(run).toContain("git add package.json");
+    expect(run).toMatch(/git add bun\.lock/);
+    expect(run).toContain("git add -- .changesets");
+  });
+
+  test("the stamp is skipped when the pin gate fails", () => {
+    const job = publishJob(loadWorkflow());
+    const stamp = steps(job).find((step) =>
+      /^Stamp release/.test(step.name ?? ""),
+    );
+    expect(stamp).toBeDefined();
+    // The stamp names the gate's verdict (a pi-align line move re-verified
+    // against the new pins) so a red gate never stamps.
+    expect(`${stamp?.env?.GATE_PINS ?? ""}${stamp?.if ?? ""}`).toMatch(
+      /decision\.outputs\.(line_moved|pin_gate)/,
+    );
+  });
+
+  test("the pin gate bumps the three family devDeps pins to the decided line", () => {
+    const job = publishJob(loadWorkflow());
+    const gate = steps(job).find((step) =>
+      /Gate the new pins/.test(step.name ?? ""),
+    );
+    const run = gate?.run ?? "";
+
+    // The bump targets the three family packages by name, via a line-scoped
+    // rewrite of package.json (no hand-maintained version list in the yml).
+    for (const family of [
+      "@earendil-works/pi-ai",
+      "@earendil-works/pi-coding-agent",
+      "@earendil-works/pi-roam",
+    ]) {
+      expect(run).toContain(family);
+    }
+    expect(run).toMatch(/devDependencies/);
+    // The bump derives each pin version from the decided line as
+    // `<line>.0` — the pin never lags the line the release declares.
+    expect(run).toMatch(/\$\{line\}\.0|`\$\{line\}\.0`/);
+  });
+
+  test("the decision resolves the pi line and reports whether the line moved", () => {
+    const job = publishJob(loadWorkflow());
+    const decision = steps(job).find((step) => step.id === "decision");
+    expect(decision).toBeDefined();
+    const run = decision?.run ?? "";
+
+    // The line-moved output drives the gate: read it from the CLI's own
+    // decision text, never by re-deriving the pi line in the workflow.
+    expect(run).toMatch(/line_moved/);
+    expect(run).toMatch(/pi-line|piLine|pi line/i);
+    // The real stamp is saved for the stamp step (no double execution here).
+    expect(run).toMatch(/dry-run/);
+    expect(run).toMatch(/STAMP_ARGS|release-args/);
+  });
+
+  test("the decision pass writes nothing (the stamp is the one real write)", () => {
+    const job = publishJob(loadWorkflow());
+    const decision = steps(job).find((step) => step.id === "decision");
+    const run = decision?.run ?? "";
+
+    // The probe always appends --dry-run so the pin gate can re-verify the
+    // new pins before the stamp step performs the single real execution.
+    expect(run).toMatch(/probe_args/);
+    expect(run).toMatch(/--dry-run/);
+    // The real arguments are saved for the stamp step, never replayed here.
+    expect(run).toMatch(/release-args\.txt/);
   });
 });

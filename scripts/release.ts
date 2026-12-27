@@ -154,10 +154,22 @@ const modeNote =
             : `auto: PATCH +${decision.consume.length} fragment(s)`
           : "manual-patch: PATCH cadence";
 
+/** True when the decision lands a NEW pi line (the publish gate's condition). */
+const currentLine = pkg.version.split(".").slice(0, 2).join(".");
+const lineMoved = piLine.line !== undefined && piLine.line !== currentLine;
+
 console.log(`release: ${fragments.length} pending fragment(s)`);
 console.log(
   `release: pi line ${piLine.line ?? "UNREADABLE"} (${piLine.source.join(" + ") || "none"})`,
 );
+// The publish gate re-verifies against the new line's pins: this fires for
+// a pi-align decision AND for a forced version that lands a new line — the
+// same hazard, the same gate. A split PATCH never moves the line.
+if (lineMoved) {
+  console.log(
+    `release: pi line moved ${currentLine} -> ${piLine.line}; the publish gate re-verifies against ${piLine.line}.0 BEFORE the stamp`,
+  );
+}
 console.log(`release: v${pkg.version} -> v${decision.version} (${modeNote})`);
 for (const fragment of fragments) {
   const mark = decision.consume.includes(fragment.file) ? "consume" : "pending";

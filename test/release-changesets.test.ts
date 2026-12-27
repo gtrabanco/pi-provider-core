@@ -446,6 +446,42 @@ describe("release CLI v2 — scripts/release.ts", () => {
     ).toHaveLength(3);
   });
 
+  test("a pi-line move is announced for the publish gate to re-verify", async () => {
+    const pins12 = Object.fromEntries(
+      PI_FAMILY_PACKAGES.map((n) => [n, "1.12.0"]),
+    );
+    const latest12 = Object.fromEntries(
+      PI_FAMILY_PACKAGES.map((n) => [n, "1.12.0"]),
+    );
+    const cli = await setupCli({
+      version: "1.11.0",
+      pins: pins12,
+      latest: latest12,
+    });
+    addFragmentAt(scratch, "fix", 110, "Fix one.");
+
+    // auto resolves to pi-align when the line moved: the decision announces
+    // the move so the publish workflow can gate against the new pins.
+    const { exitCode, stdout } = cli.run(["--dry-run"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toMatch(/pi line moved 1\.11 -> 1\.12/);
+    expect(stdout).toContain("v1.11.0 -> v1.12.0");
+  });
+
+  test("an unmoved pi line prints no gate signal (auto stays on its own line)", async () => {
+    const cli = await setupCli({
+      version: "1.11.0",
+      pins: pins11,
+      latest: latest11,
+    });
+    addFragmentAt(scratch, "fix", 110, "Fix one.");
+
+    const { exitCode, stdout } = cli.run(["--dry-run"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).not.toMatch(/pi line moved/);
+    expect(stdout).toContain("v1.11.0 -> v1.11.1");
+  });
+
   test("--mode auto splits: consumes the non-breaking and leaves the breaking on disk", async () => {
     const cli = await setupCli({
       version: "1.11.0",

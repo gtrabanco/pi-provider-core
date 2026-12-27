@@ -357,7 +357,7 @@ check` PASS output.)
 | O1            | AC1              | the decision contract (line-zero pi-align, split, discordance refusal, empty refusal) is RED-first and the tests pin the policy | P1    | contract suite     | execute-phase        | the suite RED then GREEN over the v2 shape | suite output + discriminated-at record | verified |
 | O2            | AC2              | npm authority: the pi line comes from dist-tags.devDeps pins, never a CI argument; selective consumption; breaking left pending | P2    | release core v2    | execute-phase        | rewritten suites green + dry-run demo      | suite output + demo                    | verified |
 | O3            | AC3              | one real mode + dry_run; self-explanatory validation; no duplicated already-stamped logic                                       | P3    | publish.yml v2     | execute-phase        | workflow contract suite green              | suite output                           | planned  |
-| O4            | AC4              | pi-align gates against the NEW pins before publishing; auto leans on tests.yml without re-testing                               | P4    | gate order         | execute-phase        | workflow suite order rows green            | suite output                           | planned  |
+| O4            | AC4              | pi-align gates against the NEW pins before publishing; auto leans on tests.yml without re-testing                               | P4    | gate order         | execute-phase        | workflow suite order rows green            | suite output                           | verified |
 | O5            | AC5              | api-delta deterministic, 0 LLM, reuses the unit-13 snapshot format                                                              | P5    | api-delta.ts       | execute-phase        | suite + demo against a historical pair     | suite output + demo                    | planned  |
 | O6            | AC6              | notice template instantiation per surface; poster idempotent; FAMILY_TOKEN documented, no provider creds in CI                  | P6    | notice + poster    | execute-phase        | poster contract suite green                | suite output                           | planned  |
 | O7            | AC7              | delivered archive written by the stamp; universalize tracking issue; failed post → resume-only-missing                          | P7    | archive + tracking | execute-phase        | release + poster suites green              | suite output                           | planned  |
@@ -403,6 +403,12 @@ confirms it — the lane asks via the triage's relay-seam = ask.
 | AC3 (P3 gate) | `bun test`                                  | exit 0                 | `927 pass / 0 fail` (66 files)                                                                                           | leg 3       |
 | AC3 (P3 gate) | `bun run coverage-gate`                     | exit 0                 | `lines 85.39% / functions 86.17% (threshold 85.00%)`                                                                     | leg 3       |
 | AC3 (P3 gate) | `bun run typecheck`                         | exit 0                 | `No type errors in 191 files`                                                                                            | leg 3       |
+| AC4 (P4 RED)  | `bun test test/publish-workflow.test.ts`    | exit 1                 | `18 pass / 4 fail` — the v3 workflow has no pin gate, no line-moved signal, no order rows                         | leg 4       |
+| AC4 (P4)      | `bun test test/publish-workflow.test.ts`    | exit 0                 | `24 pass / 0 fail` — gate before stamp, no flat `bun test`, decision pass always dry, lockfile staged | leg 4       |
+| AC4 (P4)      | `bun test test/release-changesets.test.ts`  | exit 0                 | `29 pass / 0 fail` — the `pi line moved x.y -> x.y` gate signal fires only on a real line move                | leg 4       |
+| AC4 (P4 gate) | `bun test`                                  | exit 0                 | `936 pass / 0 fail` (66 files)                                                                                           | leg 4       |
+| AC4 (P4 gate) | `bun run coverage-gate`                     | exit 0                 | `lines 85.39% / functions 86.17% (threshold 85.00%)`                                                                     | leg 4       |
+| AC4 (P4 gate) | `bun run typecheck`                         | exit 0                 | `No type errors in 191 files`                                                                                            | leg 4       |
 
 ## Progress log
 
@@ -419,10 +425,11 @@ One entry per step taken. Format exactly:
 
 ## Next
 
-P4 pins the gate order: the pi-align track bumps the devDeps pins → `bun
-install` → test + typecheck BEFORE the stamp; the auto/republish tracks lean
-on unit 13's `tests.yml` required check and run no full-suite re-test (the
-`bun test` step still in `publish.yml`'s head today dies there).
+P5: `scripts/api-delta.ts` — `npm pack` preview of the new version vs the
+previous version, diff of the export surface (reading unit 13's
+`test/public-surface.snapshot.json` as the release-side entry) and the
+`dist/**/*.d.ts` sets; deterministic, 0 LLM; RED-first contract suite over a
+fixture tarball pair and a demo against a historical release pair.
 
 ## References
 
@@ -439,3 +446,4 @@ on unit 13's `tests.yml` required check and run no full-suite re-test (the
   `references/PROVIDER_REPOS.md` + `references/ISSUE_TEMPLATE.md`.
 - `.github/workflows/parity-check.yml` (the dedup-marker pattern the
   poster clones).
+- 2026-12-27 — leg 4 = P4: `.github/workflows/publish.yml` gate order pinned. The decision step is now ALWAYS a dry probe (`probe_args` appends `--dry-run`) so the one real write stays in the stamp step; it emits `line_moved` from the CLI's own `pi line moved x.y -> x.y` signal and saves the real args. New `Gate the new pins (test + typecheck)` step (`id: gate`, guarded on `line_moved == 'true'`) bumps the three family devDeps + peer ranges to the decided line, `bun install`, `bun test`, `bun run typecheck` — BEFORE the stamp, whose guard is `line_moved != 'true' || gate.outputs.pin_gate == 'pass'`. No flat `bun test` in the job head (unit 13's `tests.yml` `Full gate` owns the default track). The stamp now also stages `bun.lock` beside `package.json` so the bump and the lockfile ship in the same release commit. `scripts/release.ts` prints the `pi line moved <from> -> <to>` signal when the decision lands a new line (pi-align or a forced version on a new line), verified against real CLI output for the auto/split and pi-align tracks. Contract rows: `test/publish-workflow.test.ts` +7 (RED `18 pass / 4 fail` → GREEN `24 pass / 0 fail`), `test/release-changesets.test.ts` +2 (the gate signal fires on a line move, stays silent on an unmoved line). Checks: `bun test` → `936 pass / 0 fail`; `bun run coverage-gate` PASS (85.39% / 86.17%); `bun run typecheck` clean (191 files); `bun run tools/doc-sweeps.ts` PASS; `phase-lint` PASS 8/8 (fingerprint c6998c9f…) → commit <P4_SHA> — next: P5 (`scripts/api-delta.ts` + its contract suite).
