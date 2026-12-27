@@ -3,11 +3,11 @@
 ```text
 open-questions@1
 Unit: 15-publish-ci-v2
-Open questions: 1
-Pending: Q1 (route: relay legs vs inline execution — asked at lane-setup 2026-12-27)
+Open questions: 0
+Pending: none
 Route back: none
 Continuation: none
-Decision: none
+Decision: none — Q1 answered (owner, ask 8bfba529, 2026-12-27): "selected relay"
 ```
 
 ## Ledger entries
@@ -18,9 +18,15 @@ Decision: none
   … relay check PASS") names the relay shape but never literally answers
   the route question the unit-13 precedent answered in its body
   ("Formato de ejecución: relay legs"); unlike unit 13, the lane may not
-  read the route as owner-decided — the relay-seam says ask. Recorded as
-  the unit's single pending open question, routed to the owner at the
-  first ask turn.
+  read the route as owner-decided — the relay-seam says ask.
+- **D1 · resolution** — 2026-12-27 · D · owner — the owner chose **relay
+  legs** (ask_user ask 8bfba529-9d37-4dc7-be7a-70381e51dbe8, answer
+  "selected relay"): one triaged phase per leg, 9 legs = 8 phases + 1
+  coherence review; the packet lives at
+  `.agentic-workflow/relays/15-publish-ci-v2/` (charter/status/log,
+  git-excluded); final leg = coherence review + close-out ladder (push,
+  PR `Closes #27`, `/review-change` receipt current at the head,
+  `relay check` PASS, `State: Complete`). Same grammar as units 09/12/13.
 
 ## Notes (design conclusions, not owner answers)
 

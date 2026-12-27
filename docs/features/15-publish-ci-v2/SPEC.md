@@ -402,6 +402,8 @@ One entry per step taken. Format exactly:
 <what is next>`
 
 - 2026-12-27 — pre-spec (docs/pre-spec/2026-12-27-publish-ci-v2.md, 14 verified rows, questions: none) + unit doc created from issue #27 via forge-read at HEAD cff90498 (= origin/main); branch feat/15-publish-ci-v2; risk tier read via ceremony tier classify: standard (signals: []) — commit 3f0f9ef5 — next: triage.
+- 2026-12-27 — triage run (`unit-route --triage 15-publish-ci-v2`): 9 steps, tiers cheap/strong, budget strong, relay 9 legs = 8 phases + 1 coherence review; block pasted verbatim under `## Triaged steps`; decisions.md D1 carries the relay-seam question — commit 0248b106; roadmap row 15 in-progress — commit 01e1ef15 — next: owner answer on the route.
+- 2026-12-27 — owner answered D1 (ask 8bfba529): **relay legs** (9 = 8 phases + coherence review). Packet bootstrapped at `.agentic-workflow/relays/15-publish-ci-v2/` (git-excluded); `relay check` PASS; memory probe degraded (session-ambiguity) recorded at lane start, work continues — next: leg 1 = P1 (RED-first decision contract suite), dispatched via the relay seam.
 
 ## Next
 
