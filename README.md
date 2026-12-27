@@ -175,6 +175,20 @@ bun fmt         # formatter before committing
 Tests never touch the network (`test/network-guard.ts`) nor the developer's
 real agent dir (`test/agent-dir-isolation.ts`).
 
+## Golden snapshot + bench CI (unit 14, #26)
+
+The hot path is pinned by a golden-output snapshot: `bench/snapshot.json` is
+the committed baseline and `bun run bench:check` (POSIX sh wrapper over
+`tools/snapshot-diff.sh`) re-runs `bench/snapshot.ts` and compares the result
+byte-for-byte against it — an exit 1 prints a bounded unified diff of the
+drift, an exit 2 means the snapshot run itself failed. The comparison lives
+in its own workflow, `.github/workflows/bench.yml` (PR + dispatch, strict),
+on purpose: the default gate must not pay the snapshot cost, and the bench is
+a separate signal from the test suite. After any intentional change to the
+hot path, regenerate the baseline (`bun bench/snapshot.ts >
+bench/snapshot.json`), verify the diff explains exactly the intended change,
+and commit it with the change.
+
 ## Two-speed testing (opt-in pre-push hook)
 
 ```bash
