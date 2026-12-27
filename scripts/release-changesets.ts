@@ -1,13 +1,18 @@
 /**
  * Lightweight changesets: shared library for `release.ts` and
- * `add-changeset.ts` (owner decision, 2026-12-17).
+ * `add-changeset.ts` (owner decision, 2026-12-17; v2 policy, unit 15).
  *
  * A PR that changes code leaves ONE markdown fragment under `.changesets/`
- * and never bumps the version. `bun run release` consumes every pending
- * fragment, stamps `CHANGELOG.md` and bumps `package.json` according to the
- * repo's pi-aligned version policy: PATCH by default, MAJOR/MINOR only when
- * re-aligning with a pi release (`--pi-align x.y.z`) or an explicit breaking
- * change (`--breaking`).
+ * and never bumps the version. `bun run release` consumes the eligible
+ * pending fragments, stamps `CHANGELOG.md` and bumps `package.json` under the
+ * AGENTS.md version policy: MAJOR.MINOR follow the **pi line** — `x.y.0` of
+ * pi's MAJOR.MINOR, read from npm authority (dist-tags + the three devDeps
+ * pins), never guessed — and PATCH is the package's own cadence (1.12.1,
+ * 1.12.2). A pending breaking backlog needs the next pi line: `auto` splits —
+ * it consumes the non-breaking fragments as a PATCH and leaves the breaking
+ * ones on disk awaiting the pi-align; an all-breaking backlog is refused with
+ * the pi-align instruction. Explicit modes stay orthogonal: forced >
+ * pi-align > auto, and manual-patch always lands a PATCH.
  */
 import {
   mkdirSync,
@@ -45,6 +50,21 @@ const TYPE_SECTION: Record<
 
 /** Directory the fragments live in (repo root relative). */
 export const CHANGESETS_DIR = ".changesets";
+
+/**
+ * Where the stamp archives the consumed fragments' final copy, under the
+ * released version: `<root>/.changesets/delivered/<version>/`. The delivered
+ * notices stay with the release they shipped, and `collectFragments` never
+ * reads them as pending.
+ */
+export const DELIVERED_DIR = "delivered";
+
+/** The three packages whose versions define the pi line (the family pins). */
+export const PI_FAMILY_PACKAGES = [
+  "@earendil-works/pi-ai",
+  "@earendil-works/pi-coding-agent",
+  "@earendil-works/pi-roam",
+] as const;
 
 export interface ChangesetFragment {
   file: string;
@@ -112,24 +132,53 @@ export function collectFragments(dir: string): ChangesetFragment[] {
   }
   return fragments;
 }
+/**
+ * The pi line as npm authority reports it: one MAJOR.MINOR derived from the
+ * registry dist-tags of the family packages and the repo's devDeps pins.
+ *
+ * `line` is undefined when nothing could be read (npm unreachable AND no
+ * pins) — `decideVersion` refuses that, never guesses. `discordance` carries
+ * the three pins when they disagree on the line: also refused.
+ */
+export interface PiLineReading {
+  line: string | undefined;
+  source: string[];
+  latest: string | undefined;
+  discordance?: { package: string; version: string }[];
+}
+
+/** `x.y` for a semver `x.y.z`; a non-semver input has no line. */
+export function piLineOf(version: string | undefined): string | undefined {
+  if (version === undefined || !SEMVER.test(version)) return undefined;
+  const [major, minor] = version.split(".").map(Number);
+  return `${major}.${minor}`;
+}
+
+export type ReleaseMode =
+  "auto" | "manual-patch" | "pi-align" | "forced" | "republish";
 
 export interface VersionDecision {
   version: string;
-  mode: "patch" | "auto" | "pi-align" | "breaking" | "forced";
+  mode: Exclude<ReleaseMode, "republish">;
   piVersion?: string;
+  /** Files the stamp consumes (all pending for pi-align/forced, eligible only for auto split). */
+  consume: string[];
+  /** Files that stay on disk after the stamp (breaking fragments in a split). */
+  pending: string[];
+  /** True when the decision consumed a subset of the pending backlog. */
+  split: boolean;
 }
 
 export interface DecideOptions {
-  piAlign?: string;
-  breaking?: boolean;
-  /** Explicit version override; must be semver and strictly exceed `current`. */
+  /** The requested mode; `auto` is the CI default. */
+  mode?: ReleaseMode;
+  /** The current package version (defaults to `decideVersion`'s first argument). */
+  current?: string;
+  /** Explicit version override (`forced`); must be semver and strictly exceed `current`. */
   forced?: string;
-  /**
-   * Infer MAJOR.MINOR.PATCH from the fragment types (`--auto`). Explicit
-   * modes win: forced > pi-align > breaking > auto.
-   */
-  auto?: boolean;
-  /** Fragments feeding the auto inference; ignored by the explicit modes. */
+  /** npm-authority pi line (see `resolvePiLine`). */
+  piLine?: PiLineReading;
+  /** Pending fragments feeding the decision. */
   fragments?: ChangesetFragment[];
 }
 
@@ -143,18 +192,68 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
+/** Next PATCH within the current MAJOR.MINOR line. */
+function nextPatch(current: string): string {
+  const [major, minor, patch] = current.split(".").map(Number);
+  return `${major}.${minor}.${patch! + 1}`;
+}
+
 /**
- * Version decision under the AGENTS.md policy: PATCH is the package's own
- * cadence; MAJOR.MINOR move ONLY with pi (`piAlign`) or a breaking change.
- * pi-align wins when both flags arrive.
+ * Validate the pi line: a discordant pin set or an unreadable reading is
+ * refused with the reason — the decision never guesses a line.
+ */
+function assertReadablePiLine(reading: PiLineReading | undefined): string {
+  if (reading === undefined) {
+    throw new Error(
+      "pi line unreadable: no npm reading was provided (resolvePiLine reads dist-tags + devDeps pins; run it and pass the result)",
+    );
+  }
+  if (reading.discordance !== undefined && reading.discordance.length > 0) {
+    const pins = reading.discordance
+      .map((entry) => `${entry.package}@${entry.version}`)
+      .join(", ");
+    throw new Error(
+      `pi line discordant across the family pins (${pins}); align the three devDeps pins on one pi line before releasing`,
+    );
+  }
+  if (reading.line === undefined || !/^\d+\.\d+$/.test(reading.line)) {
+    throw new Error(
+      `pi line unreadable (source: ${reading.source.join(" + ") || "none"}); npm is the version authority and the pins could not supply the line — refusing instead of guessing`,
+    );
+  }
+  return reading.line;
+}
+
+/**
+ * The AGENTS.md version policy, enforced mechanically.
+ *
+ * - **pi-align** — lands `x.y.0` of the pi line when the line moved; when the
+ *   current version already sits on that line, the core's own PATCH cadence
+ *   continues (`1.12.1` → `1.12.2`) and every pending fragment is consumed.
+ * - **auto** — no pi movement and no breaking backlog: PATCH consuming every
+ *   pending fragment; breaking backlog + unmoved line: **split** (consume the
+ *   non-breaking fragments, leave the breaking ones pending for the next
+ *   pi-align); all-breaking backlog: refuse with the pi-align instruction;
+ *   nothing pending: refuse (empty release).
+ * - **manual-patch** — always a PATCH regardless of the pi line (fragments
+ *   optional, like a forced version-only release).
+ * - **forced** — explicit version, must strictly exceed `current`; wins over
+ *   every other mode and consumes every pending fragment.
+ *
+ * Precedence: forced > pi-align > auto; manual-patch is orthogonal.
  */
 export function decideVersion(
   current: string,
-  options: DecideOptions,
+  options: DecideOptions = {},
 ): VersionDecision {
   if (!SEMVER.test(current))
     throw new Error(`current version ${current} is not semver`);
 
+  const fragments = options.fragments ?? [];
+  const allFiles = fragments.map((f) => f.file);
+  const requested = options.mode ?? "auto";
+
+  // forced wins over every other mode.
   if (options.forced !== undefined) {
     if (!SEMVER.test(options.forced)) {
       throw new Error(`--version ${options.forced} is not x.y.z semver`);
@@ -164,40 +263,171 @@ export function decideVersion(
         `forced version ${options.forced} must exceed the current ${current} (never reuse or go backwards)`,
       );
     }
-    return { version: options.forced, mode: "forced" };
-  }
-
-  if (options.piAlign !== undefined) {
-    if (!SEMVER.test(options.piAlign)) {
-      throw new Error(`--pi-align ${options.piAlign} is not x.y.z semver`);
-    }
-    const [, minor] = options.piAlign.split(".").map(Number);
     return {
-      version: options.piAlign,
-      mode: "pi-align",
-      piVersion: options.piAlign,
-      ...(minor === 0 ? {} : {}),
+      version: options.forced,
+      mode: "forced",
+      consume: allFiles,
+      pending: [],
+      split: false,
     };
   }
 
-  if (options.breaking) {
-    const [major] = current.split(".").map(Number);
-    return { version: `${major! + 1}.0.0`, mode: "breaking" };
+  // manual-patch is orthogonal: always a PATCH, never reads the pi line.
+  if (requested === "manual-patch") {
+    return {
+      version: nextPatch(current),
+      mode: "manual-patch",
+      consume: allFiles,
+      pending: [],
+      split: false,
+    };
   }
 
-  if (options.auto) {
-    const fragments = options.fragments ?? [];
-    const types = new Set(fragments.map((f) => f.type));
-    const [major, minor, patch] = current.split(".").map(Number);
-    if (types.has("breaking"))
-      return { version: `${major! + 1}.0.0`, mode: "auto" };
-    if (types.has("feature"))
-      return { version: `${major}.${minor! + 1}.0`, mode: "auto" };
-    return { version: `${major}.${minor}.${patch! + 1}`, mode: "auto" };
+  const line = assertReadablePiLine(options.piLine);
+  const [currentLine] = current.split(".").map(Number);
+  const currentMinor = Number(current.split(".")[1]);
+  const [lineMajor, lineMinor] = line.split(".").map(Number);
+  const lineMoved = currentLine !== lineMajor || currentMinor !== lineMinor;
+
+  if (requested === "pi-align") {
+    void lineMoved;
+    const version = newVersionForLine(current, line);
+    return {
+      version,
+      mode: "pi-align",
+      piVersion: `${line}.0`,
+      consume: allFiles,
+      pending: [],
+      split: false,
+    };
   }
 
-  const [major, minor, patch] = current.split(".").map(Number);
-  return { version: `${major}.${minor}.${patch! + 1}`, mode: "patch" };
+  // auto: pi-align when the line moved; otherwise the split/patch decision.
+  if (lineMoved) {
+    return {
+      version: newVersionForLine(current, line),
+      mode: "pi-align",
+      piVersion: `${line}.0`,
+      consume: allFiles,
+      pending: [],
+      split: false,
+    };
+  }
+
+  if (fragments.length === 0) {
+    throw new Error(
+      "empty release: nothing to release — no pending fragments and no explicit mode (leave a fragment with `bun run changeset`, or force a version)",
+    );
+  }
+
+  const nonBreaking = fragments.filter((f) => f.type !== "breaking");
+  const breakingFiles = fragments
+    .filter((f) => f.type === "breaking")
+    .map((f) => f.file);
+
+  if (breakingFiles.length === fragments.length) {
+    throw new Error(
+      `auto refuses an all-breaking backlog (${breakingFiles.join(", ")}): run pi-align when the pi line moves — the breaking fragments are consumed by the next pi line, not a core MINOR/MAJOR bump`,
+    );
+  }
+
+  const consume = nonBreaking.map((f) => f.file);
+  return {
+    version: nextPatch(current),
+    mode: "auto",
+    consume,
+    pending: breakingFiles,
+    split: breakingFiles.length > 0,
+  };
+}
+
+/**
+ * The version for a pi-align claim on `line`: `x.y.0` when the line moved,
+ * the next PATCH when the current version already sits on that line.
+ */
+function newVersionForLine(current: string, line: string): string {
+  const [maj, min] = line.split(".").map(Number);
+  const [curMaj, curMin] = current.split(".").map(Number);
+  if (maj !== curMaj || min !== curMin) return `${maj}.${min}.0`;
+  return nextPatch(current);
+}
+
+/**
+ * npm as the version authority: derive the pi line from the three family
+ * packages. The registry dist-tags (`latest` + `time.modified`) are read
+ * with the injected probe, then compared against the devDeps pins in
+ * `package.json` (the files `check-latest.ts` already reads). A discordant
+ * pin set or an unreadable reading is carried in the reading for
+ * `decideVersion` to refuse — this function never guesses.
+ */
+export interface RegistryProbe {
+  /** `{ latest, modified }` or undefined when the package cannot be read. */
+  (
+    name: string,
+  ):
+    | { latest?: string; modified?: string; error?: string }
+    | Promise<{ latest?: string; modified?: string; error?: string }>;
+}
+
+export interface ResolvePiLineInput {
+  /** The repo's package.json (devDeps pins) or the parsed object. */
+  pkg: {
+    devDependencies?: Record<string, string>;
+    dependencies?: Record<string, string>;
+  };
+  /** Injected registry probe; never the live network in tests. */
+  probe: RegistryProbe;
+}
+
+export async function resolvePiLine(
+  input: ResolvePiLineInput,
+): Promise<PiLineReading> {
+  const { pkg, probe } = input;
+  const pins: { package: string; version: string }[] = [];
+  const sources: string[] = [];
+  let latest: string | undefined;
+
+  for (const name of PI_FAMILY_PACKAGES) {
+    const pinned = pkg.devDependencies?.[name] ?? pkg.dependencies?.[name];
+    if (pinned !== undefined) {
+      pins.push({ package: name, version: pinned });
+      if (!sources.includes("pins")) sources.push("pins");
+    }
+    const result = await probe(name);
+    if (result.error === undefined && typeof result.latest === "string") {
+      if (!sources.includes("npm")) sources.push("npm");
+      if (latest === undefined) latest = result.latest;
+    }
+  }
+
+  const lines = new Set(
+    pins
+      .map((pin) => piLineOf(pin.version))
+      .filter((value): value is string => value !== undefined),
+  );
+
+  if (lines.size > 1) {
+    return {
+      line: undefined,
+      source: sources.length > 0 ? sources : ["none"],
+      latest,
+      discordance: pins,
+    };
+  }
+
+  const pinLine = pins
+    .map((pin) => piLineOf(pin.version))
+    .find((value): value is string => value !== undefined);
+  const npmLine = piLineOf(latest);
+
+  // The pins win the line (they are what the release is built against); the
+  // npm latest is a cross-check that fills the line when no pin is legible.
+  const line = pinLine ?? npmLine;
+  return {
+    line,
+    source: sources.length > 0 ? sources : ["none"],
+    latest,
+  };
 }
 
 const SECTION_ORDER = ["Added", "Changed", "Fixed", "Removed"] as const;
@@ -209,14 +439,23 @@ const SECTION_ORDER = ["Added", "Changed", "Fixed", "Removed"] as const;
  * (never reuse a published version) and refuses when `package.json` does not
  * carry the expected working version (the caller decides the bump; this
  * function only writes what the decision produced).
+ *
+ * `only` selects which fragments the stamp consumes (the decision's
+ * `consume` list): a split leaves the breaking fragments on disk untouched.
+ * Absent, every pending fragment is consumed.
  */
 export function stampChangelogAndPackage(
   root: string,
   version: string,
   dateStampById: Record<string, string> = {},
   date = new Date().toISOString().slice(0, 10),
-): { consumed: string[] } {
+  only?: string[],
+): { consumed: string[]; pending: string[] } {
   const fragments = collectFragments(join(root, CHANGESETS_DIR));
+  const selected =
+    only === undefined
+      ? fragments
+      : fragments.filter((fragment) => only.includes(fragment.file));
   const pkgPath = join(root, "package.json");
   const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { version?: string };
   const current = pkg.version ?? "";
@@ -227,13 +466,22 @@ export function stampChangelogAndPackage(
   }
   if (!SEMVER.test(version))
     throw new Error(`version ${version} is not x.y.z semver`);
+  if (only !== undefined) {
+    const known = new Set(fragments.map((f) => f.file));
+    const unknown = only.filter((file) => !known.has(file));
+    if (unknown.length > 0) {
+      throw new Error(
+        `stamp ${version}: consume list names fragments that are not pending: ${unknown.join(", ")}`,
+      );
+    }
+  }
 
   const pinned = Object.keys(dateStampById)[0];
   const stampDate = pinned ?? date;
 
   // Group the summaries into sections, preserving arrival order within each.
   const bySection = new Map<string, string[]>();
-  for (const fragment of fragments) {
+  for (const fragment of selected) {
     const section = TYPE_SECTION[fragment.type];
     const suffix = fragment.issue === undefined ? "" : ` (#${fragment.issue})`;
     const line = `- ${fragment.summary}${suffix}`;
@@ -249,9 +497,10 @@ export function stampChangelogAndPackage(
     body.push(`### ${section}`, "", ...lines, "");
   }
 
-  // With zero fragments (a forced version-only release) there is nothing to
-  // stamp: skip the changelog insert instead of writing an empty section.
-  if (fragments.length > 0) {
+  // With zero consumed fragments (a forced version-only release) there is
+  // nothing to stamp: skip the changelog insert instead of writing an empty
+  // section.
+  if (selected.length > 0) {
     const changelogPath = join(root, "CHANGELOG.md");
     const changelog = readFileSync(changelogPath, "utf8");
     const insertAt = changelog.search(/^## \[/m);
@@ -267,9 +516,28 @@ export function stampChangelogAndPackage(
   pkg.version = version;
   writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
 
-  for (const fragment of fragments)
+  // Archive the consumed fragments' final copy under the released version
+  // before deleting them: the delivered record stays with the release.
+  if (selected.length > 0) {
+    const archiveDir = join(root, CHANGESETS_DIR, DELIVERED_DIR, version);
+    mkdirSync(archiveDir, { recursive: true });
+    for (const fragment of selected) {
+      writeFileSync(
+        join(archiveDir, fragment.file),
+        readFileSync(join(root, CHANGESETS_DIR, fragment.file)),
+      );
+    }
+  }
+
+  for (const fragment of selected)
     rmSync(join(root, CHANGESETS_DIR, fragment.file));
   mkdirSync(join(root, CHANGESETS_DIR), { recursive: true });
 
-  return { consumed: fragments.map((f) => f.file) };
+  const consumedSet = new Set(selected.map((f) => f.file));
+  return {
+    consumed: selected.map((f) => f.file),
+    pending: fragments
+      .map((f) => f.file)
+      .filter((file) => !consumedSet.has(file)),
+  };
 }

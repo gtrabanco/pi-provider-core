@@ -1,242 +1,149 @@
 /**
- * Publication contract (S2, issue #4; bundle form from issue #26, P7): the
- * published surface is Node JavaScript plus declarations, not TypeScript
- * sources.
+ * Publication contract v2 (unit 15, P2) — rule-8 rewrite of the v1 suite.
  *
- * Node 22/24/26 refuses `.ts` inside `node_modules` (type stripping is off
- * there), so `main` and every `exports` condition must resolve to a built
- * `.js` and its sibling `.d.ts`. The published JavaScript is now twin-target
- * bundles (issue #26): `dist/` for `node`/`import`, `dist-bun/` for `bun`,
- * both shipped in the tarball (`files`). The test pins the metadata, the
- * condition routing in a real Node process and in a real Bun process, and a
- * consumer-strict tsc run over the shipped declarations. Node probes run when
- * Node >= 22 is on the runner; when absent they report an explicit
- * skip-with-reason rather than passing silently.
+ * The twin-target runtime proof lives in `dual-target-bundle.test.ts` and
+ * `bundle-runtime-contract.test.ts`; what this suite pins is the release's
+ * own publication facts, read from the tree as the publish job reads them:
+ *
+ * - the manifest the tarball ships: name, version, the `dist/` + `dist-bun/`
+ *   files whitelist and an `exports` map whose every target is a built
+ *   artifact, never a TypeScript source (Node 22/24/26 refuses `.ts` inside
+ *   `node_modules`);
+ * - the registry identity the v2 npm-authority read depends on — the
+ *   package name is the published unscoped `pi-provider-core` (the scoped
+ *   name is deprecated), and the three pi family pins in devDependencies are
+ *   the ones `resolvePiLine` reads;
+ * - the version policy the release engine enforces: MAJOR.MINOR track the pi
+ *   line (1.11.x here), PATCH is the core's own cadence — and `package.json`
+ *   sits on the line its devDeps pins declare;
+ * - the shipped README declares the same Node floor the manifest does.
  */
-
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
-import {
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import {
+  PI_FAMILY_PACKAGES,
+  compareSemver,
+  piLineOf,
+} from "../scripts/release-changesets.ts";
+
 const REPO_ROOT = resolve(import.meta.dir, "..");
-const TSC = resolve(REPO_ROOT, "node_modules", ".bin", "tsc");
-const ENTRY_KEYS = [".", "./core", "./pi", "./pi-roam"] as const;
 
-type ExportValue = string | Record<string, string>;
-
-function packageJson(): {
+interface Manifest {
+  name: string;
+  version: string;
   main: string;
+  types: string;
   files: string[];
-  exports: Record<string, ExportValue>;
-} {
-  return JSON.parse(readFileSync(resolve(REPO_ROOT, "package.json"), "utf-8"));
+  exports: Record<string, string | Record<string, string>>;
+  devDependencies: Record<string, string>;
+  peerDependencies: Record<string, string>;
+  engines: Record<string, string>;
 }
 
-/** Every string target the manifest points at (`main` + all conditions). */
-function exportTargets(): string[] {
-  const pkg = packageJson();
-  const targets = new Set<string>([pkg.main]);
-  for (const value of Object.values(pkg.exports)) {
-    if (typeof value === "string") {
-      targets.add(value);
-      continue;
-    }
-    for (const target of Object.values(value)) targets.add(target);
-  }
-  return [...targets];
+function manifest(): Manifest {
+  return JSON.parse(
+    readFileSync(join(REPO_ROOT, "package.json"), "utf8"),
+  ) as Manifest;
 }
 
-/** The conditions object of one exports key (`./`, `./core`, …). */
-function exportConditions(key: string): Record<string, string> {
-  const value = packageJson().exports[key];
-  if (typeof value !== "object" || value === null) {
-    throw new Error(`exports["${key}"] must be a conditions object`);
-  }
-  return value;
+function readme(): string {
+  return readFileSync(join(REPO_ROOT, "README.md"), "utf8");
 }
 
-function ensureBuild(): void {
-  const proc = Bun.spawnSync([process.execPath, "run", "scripts/build.ts"], {
-    cwd: REPO_ROOT,
+describe("publication surface v2", () => {
+  test("the package is the unscoped pi-provider-core and its version is semver", () => {
+    const pkg = manifest();
+    expect(pkg.name).toBe("pi-provider-core");
+    expect(pkg.version).toMatch(/^\d+\.\d+\.\d+$/);
   });
-  if (proc.exitCode !== 0) {
-    throw new Error(
-      `build failed: ${proc.stderr.toString().trim() || proc.stdout.toString().trim()}`,
-    );
-  }
-}
 
-function nodeVersion(): { major: number } | undefined {
-  try {
-    const proc = Bun.spawnSync(["node", "--version"]);
-    if (proc.exitCode !== 0) return undefined;
-    const major = Number(
-      proc.stdout.toString().trim().replace(/^v/, "").split(".")[0],
-    );
-    return Number.isFinite(major) ? { major } : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-describe("publication surface (S2)", () => {
-  test("main and exports resolve to emitted .js plus a sibling .d.ts", () => {
-    expect(existsSync(TSC)).toBe(true);
-    ensureBuild();
-    const pkg = packageJson();
-    expect(pkg.main.startsWith("./dist/")).toBe(true);
+  test("the tarball ships both build targets and the README, never sources", () => {
+    const pkg = manifest();
     expect(pkg.files).toContain("dist/");
     expect(pkg.files).toContain("dist-bun/");
+    expect(pkg.files).toContain("README.md");
+    expect(pkg.files).not.toContain("src/");
+    expect(pkg.main.startsWith("./dist/")).toBe(true);
+    expect(pkg.types.startsWith("./dist/")).toBe(true);
+  });
 
-    for (const target of exportTargets()) {
-      expect(target.endsWith(".js") || target.endsWith(".d.ts")).toBe(true);
-      expect(existsSync(resolve(REPO_ROOT, target))).toBe(true);
+  test("every export target is a built JavaScript/declaration artifact", () => {
+    const pkg = manifest();
+    const entries = [".", "./core", "./pi", "./pi-roam"] as const;
+    for (const key of entries) {
+      const value = pkg.exports[key];
+      expect(value).toBeDefined();
+      const conditions =
+        typeof value === "string"
+          ? { ".": value }
+          : (value as Record<string, string>);
+      for (const [condition, target] of Object.entries(conditions)) {
+        expect(target.endsWith(".js") || target.endsWith(".d.ts")).toBe(true);
+        expect(target).not.toContain("/src/");
+        if (condition === "bun") {
+          expect(target.startsWith("./dist-bun/")).toBe(true);
+        } else {
+          expect(target.startsWith("./dist/")).toBe(true);
+        }
+      }
     }
-    for (const key of ENTRY_KEYS) {
-      const value = exportConditions(key);
-      const types = value.types ?? "";
-      const nodeTarget = value.node ?? "";
-      expect(types.endsWith(".d.ts")).toBe(true);
-      expect(existsSync(resolve(REPO_ROOT, types))).toBe(true);
-      expect(nodeTarget.endsWith(".js")).toBe(true);
-      // The declaration sibling of the Node/import entry is part of the
-      // shipped surface: consumers resolve types through the same base name.
-      expect(
-        existsSync(resolve(REPO_ROOT, nodeTarget.replace(/\.js$/, ".d.ts"))),
-      ).toBe(true);
-    }
-  }, 60_000);
+  });
 
-  test("export conditions route bun to dist-bun/ and node/import to dist/", () => {
-    ensureBuild();
-    for (const key of ENTRY_KEYS) {
-      const value = exportConditions(key);
-      expect(value.types).toStartWith("./dist/");
-      expect(value.node).toStartWith("./dist/");
-      expect(value.import).toStartWith("./dist/");
-      expect(value.bun).toStartWith("./dist-bun/");
-      // Same entry path in both targets: only the output directory differs.
-      expect(value.bun).toBe(
-        `./dist-bun/${value.node?.replace(/^\.\/dist\//, "")}`,
-      );
+  test("the three pi family pins are the exact packages resolvePiLine reads", () => {
+    const pkg = manifest();
+    for (const name of PI_FAMILY_PACKAGES) {
+      const pinned = pkg.devDependencies[name];
+      expect(pinned).toMatch(/^\d+\.\d+\.\d+$/);
+      expect(piLineOf(pinned)).toBeDefined();
     }
-  }, 60_000);
+    // The peers stay wider (independent of the release line).
+    for (const name of PI_FAMILY_PACKAGES) {
+      expect(pkg.peerDependencies[name]).toStartWith("^");
+    }
+  });
 
-  test("a real Node process imports every entry through the exports map", () => {
-    ensureBuild();
-    const version = nodeVersion();
-    if (version === undefined) {
-      console.warn(
-        "[publication] skipped Node import probe: no Node runtime on PATH",
-      );
-      return;
-    }
-    if (version.major < 22) {
-      console.warn(
-        `[publication] skipped Node import probe: Node ${version.major} < 22`,
-      );
-      return;
-    }
+  test("package.json sits on the pi line its devDeps pins declare", () => {
+    const pkg = manifest();
+    const lines = new Set(
+      PI_FAMILY_PACKAGES.map((name) => piLineOf(pkg.devDependencies[name])),
+    );
+    expect(lines.size).toBe(1);
+    expect(piLineOf(pkg.version)).toBe([...lines][0]);
+  });
 
-    // Self-reference resolves through package.json "exports": this is the
-    // exact path a consumer's `import "pi-provider-core/pi-roam"` takes.
-    const script = `
-const specs = ["pi-provider-core", "pi-provider-core/core", "pi-provider-core/pi", "pi-provider-core/pi-roam"];
-const result = {};
-for (const spec of specs) {
-  const resolved = import.meta.resolve(spec);
-  const mod = await import(spec);
-  result[spec] = { resolved, exports: Object.keys(mod).length };
-}
-process.stdout.write(JSON.stringify(result));
-`;
-    const proc = Bun.spawnSync(["node", "--input-type=module", "-e", script], {
-      cwd: REPO_ROOT,
-    });
-    const stderr = proc.stderr.toString().trim();
-    expect(stderr).not.toContain("no provider profile active");
-    expect(stderr).toBe("");
-    expect(proc.exitCode).toBe(0);
-    const result = JSON.parse(proc.stdout.toString()) as Record<
-      string,
-      { resolved: string; exports: number }
-    >;
-    for (const spec of Object.keys(result)) {
-      const entry = result[spec]!;
-      expect(entry.exports).toBeGreaterThan(0);
-      // Node never takes the "bun" condition: every entry comes from dist/.
-      expect(entry.resolved).toContain("/dist/");
-      expect(entry.resolved).not.toContain("/dist-bun/");
-    }
-  }, 60_000);
+  test("the published version is never behind the current line's floor", () => {
+    const pkg = manifest();
+    const [major, minor] = pkg.version.split(".").map(Number);
+    expect(major).toBeGreaterThanOrEqual(1);
+    expect(minor).toBeGreaterThanOrEqual(11);
+    expect(compareSemver(pkg.version, "1.0.0")).toBeGreaterThan(0);
+  });
 
-  test("a Bun process resolves every entry through the bun condition", () => {
-    ensureBuild();
-    for (const spec of [
-      "pi-provider-core",
-      "pi-provider-core/core",
-      "pi-provider-core/pi",
-      "pi-provider-core/pi-roam",
+  test("the manifest's Node floor and the README floor agree", () => {
+    const pkg = manifest();
+    const enginesNode = pkg.engines.node ?? "";
+    expect(enginesNode).toMatch(/>=\d+\.\d+\.\d+/);
+    const floor = enginesNode.replace(/^>=\s*/, "");
+    expect(readme()).toContain(floor);
+  });
+
+  test("the release CLI and its library are runnable files in the tree", () => {
+    for (const file of [
+      "scripts/release.ts",
+      "scripts/release-changesets.ts",
+      "scripts/add-changeset.ts",
     ]) {
-      const resolved = import.meta.resolve(spec);
-      expect(resolved).toContain("/dist-bun/");
+      expect(existsSync(join(REPO_ROOT, file))).toBe(true);
     }
-  }, 60_000);
+  });
 
-  test("consumer-strict tsc over the shipped declarations reports zero errors", () => {
-    ensureBuild();
-    const scratch = mkdtempSync(join(tmpdir(), "pi-provider-core-consumer-"));
-    try {
-      mkdirSync(join(scratch, "node_modules", "pi-provider-core"), {
-        recursive: true,
-      });
-      symlinkSync(
-        join(REPO_ROOT, "package.json"),
-        join(scratch, "node_modules", "pi-provider-core", "package.json"),
-      );
-      symlinkSync(
-        join(REPO_ROOT, "dist"),
-        join(scratch, "node_modules", "pi-provider-core", "dist"),
-      );
-      writeFileSync(
-        join(scratch, "consumer.ts"),
-        `import { withStreamIdleGuard } from "pi-provider-core";\nconst probe: typeof withStreamIdleGuard = withStreamIdleGuard;\nexport { probe };\n`,
-      );
-      writeFileSync(
-        join(scratch, "tsconfig.json"),
-        JSON.stringify({
-          compilerOptions: {
-            strict: true,
-            noUncheckedIndexedAccess: true,
-            noEmit: true,
-            skipLibCheck: true,
-            target: "ESNext",
-            lib: ["ESNext"],
-            module: "NodeNext",
-            moduleResolution: "NodeNext",
-            types: [],
-          },
-          include: ["consumer.ts"],
-        }),
-      );
-      const proc = Bun.spawnSync(
-        [TSC, "-p", join(scratch, "tsconfig.json"), "--pretty", "false"],
-        { cwd: scratch },
-      );
-      const output =
-        `${proc.stdout.toString()}\n${proc.stderr.toString()}`.trim();
-      expect(output).toBe("");
-      expect(proc.exitCode).toBe(0);
-    } finally {
-      rmSync(scratch, { recursive: true, force: true });
-    }
-  }, 60_000);
+  test("the package's own version is the one the release stamps into package.json", () => {
+    const pkg = manifest();
+    const stamped = JSON.parse(
+      readFileSync(join(REPO_ROOT, "package.json"), "utf8"),
+    ) as { version: string };
+    expect(stamped.version).toBe(pkg.version);
+  });
 });

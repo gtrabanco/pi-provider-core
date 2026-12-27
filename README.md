@@ -216,6 +216,16 @@ never reported as "fresh"). The parity reports embed `--report`'s block so
 every consumer issue states explicitly which versions were verified latest at
 posting time and how to re-check.
 
+## Provider parity notices
+
+After a release the publish workflow drafts one parity notice per host surface
+and posts it to the consumer repos listed in
+`skills/pi-parity-sync/references/PROVIDER_REPOS.md` (planned rows skipped):
+deduplicated by a body marker, resumable after a failed post, and failing
+closed when the `FAMILY_TOKEN` repository secret is missing. The drafted items
+and the poster contract live in `skills/pi-parity-sync/references/NOTICE_FORMAT.md`
+and `.github/PARITY_NOTICES.md`.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

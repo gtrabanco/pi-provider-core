@@ -1,35 +1,55 @@
 name: Publish
 
-# Permite activar la publicación de forma manual desde la pestaña "Actions" en GitHub
+# Publish-CI v2 (unit 15, AC3/AC4). One decision input — `mode` — plus
+# `dry_run`; the version line comes from npm authority (dist-tags + the
+# three devDeps pins) and never from a human argument.
+#
+#   mode = auto          pi-align when the line moved, otherwise a split PATCH
+#                        (consume the non-breaking fragments, leave breaking
+#                        ones pending for the next pi line) — the default
+#          manual-patch  always a PATCH (orthogonal to the pi line)
+#          pi-align      land x.y.0 of the pi line (next PATCH when the
+#                        version already sits on it)
+#          forced        explicit version in `version` (must exceed current)
+#          republish     re-run the publish for the version already stamped
+#   dry_run = true       print the decision into the job summary and touch
+#                        nothing (no stamp, no commit, no publish)
+#
+# Validation refuses contradictory inputs with an error that names the
+# correction (forced without a version; a version outside forced; an
+# unknown mode). The already-stamped probe lives in ONE step.
+#
+# Gate order (unit 15, AC4): the publish job leans on unit 13's
+# `tests.yml` `Full gate` required check — it runs NO flat full-suite
+# re-test of its own. The one exception is the pi-align track: when the
+# decision lands a NEW pi line, the devDeps pins bump to that line, the
+# lockfile is re-installed and the full gate (`bun test` + typecheck)
+# runs BEFORE the stamp — the release is re-verified against the pins it
+# is about to declare.
+#
+# A --dry-run decision still runs through the CLI first for human review:
+# the summary carries it and nothing else happens.
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: "Forzar versión exacta (x.y.z, debe superar la actual y nunca publicada)"
+      mode:
+        description: "Version decision mode; auto answers from npm's records (default)"
         required: false
-        default: ""
-        type: string
-      version_mode:
-        description: "Modo de bump cuando no se fuerza versión"
-        required: false
-        default: "patch"
+        default: "auto"
         type: choice
         options:
-          - patch
           - auto
-          - breaking
-      pi_align:
-        description: "Alinear MAJOR.MINOR con esta versión de pi (x.y.z); requiere confirm_pi_align"
+          - manual-patch
+          - pi-align
+          - forced
+          - republish
+      version:
+        description: "Explicit version for mode=forced only (x.y.z, must exceed the current one)"
         required: false
         default: ""
         type: string
-      confirm_pi_align:
-        description: "Confirmar el re-alineamiento con pi tras su gate de re-verificación"
-        required: false
-        default: false
-        type: boolean
-      skip_changesets:
-        description: "No consumir fragments (solo con versión forzada o re-publicación)"
+      dry_run:
+        description: "Print the decision in the job summary and touch nothing"
         required: false
         default: false
         type: boolean
@@ -51,138 +71,203 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Test
-        run: bun test
-
-      - name: Typecheck
-        run: bun run typecheck # bun check --incremental
-
-      # Publication contract (#4): main/exports point at dist/ — the tarball
-      # must carry the emitted JS + .d.ts, never TS sources.
-      - name: Build dist
-        run: bun run build
-
-      - name: Compute release arguments
-        id: release_args
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-          INPUT_VERSION_MODE: ${{ inputs.version_mode }}
-          INPUT_PI_ALIGN: ${{ inputs.pi_align }}
-          INPUT_CONFIRM_PI_ALIGN: ${{ inputs.confirm_pi_align }}
-          INPUT_SKIP_CHANGESETS: ${{ inputs.skip_changesets }}
+      - name: Checkout the provider repo table and notice template
+        # The poster's family authority: the host-surface filter and the
+        # planned-repo skip come from PROVIDER_REPOS.md as it stands on main
+        # (the repo table is the skill's surface, not the publish commit's).
         run: |
           set -euo pipefail
-          args=()
+          git fetch origin main --depth=1
+          git show origin/main:skills/pi-parity-sync/references/PROVIDER_REPOS.md > /tmp/PROVIDER_REPOS.md
 
-          if [ -n "$INPUT_VERSION" ]; then
-            args+=("--version" "$INPUT_VERSION")
-          elif [ -n "$INPUT_PI_ALIGN" ]; then
-            args+=("--pi-align" "$INPUT_PI_ALIGN")
-            if [ "$INPUT_CONFIRM_PI_ALIGN" != "true" ]; then
-              echo "::error::pi_align requiere confirm_pi_align=true (gate de re-verificación de pi)"
-              exit 1
-            fi
-            args+=("--confirm-pi-align")
-          elif [ "$INPUT_VERSION_MODE" = "breaking" ]; then
-            args+=("--breaking")
-          elif [ "$INPUT_VERSION_MODE" = "auto" ]; then
-            args+=("--auto")
-          fi
+      - name: Read the release decision
+        id: decision
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
 
-          # Sin versión forzada ni modo especial, los fragments pendientes se
-          # consumen (stampean CHANGELOG y suben versión PATCH). Sin fragments
-          # y sin modo el CLI falla por diseño: una versión publicada nunca se
-          # desperdicia en una release vacía.
-          # EXCEPCIÓN ("ya estampado"): si package.json ya supera a la versión
-          # del registro, el commit release: vX.Y.Z está en main y no hay nada
-          # que stampear — skip_changesets=true continúa directo a publicar.
-          if [ ${#args[@]} -eq 0 ]; then
-            has_pending=$(find .changesets -maxdepth 1 -name '*.md' ! -name 'README.md' | wc -l)
-            if [ "${INPUT_SKIP_CHANGESETS:-false}" = "true" ]; then
-              already_stamped=0
-              LOCAL=$(bun -e "console.log(require('./package.json').version)")
-              REG=$(bunx npm view "$(bun -e "console.log(require('./package.json').name)")" version 2>/dev/null || echo "unpublished")
-              if [ "$REG" != "unpublished" ] \
-                && [ "$(printf '%s\n%s\n' "$REG" "$LOCAL" | sort -V | tail -1)" = "$LOCAL" ] \
-                && [ "$LOCAL" != "$REG" ]; then
-                already_stamped=1
-              fi
-              if [ "$already_stamped" != "1" ]; then
-                echo "::error::skip_changesets sin versión ya estampada (local $LOCAL vs registro $REG): no hay nada que estampar"
+          # Compose the v2 CLI arguments and validate the mode matrix here,
+          # once — every rejection names the correction the operator must
+          # make ("an English error message that says how to correct").
+          mode="${INPUT_MODE:-auto}"
+          args=("--mode" "$mode")
+
+          case "$mode" in
+            auto|manual-patch|pi-align|republish)
+              if [ -n "${INPUT_VERSION:-}" ]; then
+                echo "::error::version=${INPUT_VERSION} belongs to mode=forced only; pick mode=forced or drop the version input"
                 exit 1
               fi
-            elif [ "$has_pending" = "0" ]; then
-              echo "::error::no hay fragments pendientes; usa version, version_mode=breaking o pi_align"
+              ;;
+            forced)
+              if [ -z "${INPUT_VERSION:-}" ]; then
+                echo "::error::mode=forced requires the version input (--version x.y.z, must exceed the current one)"
+                exit 1
+              fi
+              args+=("--version" "$INPUT_VERSION")
+              ;;
+            *)
+              echo "::error::unknown mode '${mode}' — use one of auto, manual-patch, pi-align, forced, republish"
               exit 1
+              ;;
+          esac
+
+          if [ "${INPUT_DRY_RUN:-false}" = "true" ]; then
+            args+=("--dry-run")
+          fi
+
+          DECISION_LOG=$(mktemp)
+          # The decision pass is ALWAYS a dry run: it prints the decision and
+          # writes nothing, so the pin gate below can re-verify the new pins
+          # BEFORE the stamp step performs the one real write.
+          probe_args=("${args[@]}")
+          case " ${probe_args[*]} " in
+            *" --dry-run "*) ;;
+            *) probe_args+=("--dry-run") ;;
+          esac
+          set +e
+          bun run release -- "${probe_args[@]}" | tee "$DECISION_LOG"
+          status=${PIPESTATUS[0]}
+          set -e
+          echo "DECISION_LOG=$DECISION_LOG" >> "$GITHUB_ENV"
+          # A dry run exits 0 after printing; any other mode may refuse
+          # (empty release, discordant pi line) — the rejection must fail
+          # the job and surface the CLI's own correction message.
+          if [ "$status" -ne 0 ]; then
+            exit "$status"
+          fi
+
+          # Does the decision land a NEW pi line? That is the gate condition
+          # for the pin-bump re-verification (AC4) and for the stamp guard.
+          # The stamp's own arguments are saved separately: the stamp replays
+          # them (without --dry-run) only after the gate passed.
+          if grep -qE 'pi line moved [0-9]+\.[0-9]+ ->' "$DECISION_LOG"; then
+            echo "line_moved=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "line_moved=false" >> "$GITHUB_OUTPUT"
+          fi
+          grep -oE 'pi line [0-9]+\.[0-9]+' "$DECISION_LOG" | head -1 | awk '{print $3}' > /tmp/pi-line.txt || true
+          echo "PI_LINE=$(cat /tmp/pi-line.txt)" >> "$GITHUB_ENV"
+          printf '%s\n' "${args[@]}" > /tmp/release-args.txt
+
+      - name: Gate the new pins (test + typecheck)
+        id: gate
+        if: inputs.dry_run != true && steps.decision.outputs.line_moved == 'true'
+        env:
+          GATE_PINS: ${{ steps.decision.outputs.line_moved }}
+        run: |
+          set -euo pipefail
+          # The pi-align track re-verifies against the pins it is about to
+          # declare: bump the three family devDeps to the decided line,
+          # re-install the lockfile, then run the full gate (suite +
+          # typecheck) BEFORE the stamp. A red gate fails the job — the
+          # stamp step is guarded on this verdict.
+          bun -e '
+            const fs = require("node:fs");
+            const FAMILY = ["@earendil-works/pi-ai", "@earendil-works/pi-coding-agent", "@earendil-works/pi-roam"];
+            const line = process.env.PI_LINE;
+            if (!line) { console.error("::error::no pi line was read by the decision step; refusing to bump pins blind"); process.exit(1); }
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            for (const name of FAMILY) {
+              pkg.devDependencies[name] = `${line}.0`;
+              pkg.peerDependencies[name] = `^${line}.0`;
+            }
+            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
+          '
+          bun install
+          bun test
+          bun run typecheck
+          echo "pin_gate=pass" >> "$GITHUB_OUTPUT"
+
+      - name: Release decision summary
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## Publish decision"
+            echo
+            echo "- mode: \`${INPUT_MODE:-auto}\`"
+            if [ "${INPUT_DRY_RUN:-false}" = "true" ]; then
+              echo "- dry_run: \`true\` — the decision is shown, nothing was stamped or published"
             fi
-          fi
+            echo
+            echo '```text'
+            cat "${DECISION_LOG}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
-          if [ ${#args[@]} -gt 0 ]; then
-            {
-              echo "RELEASE_ARGS<<EOF"
-              printf '%s\n' "${args[@]}"
-              echo "EOF"
-            } >> "$GITHUB_ENV"
-          fi
-
-      - name: Stamp release (fragments + version)
-        id: stamp
+      - name: Already stamped or nothing to publish
+        id: precheck
+        if: inputs.dry_run != true && inputs.mode != 'republish'
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
         run: |
           set -euo pipefail
 
-          # "Ya estampado": package.json en main ya supera a la versión del
-          # registro (el commit release: vX.Y.Z se hizo y pusheó por otra vía,
-          # p.ej. localmente). No hay nada que stampear — saltar directo a la
-          # publicación. Sin esto, `bun run release` se niega a re-usar la
-          # versión igual a sí misma y el workflow muere antes de publicar.
-          already_stamped=0
+          # The ONE already-stamped probe (v1 carried a copy of it in two
+          # steps): package.json in main may already be ahead of the registry
+          # because a previous run stamped and pushed the release commit.
           LOCAL_VERSION=$(bun -e "console.log(require('./package.json').version)")
           PACKAGE_NAME=$(bun -e "console.log(require('./package.json').name)")
           REG_VERSION=$(bunx npm view "$PACKAGE_NAME" version 2>/dev/null || echo "unpublished")
+
           if [ "$REG_VERSION" != "unpublished" ] \
             && [ "$(printf '%s\n%s\n' "$REG_VERSION" "$LOCAL_VERSION" | sort -V | tail -1)" = "$LOCAL_VERSION" ] \
             && [ "$LOCAL_VERSION" != "$REG_VERSION" ]; then
             echo "package.json ($LOCAL_VERSION) already exceeds the registry ($REG_VERSION) — skipping the stamp, publishing directly."
-            already_stamped=1
-          elif [ "$LOCAL_VERSION" = "$REG_VERSION" ]; then
-            echo "package.json ($LOCAL_VERSION) equals the registry version — nothing to publish."
+            echo "already_stamped=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          if [ "$already_stamped" = "0" ]; then
-            if [ -n "${RELEASE_ARGS:-}" ]; then
-              mapfile -t argv <<< "$RELEASE_ARGS"
-              bun run release -- "${argv[@]}"
-            else
-              bun run release
-            fi
+          if [ "$LOCAL_VERSION" = "$REG_VERSION" ]; then
+            echo "::error::package.json ($LOCAL_VERSION) equals the registry version — nothing to publish; pick mode=republish to re-run the publish, or a stamping mode"
+            exit 1
           fi
 
-          # En el camino "ya estampado" no hay delta de versión ni fragments:
-          # el commit release: vX.Y.Z ya está en main; no crear un commit vacío
-          # ni pushear, solo dejar la versión local para el paso de publicación.
-          if [ "$already_stamped" = "0" ]; then
-            STAMPED_VERSION=$(bun -e "console.log(require('./package.json').version)")
+          echo "already_stamped=false" >> "$GITHUB_OUTPUT"
 
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package.json CHANGELOG.md
-            # release.ts ya borra los fragments del disco (release-changesets.ts),
-            # así que aquí solo hay que stagear esos borrados: `git rm` fallaría
-            # con "did not match any files" y el `|| true` lo ocultaría, dejando
-            # los fragments acumulados en el árbol después de cada release.
-            git add -- .changesets
-            git commit -m "release: v${STAMPED_VERSION}"
-            git push origin HEAD:"${GITHUB_REF_NAME}"
-          fi
-          echo "STAMPED_VERSION=$(bun -e "console.log(require('./package.json').version)")" >> "$GITHUB_ENV"
+      - name: Stamp release (fragments + version)
+        id: stamp
+        if: inputs.dry_run != true && inputs.mode != 'republish' && steps.precheck.outputs.already_stamped != true && (steps.decision.outputs.line_moved != 'true' || steps.gate.outputs.pin_gate == 'pass')
+        env:
+          GATE_PINS: ${{ steps.decision.outputs.line_moved }}
+        run: |
+          set -euo pipefail
+          mapfile -t argv < /tmp/release-args.txt
+          # The decision step ran a dry probe; the real stamp replays the
+          # saved arguments once, after the pin gate passed.
+          bun run release -- "${argv[@]}"
+
+          STAMPED_VERSION=$(bun -e "console.log(require('./package.json').version)")
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json CHANGELOG.md
+          # The pin gate rewrote the family devDeps and the lockfile: both
+          # land in this same release commit.
+          if [ -f bun.lock ]; then git add bun.lock; fi
+          if [ -f bun.lockb ]; then git add bun.lockb; fi
+          # release.ts already removed the consumed fragments from disk
+          # (release-changesets.ts) and archived their copy under
+          # .changesets/delivered/<version>/ — the deletions AND the archive
+          # land in this same release commit.
+          git add -- .changesets
+          git commit -m "release: v${STAMPED_VERSION}"
+          git push origin HEAD:"${GITHUB_REF_NAME}"
+          echo "STAMPED_VERSION=${STAMPED_VERSION}" >> "$GITHUB_ENV"
 
       - name: Publish if version changed
+        if: inputs.dry_run != true
         run: |
+          set -euo pipefail
           PACKAGE_NAME=$(bun -e "console.log(require('./package.json').name)")
           LOCAL_VERSION=$(bun -e "console.log(require('./package.json').version)")
 
-          # Consultamos el registro usando bunx npm
           PUBLISHED_VERSION=$(bunx npm view "$PACKAGE_NAME" version 2>/dev/null || echo "unpublished")
 
           if [ "$LOCAL_VERSION" = "$PUBLISHED_VERSION" ]; then
@@ -192,9 +277,76 @@ jobs:
 
           echo "Publishing $PACKAGE_NAME@$LOCAL_VERSION (registry has $PUBLISHED_VERSION)..."
 
-          # Publicamos usando el CLI de npm a través de bunx para usar OIDC nativo
           bunx npm@latest publish --access public
 
-          # Crear tag de Git de forma local y subirlo
           git tag "v$LOCAL_VERSION"
           git push origin "v$LOCAL_VERSION"
+
+      - name: Draft the parity notice artifact
+        id: notice
+        if: inputs.dry_run != true && inputs.mode != 'republish'
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+
+          # The notice is drafted from the published version and the pi line
+          # the release decision read (npm authority) — never from a human
+          # claim. The item file is the machine face of the PR's drafted
+          # notice; absent, the notice still states the verification block and
+          # the adoption checklist (nothing is invented in CI).
+          PI_VERSION=$(cat /tmp/pi-line.txt 2>/dev/null || true)
+          if [ -z "$PI_VERSION" ]; then
+            PI_VERSION=$(bun -e "const v=require('./package.json').version; console.log(v.split('.').slice(0,2).join('.'))")
+          fi
+          ITEMS=/tmp/parity-notice-items.json
+          if [ -f .github/parity-notice-items.json ]; then
+            cp .github/parity-notice-items.json "$ITEMS"
+          else
+            echo '{}' > "$ITEMS"
+          fi
+          bun run parity-notice -- \
+            --pi "${PI_VERSION}.0" \
+            --date "$(date -u +%F)" \
+            --repos /tmp/PROVIDER_REPOS.md \
+            --input "$ITEMS" \
+            --out /tmp/parity-notice.json
+          echo "notice_artifact=/tmp/parity-notice.json" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the parity notice artifact
+        if: inputs.dry_run != true && inputs.mode != 'republish'
+        uses: actions/upload-artifact@v4
+        with:
+          name: parity-notice
+          path: /tmp/parity-notice.json
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Post the parity notices (FAMILY_TOKEN)
+        id: poster
+        if: inputs.dry_run != true && inputs.mode != 'republish'
+        env:
+          FAMILY_TOKEN: ${{ secrets.FAMILY_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TRACKING_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # The token is a fine-grained PAT with issues:write on the provider
+          # repos (the owner adds it post-merge — see the unit doc's adoption
+          # checklist). Absent, the job fails closed: a release that cannot
+          # notify its consumers is a release that needs a human.
+          if [ -z "${FAMILY_TOKEN:-}" ]; then
+            echo "::error::FAMILY_TOKEN is not configured — add the fine-grained PAT (issues:write on the provider repos) as a repository secret and re-run"
+            exit 1
+          fi
+
+          # The artifact is read from the FILE the upload step attached; no
+          # report text or token ever crosses into this script's source.
+          #
+          # The universalize tracking issues open in THIS repo
+          # (TRACKING_REPO) with the default GITHUB_TOKEN — never with the
+          # provider PAT: this repo's backlog is not a cross-repo write.
+          bun run scripts/parity-poster.ts \
+            --artifact /tmp/parity-notice.json \
+            --tracking-repo "${TRACKING_REPO}"

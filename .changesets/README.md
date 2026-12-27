@@ -1,12 +1,19 @@
 # Changesets (lightweight)
 
 One markdown fragment per PR that changes code. The version is NEVER bumped
-in a PR; `bun run release` consumes all pending fragments, stamps
-`CHANGELOG.md` and moves `package.json` per the AGENTS.md version policy
-(PATCH by default; MAJOR/MINOR only with a pi realignment via `--pi-align`
-after the re-verification gate, `--breaking`, or `--auto`, which infers the
-bump from the fragment types: any `breaking` → MAJOR, else any `feature` →
-MINOR, else PATCH — explicit flags always win over the inference).
+in a PR; `bun run release` consumes the pending fragments, stamps
+`CHANGELOG.md` and moves `package.json` per the AGENTS.md version policy:
+MAJOR.MINOR follow the pi line (`x.y.0` of pi's MAJOR.MINOR, read from npm
+authority), PATCH is the package's own cadence. `--mode auto` (default) lands
+a split PATCH when the pi line did not move and a breaking backlog is pending
+(consume the non-breaking fragments, leave the breaking ones for the next
+pi-align); `manual-patch`, `pi-align`, `forced` and `republish` stay
+explicit.
+
+Consumed fragments are deleted from the pending list and their final copy is
+archived under `.changesets/delivered/<version>/` by the stamp itself — the
+delivered record stays with the release it shipped (and `collectFragments`
+never reads the archive as pending).
 
 Create one:
 

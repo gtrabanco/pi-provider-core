@@ -1,40 +1,50 @@
 #!/usr/bin/env bun
 /**
- * Release stamp — lightweight changesets (owner decision, 2026-12-17).
+ * Release stamp — lightweight changesets v2 (unit 15, policy: AGENTS.md).
  *
- * Consumes every pending `.changesets/*.md` fragment, stamps `CHANGELOG.md`
- * and bumps `package.json`. CI publishes only when the version differs from
- * npm, so this is the only command that ever moves the version.
+ * Consumes the eligible pending `.changesets/*.md` fragments, stamps
+ * `CHANGELOG.md` and bumps `package.json`. CI publishes only when the version
+ * differs from npm, so this is the only command that ever moves the version.
  *
- * Version decision (AGENTS.md policy):
- *   (no flags)         PATCH (+0.0.1) — the package's own cadence
- *   --auto             infer MAJOR/MINOR/PATCH from the fragment types:
- *                      any breaking -> MAJOR; else any feature -> MINOR;
- *                      else PATCH. Explicit flags always win.
- *   --pi-align x.y.z   MAJOR.MINOR = pi's release line, PATCH = 0; use only
- *                      after re-verifying against that pi release
- *   --breaking         MAJOR +1, MINOR.PATCH = 0
- *   --version x.y.z    forced explicit version (owner override, 2026-12-17);
- *                      must be semver and strictly exceed the current one
- *   --date YYYY-MM-DD  override the changelog stamp (default: today, UTC)
- *   --dry-run          print the decision and the changelog body, write nothing
+ * The pi line is read from npm authority — `npm view` dist-tags over the three
+ * family packages plus the devDeps pins in `package.json` — never from a
+ * `--pi-align` argument in CI. Modes (`--mode <mode>`, default `auto`):
+ *   auto           pi-align when the line moved, otherwise a split PATCH
+ *   manual-patch   always a PATCH (orthogonal to the pi line)
+ *   pi-align       lands x.y.0 of the pi line (next PATCH when already there)
+ *   forced         explicit version (`--version x.y.z`), must exceed current
+ *   republish      dry decision only: keep the current version for a re-run
+ * `--dry-run` prints the decision + the changelog body and writes nothing.
+ *
+ * Pending breaking fragments are reported on every run: in auto they stay on
+ * disk awaiting the next pi line (split), never silently dropped. Consumed
+ * fragments are archived to `.changesets/delivered/<version>/` by the stamp
+ * before they are deleted — the delivered record of the release.
  */
 import { parseArgs } from "node:util";
 import { join } from "node:path";
 import {
   collectFragments,
   decideVersion,
+  resolvePiLine,
   stampChangelogAndPackage,
+  type VersionDecision,
 } from "./release-changesets.ts";
 import { readFileSync } from "node:fs";
+
+const MODES = [
+  "auto",
+  "manual-patch",
+  "pi-align",
+  "forced",
+  "republish",
+] as const;
+type Mode = (typeof MODES)[number];
 
 const { values } = parseArgs({
   args: Bun.argv.slice(2),
   options: {
-    "confirm-pi-align": { type: "boolean", default: false },
-    "pi-align": { type: "string" },
-    breaking: { type: "boolean", default: false },
-    auto: { type: "boolean", default: false },
+    mode: { type: "string" },
     version: { type: "string" },
     date: { type: "string" },
     "dry-run": { type: "boolean", default: false },
@@ -42,89 +52,171 @@ const { values } = parseArgs({
   strict: true,
 });
 
-const root = join(import.meta.dir, "..");
-const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
-  version: string;
-};
-const fragments = collectFragments(join(root, ".changesets"));
-
-const decision = decideVersion(pkg.version, {
-  piAlign: values["pi-align"],
-  breaking: values.breaking,
-  auto: values.auto,
-  fragments,
-  forced: values.version,
-});
-
-// An empty PATCH release has nothing to stamp and would silently waste a
-// published version; only a forced version or an explicit mode may proceed
-// without fragments (owner override path, CI "skip_changesets"/"--version").
-// --auto must also refuse: inferring from zero fragments is a silent PATCH.
-if (
-  fragments.length === 0 &&
-  (decision.mode === "patch" || decision.mode === "auto")
-) {
-  console.error(
-    "release: no pending changesets — nothing to stamp for a PATCH release.",
-  );
-  console.error(
-    "  Leave a fragment with `bun run changeset ...`, or force a version with --version.",
-  );
+function fail(message: string): never {
+  console.error(`release: ${message}`);
   process.exit(1);
 }
 
+const requestedMode = (values.mode ?? "auto") as Mode;
+if (!MODES.includes(requestedMode)) {
+  fail(
+    `unknown --mode ${JSON.stringify(values.mode)} (expected one of ${MODES.join(", ")})`,
+  );
+}
+if (requestedMode === "forced" && values.version === undefined) {
+  fail("forced mode requires --version x.y.z (the explicit version to stamp)");
+}
+if (requestedMode !== "forced" && values.version !== undefined) {
+  fail(
+    `--version ${values.version} only belongs to --mode forced; pick --mode forced or drop the flag`,
+  );
+}
+
+const root = join(import.meta.dir, "..");
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+  version: string;
+  devDependencies?: Record<string, string>;
+  dependencies?: Record<string, string>;
+};
+const fragments = collectFragments(join(root, ".changesets"));
+
+/** npm probe: the same `npm view` invocation `check-latest.ts` uses. */
+function npmProbe(name: string): {
+  latest?: string;
+  modified?: string;
+  error?: string;
+} {
+  try {
+    const proc = Bun.spawnSync([
+      "npm",
+      "view",
+      name,
+      "dist-tags.latest",
+      "version",
+      "time.modified",
+      "--json",
+    ]);
+    if (proc.exitCode !== 0) {
+      return { error: `npm view exited ${proc.exitCode}` };
+    }
+    const parsed = JSON.parse(proc.stdout.toString().trim()) as
+      | { "dist-tags.latest": string; "time.modified": string }
+      | Array<{ "dist-tags.latest": string; "time.modified": string }>;
+    const entry = Array.isArray(parsed) ? parsed[0] : parsed;
+    if (!entry || typeof entry["dist-tags.latest"] !== "string") {
+      return { error: "unexpected npm view shape" };
+    }
+    return {
+      latest: entry["dist-tags.latest"],
+      modified: entry["time.modified"],
+    };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+const piLine = await resolvePiLine({ pkg, probe: npmProbe });
+
+let decision: VersionDecision;
+try {
+  decision =
+    requestedMode === "republish"
+      ? {
+          version: pkg.version,
+          mode: "auto",
+          consume: [],
+          pending: fragments.map((f) => f.file),
+          split: false,
+        }
+      : decideVersion(pkg.version, {
+          mode: requestedMode,
+          current: pkg.version,
+          forced: values.version,
+          piLine,
+          fragments,
+        });
+} catch (error) {
+  fail(error instanceof Error ? error.message : String(error));
+}
+
+const breakingPending = decision.pending.filter((file) =>
+  fragments.some((f) => f.file === file && f.type === "breaking"),
+);
+
 const modeNote =
-  decision.mode === "pi-align"
-    ? `pi-align: MAJOR.MINOR follow pi ${decision.piVersion}; re-verify against that release BEFORE publishing`
-    : decision.mode === "breaking"
-      ? "breaking: MAJOR bump"
+  requestedMode === "republish"
+    ? "republish: keep the current version (re-run publish)"
+    : decision.mode === "pi-align"
+      ? `pi-align: MAJOR.MINOR follow pi ${decision.piVersion}; re-verify against that release BEFORE publishing`
       : decision.mode === "forced"
         ? "forced by --version (owner override)"
         : decision.mode === "auto"
-          ? "auto: inferred from the fragment types"
-          : "patch cadence";
+          ? decision.split
+            ? `auto (split): PATCH +${decision.consume.length} fragment(s), ${decision.pending.length} pending for the next pi-align`
+            : `auto: PATCH +${decision.consume.length} fragment(s)`
+          : "manual-patch: PATCH cadence";
+
+/** True when the decision lands a NEW pi line (the publish gate's condition). */
+const currentLine = pkg.version.split(".").slice(0, 2).join(".");
+const lineMoved = piLine.line !== undefined && piLine.line !== currentLine;
 
 console.log(`release: ${fragments.length} pending fragment(s)`);
+console.log(
+  `release: pi line ${piLine.line ?? "UNREADABLE"} (${piLine.source.join(" + ") || "none"})`,
+);
+// The publish gate re-verifies against the new line's pins: this fires for
+// a pi-align decision AND for a forced version that lands a new line — the
+// same hazard, the same gate. A split PATCH never moves the line.
+if (lineMoved) {
+  console.log(
+    `release: pi line moved ${currentLine} -> ${piLine.line}; the publish gate re-verifies against ${piLine.line}.0 BEFORE the stamp`,
+  );
+}
 console.log(`release: v${pkg.version} -> v${decision.version} (${modeNote})`);
-for (const fragment of fragments)
-  console.log(`  - [${fragment.type}] ${fragment.summary}`);
+for (const fragment of fragments) {
+  const mark = decision.consume.includes(fragment.file) ? "consume" : "pending";
+  console.log(`  - [${fragment.type}] (${mark}) ${fragment.summary}`);
+}
+if (breakingPending.length > 0) {
+  console.log(
+    `release: ${breakingPending.length} breaking fragment(s) stay pending awaiting the next pi line: ${breakingPending.join(", ")}`,
+  );
+}
 
 if (values["dry-run"]) {
   console.log("release: dry-run, nothing written");
   process.exit(0);
 }
 
-if (
-  values["pi-align"] !== undefined &&
-  decision.mode === "pi-align" &&
-  !values["confirm-pi-align"]
-) {
-  console.error(
-    "release: refuse-by-default. A pi realignment must be confirmed for THIS pi release:",
+if (requestedMode === "republish") {
+  console.log(
+    "release: republish, nothing stamped — the publish step republishes the current version",
   );
-  console.error(
-    "  re-run with --confirm-pi-align after the re-verification gate is green.",
-  );
-  process.exit(1);
+  process.exit(0);
 }
 
 const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 if (values.date !== undefined && !dateRe.test(values.date)) {
-  console.error(`release: --date ${values.date} is not YYYY-MM-DD`);
-  process.exit(1);
+  fail(`--date ${values.date} is not YYYY-MM-DD`);
 }
 
-const { consumed } = stampChangelogAndPackage(
+const { consumed, pending } = stampChangelogAndPackage(
   root,
   decision.version,
   {},
   values.date ?? new Date().toISOString().slice(0, 10),
+  decision.consume,
 );
 
 console.log(
   `release: stamped CHANGELOG.md with ${consumed.length} fragment(s)`,
 );
 console.log(`release: package.json -> ${decision.version}`);
+if (pending.length > 0) {
+  console.log(
+    `release: ${pending.length} fragment(s) left on disk (pending pi-align): ${pending.join(", ")}`,
+  );
+}
 console.log(
   "release: next steps — run `bun run fmt`, commit, push (pre-push gate) and let CI publish.",
 );
