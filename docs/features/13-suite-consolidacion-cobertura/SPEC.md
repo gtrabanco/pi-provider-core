@@ -386,7 +386,7 @@ re-focus).
 | O9 | AC8 | engines.node declared; README floor; public-surface snapshot committed and re-derived by a test | P11 | engines+floor+snapshot | execute-phase | snapshot test green + fragment | suite output + file listing | verified |
 | O10 | AC9 | final gate 0.85/0.85; test-code ≤25% hard (target ≤20%); duration measured and recorded per wave | P12 | threshold move | execute-phase | `bun test` exit 0 at 0.85/0.85 + counts + duration line | gate output + counts | verified |
 | O11 | AC10 | hook selective-only (no coverage/full suite ever); CI label/dispatch-only with concurrency + refresh docs | P13–P14 | hook + tests.yml | execute-phase | hook dry-run measured <10s; yaml parses; conditions present | measured line + file | verified |
-| O12 | AC11 | adoption checklist (owner manual step) + close-out ladder receipts | P15–P16 | checklist + ladder | execute-phase | checklist section; receipt current; relay check PASS | receipt + relay check output | planned |
+| O12 | AC11 | adoption checklist (owner manual step) + close-out ladder receipts | P15–P16 | checklist + ladder | execute-phase | checklist section; receipt current; relay check PASS | receipt + relay check output | verified |
 
 ## Evidence
 
@@ -975,6 +975,22 @@ no PR yet, so no receipt is emitted; the close-out ladder (push, PR `Closes
   O12 stays `planned`: the close-out ladder (push, PR `Closes #25`, receipt
   current at the pushed head, `Review:` line, `relay check` PASS, `State:
   Complete`) is the remaining work.
+- 2026-12-27 — leg 19 (P16 close-out ladder): branch
+  `feat/13-suite-consolidacion-cobertura` pushed to `origin` (53 commits ahead
+  of `origin/main` 38f6d422, 62 changed files +17,439/−1,586); PR #30 opened
+  with `Closes #25` and this unit doc as the verification record. The
+  `/review-change` receipt is emitted at the PR head
+  (`review-receipt emit --pr 30 --head <sha> --scope-base origin/main`) and
+  re-verified current (`review-receipt verify --pr 30 --head <sha>` exit 0);
+  the `Review:` line in the relay baton carries `receipt current at <head> ·
+  pr https://github.com/gtrabanco/pi-provider-core/pull/30`. `relay check` PASS
+  (fingerprint 1d511d2acb18ae6f) and `relay closeout` PASS → Next:
+  `/audit-pr https://github.com/gtrabanco/pi-provider-core/pull/30`. O12
+  flipped `planned` → `verified` (checklist half at P15, ladder half here);
+  `relay obligations` 12 rows, 11 verified, 0 open. Gate at this head:
+  `bun run check` exit 0 — 885 pass / 0 fail, 3,291 expect(), 61 files,
+  coverage-gate PASS (lines 85.30% 12931/15160, functions 85.94% 1070/1245 vs
+  85.00% gate), no type errors in 244 files, suite 12.48 s.
 
 ## Review
 
