@@ -198,10 +198,10 @@ tarball ships with built dist/, a GitHub Release exists, and npmjs carries
 
 | obligation-id | authority-source | affected-use-case-or-invariant                                                                     | phase | task               | implementation-owner | validator              | required-evidence | status  |
 | ------------- | ---------------- | -------------------------------------------------------------------------------------------------- | ----- | ------------------ | -------------------- | ---------------------- | ----------------- | ------- |
-| O1            | AC1              | forced validates against npm latest with an injected probe; already-stamped publishable            | P1    | contract tests RED | execute-phase        | suite RED recorded     | RED output        | planned |
-| O2            | AC2              | `bun run release -- --mode forced --version 1.12.0 --dry-run` exits 0 on this tree                 | P2    | release core       | execute-phase        | CLI demo + suite green | dry-run output    | planned |
+| O1            | AC1              | forced validates against npm latest with an injected probe; already-stamped publishable            | P1    | contract tests RED | execute-phase        | suite RED recorded     | RED output        | verified |
+| O2            | AC2              | `bun run release -- --mode forced --version 1.12.0 --dry-run` exits 0 on this tree                 | P2    | release core       | execute-phase        | CLI demo + suite green | dry-run output    | verified |
 | O3            | AC3              | workflow: precheck before decision; decision skipped when already stamped; build+guard; GH release | P3    | workflow edits     | execute-phase        | workflow suite green   | suite output      | verified |
-| O4            | AC4              | full gate green + S7 demo recorded, nothing published                                              | P4    | verification       | execute-phase        | `bun run check` exit 0 | gate output       | planned |
+| O4            | AC4              | full gate green + S7 demo recorded, nothing published                                              | P4    | verification       | execute-phase        | `bun run check` exit 0 | gate output       | verified |
 
 ## Evidence
 
@@ -215,6 +215,7 @@ tarball ships with built dist/, a GitHub Release exists, and npmjs carries
 | AC3 (P3)     | `bun test test/publish-workflow.test.ts`                                   | 0    | 29 pass / 0 fail — publish.yml: precheck (the one already-stamped probe) moved BEFORE the decision step and the decision step skipped on `already_stamped=true` with the summary rendering the publish-only verdict instead of a missing DECISION_LOG; `Build the package before packing` runs `bun run build` + `npm pack --dry-run --json` listing guard requiring dist/index.js, dist/core/index.js, dist/pi/index.js, dist/pi-roam/index.js, dist-bun/index.js (108 files in the real listing, all present); `GitHub Release (idempotent)` after publish (`gh release view` → skip, else `gh release create`)                                                                                                                                                                                                                                                                                                                                                                                                       | leg 3                      |
 | AC3 (P3 pack) | `bunx npm pack --dry-run --json`                                             | 0    | npm 12 returns a name-keyed object (array on older npm) — the guard reads both; real listing 108 files, all five required entry bundles present; the guard script run verbatim exits 0 with `pack integrity: 108 files, entries present`                                                                                                                                                                                                                            | leg 3                      |
 | AC4 (gate)   | `bun run check`                                                             | 0    | 1054 pass / 0 fail across 71 files · coverage-gate PASS (lines 86.67% / functions 87.63%) · typecheck clean 200 files                                                                                                                                                                                                                                                                                                                               | leg 3                      |
+| AC4 (P4)     | `bun run check` + `bun run release -- --mode forced --version 1.12.0 --dry-run` + `agentic-workflow unit-doc 17-publish-ci-fixes validate` | 0    | P4 re-run at bfa395190 on branch `fix/17-publish-ci-fixes`: 1054 pass / 0 fail across 71 files, coverage-gate PASS (86.67% lines / 87.63% functions), typecheck clean 200 files; forced dry-run prints `v1.12.0 -> v1.12.0 (forced by --version: already stamped at v1.12.0 and above the npm registry latest 1.11.0 — publish only, no stamp)` + `dry-run, nothing written` (exit 0 — nothing published); `README.md` version line untouched (1.12.0), `package.json` 1.12.0; unit doc validates ok, zero violations                                                                                                                                                                                                                                                                                                                                  | leg 4                      |
 
 ## Triaged steps
 
@@ -277,6 +278,15 @@ forced --version 1.12.0 --dry-run` exits 0 with the already-stamped
   test/publish-workflow.test.ts` → 29 pass / 0 fail; `bun run check` → 1054
   pass / 0 fail, coverage PASS, typecheck clean.
   → next: P4 (verification + evidence + docs).
+- 2026-12-27 — P4: verification + evidence + docs (AC4). Full gate re-run at
+  bfa395190 (`bun run check` → 1054 pass / 0 fail, coverage-gate PASS 86.67%
+  lines / 87.63% functions, typecheck clean 200 files); S7 dry-run demo
+  re-confirmed (`bun run release -- --mode forced --version 1.12.0 --dry-run`
+  exits 0 with the already-stamped publish-only verdict, nothing written, no
+  network publish); README version line untouched at 1.12.0, package.json
+  1.12.0; unit doc validates ok (zero violations). Obligations O1/O2/O4 set
+  verified; AC4 (P4) evidence row recorded. Nothing published by this leg.
+  → next: coherence review leg (leg 5) + close-out ladder.
 
 ## Next
 
