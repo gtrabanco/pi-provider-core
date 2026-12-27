@@ -865,6 +865,117 @@ One entry per step taken. Format exactly:
   AC8 release surface, AC10 hook, AC10 tests.yml, AC9 duration citation).
   O12 stays `planned` — the close-out ladder is still owed.
 
+**R2** — 2026-12-27 · R · review-change cycle 1 (attempt 2 of max 3) · HEAD
+02cf2087 (branch `feat/13-suite-consolidacion-cobertura`; base `main` @
+38f6d422) · fresh context · scope: the attempt-1 corrections (F1–F11 at
+8ba9770d) carried into the whole unit result against `## Acceptance criteria`
+(AC1–AC11) · axes code, security, verify, perf · design/a11y/brand/seo skipped
+(library/SDK, no UI surface) · reviewed work: the branch delta vs `main`
+(52 commits), re-measured at this head · findings: **0 new blockers**, 1
+in-process nit folded at the review head (N1, below) · Decision:
+**REVIEW-PASS** (attempt 2 of max 3).
+
+| id | S# / file:line | axis | severity | impact | class | route |
+| --- | --- | --- | --- | --- | --- | --- |
+| F1 | S1 · `scripts/setup-hooks.ts:277-297` + `test/setup-hooks.test.ts:322-346` | correctness | BLOCKER | blocking | source | **closed** |
+| F2 | S2 · `scripts/setup-hooks.ts:85-104` | correctness | CRITICAL | blocking | source | **closed** |
+| F3 | S3 · `test/stream-idle-guard-behavioral.test.ts:85-89,347-370` | verify | WARNING | blocking | source | **closed** |
+| F4 | S4 · `SPEC.md:431-434` | verify | WARNING | docs-only | source | **closed** |
+| F5 | S5 · `test/tests-workflow.test.ts:119-126` | verify | WARNING | blocking | source | **closed** |
+| F6 | S6 · `test/coverage-gate.test.ts:165-179` | verify | WARNING | blocking | source | **closed** |
+| F7 | S7 · `test/setup-hooks.test.ts:393-418` | verify | WARNING | blocking | source | **closed** |
+| F8 | S8 · `test/setup-hooks.test.ts:52-62` · `test/coverage-gate.test.ts` · `test/feedback-flow.test.ts` | perf | WARNING | blocking | source | **closed** |
+| F9 | S9 · `test/helpers/index.ts` · `test/dummy-provider/fixtures.ts` | residue | WARNING | blocking | source | **closed** |
+| F10 | S10 · `SPEC.md:402-425` | verify | WARNING | docs-only | source | **closed** |
+| F11 | S11 · `test/setup-hooks.test.ts:167-190` | perf | WARNING | blocking | source | **closed** |
+| N1 | `scripts/setup-hooks.ts:251` | correctness | NOTE | non-blocking | source | **folded at this head** |
+
+- **F1 — closed.** `runAffectedTests` now writes a throwaway coverage-off
+  bunfig (`hookBunfig`, `scripts/setup-hooks.ts:242-268`) carrying the repo's
+  `[test] preload` lines and `coverage = false`, passes it with
+  `bun --config <file>`, and removes it after the run. Re-probed at this head:
+  `bun run scripts/setup-hooks.ts run --base main` printed no coverage table
+  and left `coverage/lcov.info` untouched; the contract row
+  `a scratch repo whose bunfig sets coverage = true runs the hook
+  coverage-off` pins it (19 pass / 55 expect, `test/setup-hooks.test.ts`).
+- **F2 — closed.** `hooksDir` resolves through `git rev-parse --git-path
+  hooks` (`scripts/setup-hooks.ts:85-94`) and is used by install, `--check`
+  and the refusal path (`hookPath`). The scratch-worktree row
+  (`setup:hooks resolves the hooks dir through git, not through .git`) asserts
+  `.git` is a file and the install lands.
+- **F3 — closed.** `guardableApi` forwards `streamOptions.signal`
+  (`test/stream-idle-guard-behavioral.test.ts:85-89`); the row
+  `a caller abort rejects a parked read with the idle wording` asserts the
+  real `timed out: idle` rejection (:347-370); the SPEC progress log's false
+  measured fact is corrected.
+- **F4 — closed.** The four AC5 evidence rows are in the table
+  (`SPEC.md:431-434`) and the duration pair is stated honestly as NOT met
+  (merged high end 4.79 s vs pre-merge ceiling 2.45 s).
+- **F5 — closed.** `test/tests-workflow.test.ts:119-126` asserts
+  `Object.keys(jobs)` is `["gate"]` and `jobs.gate.name` is `"Full gate"`.
+- **F6 — closed.** `test/coverage-gate.test.ts:165-179` pins the 0.85 default
+  boundary: an 84%/84% fixture fails under the default with `85.00%` named,
+  an 86%/86% fixture passes with the threshold row printed.
+- **F7 — closed.** `test/setup-hooks.test.ts:393-418` builds a scratch repo
+  with a stub `node_modules/typescript/bin/tsc` that records its argv; the
+  row asserts the stamp exists and carries `tsconfig.json`.
+- **F8 — closed.** `test/setup-hooks.test.ts:52-62` tracks and removes every
+  scratch dir in `afterAll`; `coverage-gate.test.ts` and `feedback-flow.test.ts`
+  clean up in `afterEach`. Re-run: no new `/tmp` entries after running the
+  three suites.
+- **F9 — closed.** `rg` over `test/`, `scripts/`, `tools/`, `src/` finds no
+  declaration or reference to `profileFixture`, `catalogFixture`,
+  `dummyCatalogSource`, `drainDummyStream` — deleted.
+- **F10 — closed.** The contradicted counts re-measure at this head:
+  coverage-gate 9 pass / 24 expect, manifest-contract 5 pass / 12 expect,
+  public-surface 4 pass / 8 expect, dummy-provider 21 pass / 78 expect.
+- **F11 — closed.** One shared scratch repo reset per row; the suite is 19
+  tests in 2.7–3.1 s (was 16 in 9.03 s).
+- **N1 — found and folded in this leg.** `hookBunfig` wrote
+  `.pi-core-hook-bunfig.toml` at the repository root, and the file is not
+  gitignored: a crash between write and cleanup would leave an untracked file
+  at the top of the tree. Fixed by writing the throwaway config under
+  `coverage/` (already gitignored, created recursively), so a leftover is
+  invisible to `git status`; the F1 row still passes (19 pass / 55 expect).
+
+**V2** — 2026-12-27 · V · FINDING-VERIFY at 02cf2087 · candidates re-checked 11
+(F1–F11), all confirmed closed against the bytes; 0 refuted; 1 new non-blocking
+row (N1) folded at this head.
+
+**G2** — 2026-12-27 · G · GATE-RAN | HEAD 02cf2087 | `bun run check` | exit 0 —
+885 pass / 0 fail, 3,291 expect(), 61 files; coverage-gate: PASS (lines 85.30%
+12930/15159, functions 85.94% 1070/1245 vs 85.00% gate); no type errors in 244
+files; suite 12.54 s; `bun run tools/doc-sweeps.ts` exit 0 (20 rows,
+`doc-sweeps: PASS`); `unit-doc validate` ok:true (0 violations); `phase-lint`
+PASS 16/16 (fingerprint 262d4a11…); `relay check` PASS (fingerprint
+a3b38c8ee20df570); `gate-receipt verify` → status current, verdict degraded
+(no `scripts/local-gate.ts` handshake in this repo — recorded, never
+fabricated).
+
+**P2** — 2026-12-27 · P · REVIEW-PASS (attempt 2 of max 3) at HEAD 02cf2087 ·
+no PR yet, so no receipt is emitted; the close-out ladder (push, PR `Closes
+#25`, receipt current at the pushed head, `Review:` line, `relay check` PASS,
+`State: Complete`) is the remaining work.
+- 2026-12-27 — leg 18 (P16 review attempt 2, fresh context): **REVIEW-PASS** at
+  HEAD 02cf2087 (base `main` 38f6d422) after re-verifying all 11 attempt-1 rows
+  F1–F11 against the bytes (receipts in `## Review` R2 / V2 / G2 / P2). One new
+  non-blocking row N1 was folded at the review head: `hookBunfig` wrote its
+  throwaway coverage-off config at the repository root (not gitignored, so a
+  crash between write and cleanup could leave an untracked file at the top of
+  the tree) — moved under `coverage/` (gitignored, created recursively); the
+  F1 contract row stays 19 pass / 55 expect and the hook run stays green with
+  no coverage table. Checks: `bun run check` exit 0 — 885 pass / 0 fail, 3,291
+  expect(), 61 files, coverage-gate PASS (lines 85.30% 12931/15160, functions
+  85.94% 1070/1245 vs 85.00% gate), no type errors in 244 files; `bun run
+  tools/doc-sweeps.ts` exit 0 (`doc-sweeps: PASS`, 20 rows); `unit-doc
+  validate` ok:true; `phase-lint` PASS 16/16 (fingerprint 262d4a11…); `relay
+  check` PASS (fingerprint a3b38c8ee20df570); `gate-receipt verify` status
+  current, verdict degraded (recorded, never fabricated). Review budget: 2 of
+  3 used, latest result REVIEW-PASS, reviewed work 02cf2087 → this commit.
+  O12 stays `planned`: the close-out ladder (push, PR `Closes #25`, receipt
+  current at the pushed head, `Review:` line, `relay check` PASS, `State:
+  Complete`) is the remaining work.
+
 ## Review
 
 **R1** — 2026-12-26 · R · review-change cycle 1 (attempt 1 of max 3) · HEAD

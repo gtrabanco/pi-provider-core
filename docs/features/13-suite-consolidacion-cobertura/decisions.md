@@ -130,3 +130,17 @@ Decision: none
   recorded as gaps. The gate-receipt producer stays degraded (the repo has
   no `scripts/local-gate.ts` handshake — its gate is `bun run check` per
   AGENTS.md; the receipt is not fabricated).
+
+- **D9** — 2026-12-27 · R · review — **review attempt 2 (fresh context, head
+  02cf2087, base main 38f6d422): REVIEW-PASS.** All 11 attempt-1 rows F1–F11
+  were re-checked against the bytes and confirmed closed (receipts in the unit
+  doc `## Review` R2 / V2 / G2 / P2). One new non-blocking row N1 was folded in
+  the same leg: the hook's throwaway coverage-off bunfig was written at the
+  repository root, where it is not gitignored — a crash between write and
+  cleanup would leave an untracked file at the top of the tree; it now lives
+  under `coverage/` (gitignored, created recursively), so a leftover stays
+  invisible to `git status`. Zero blockers remain; the three recorded GAPS
+  (AC9 test-code share, AC9 suite duration, AC10 hook duration) stay recorded
+  as gaps, never green. The close-out ladder (push, PR `Closes #25`, receipt
+  current at the pushed head, `Review:` line, `relay check` PASS, `State:
+  Complete`) is the remaining work and is not executed in this leg.

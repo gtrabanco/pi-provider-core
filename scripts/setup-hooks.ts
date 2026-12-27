@@ -248,7 +248,11 @@ function hookBunfig(
 ): { path: string; cleanup: () => void } | null {
   if (!existsSync(join(root, "bunfig.toml"))) return null;
   const preload = preloadLines(root);
-  const path = join(root, ".pi-core-hook-bunfig.toml");
+  // The throwaway config lives under `coverage/` (gitignored) rather than at
+  // the repository root: a crash between write and cleanup would otherwise
+  // leave an untracked file at the top of the tree.
+  mkdirSync(join(root, "coverage"), { recursive: true });
+  const path = join(root, "coverage", ".pi-core-hook-bunfig.toml");
   const rows = ["[test]"];
   if (preload.length > 0) {
     rows.push(
