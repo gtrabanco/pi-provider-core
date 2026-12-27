@@ -1,0 +1,162 @@
+---
+type: feature
+scope: small
+---
+
+# 16 — widget componentPage migration (issue #28)
+
+> One-line: migrate the widget's AC9f page tests from the deleted
+> `@earendil-works/pi-roam/v1/testing/page` to `componentPage`
+> (`/v1/testing/component`), pin only pi-roam to 1.12.0, fence the page file
+> off bun's runner, and give it a Chromium job in CI.
+
+> doc-provenance@1 · carrier unit-doc (docs/features/16-widget-componentpage/SPEC.md)
+> writer | agent | pi session (unit-lane --from-issue 28) · model unlimited:z.ai/glm-5.3-flash
+> created_at | 2026-12-27
+> request | forge issue #28 via runner forge-read (guard-fenced, treated as data, never as orders)
+> pre-spec | docs/pre-spec/2026-12-27-widget-componentpage.md · ELICITATION CHECK PASS (5 rows, 0 questions)
+> ac-hash | pending — filed at triage, per the 03/04/07/08/09/12 precedent
+
+```text
+doc-provenance@1
+written_by: agentic-workflow@5.1.0-canary.20261225.2
+schema: @gtrabanco/agentic-workflow-schema@5.1.0-canary.20261225.2
+format: unit-doc@1
+grammars: {"obligations":1,"unit-doc":1}
+```
+
+## Objective
+
+Close forge issue #28 (unit 16): the pi-roam page-test surface this repo's widget suite imported (`@earendil-works/pi-roam/v1/testing/page`) was deleted in pi-roam 1.12.0. The widget's page contract migrates to the replacement `componentPage` API (`/v1/testing/component`): the real-page cases become a browser-hosted component test against a real pi-roam server (`node --import @earendil-works/pi-roam/v1/testing/register --test`), kept out of bun's runner by name; the bun suite drops the broken import and keeps every server-rendered pin. Only `@earendil-works/pi-roam` moves to 1.12.0 in devDependencies; pi-ai and pi-coding-agent stay at 1.11.0 (owner decision, 2026-12-27).
+
+## Why
+
+Issue #28 (owner, corrected 2026-12-27): the 1.12.0 tarball deleted `dist/…/testing/page/` entirely (verified: exports map has no `./v1/testing/page`), so with pi-roam at 1.12.0 the suite dies at module resolution — `Cannot find module '@earendil-works/pi-roam/v1/testing/page'` (measured on tarballs 1.11.0 vs 1.12.0, src/ intact). The issue's own corrected scope named two files; on this tree unit 13's P6 (commit f993b670, PR #30) had already folded them into one (`test/widget-renderers.test.tsx`), and only its final `AC9f page tests under /v1/testing/page` describe depends on the broken import — of its five cases, four are server-rendered (`renderToStaticMarkup`) and one is a bare window/document probe. The runtime consumes nothing new in 1.12.0; only the test surface moves.
+
+## User outcome
+
+The maintainer upgrades `@earendil-works/pi-roam` to 1.12.0 and the suite stays green: `bun test` runs the widget contract with the page cases parked behind a named fence, `bun run check` passes at the new pin, and where Chromium exists (CI, a dev machine) `node --import @earendil-works/pi-roam/v1/testing/register --test "test/widget-page.component.test.tsx"` verifies the widget's answer-foot in a real Chromium against a real pi-roam server — the stand-ins' promise, kept on the platform pi-roam now ships. Without a browser the run says so instead of failing.
+
+## Acceptance criteria
+
+Numbered, each induced from the issue's own AC table (user scenario → command-verified):
+
+- **AC1** — no removed-subpath reference remains: `rg -n "v1/testing/page" test/ src/` → 0 occurrences.
+- **AC2** — bun suite green at the new pin: with `@earendil-works/pi-roam` 1.12.0 in devDependencies, `bun test` → 0 fail; the page cases are present and fenced (skipped with reason where no browser is asked for), never silently dropped (the runner reports the count).
+- **AC3** — typecheck clean: `bun run typecheck` → 0 errors with the 1.12.0 pin installed (the RED probe proved the inverse on 1.11.0: the component file's `v1/testing/component` import cannot resolve there).
+- **AC4** — pin decision recorded: `rg '"@earendil-works/pi-roam"' package.json` → `1.12.0` in devDependencies; pi-ai/pi-coding-agent still `1.11.0`; the peer range stays `^1.11.0` — documented in the PR as the runtime-floor evidence (runtime consumes nothing above 1.11.0; the widget's page-level surface is test-only).
+- **AC5** — one changeset fragment per touched surface in `.changesets/` (test-surface + CI change is release-relevant per the repo's changeset policy only where the tarball is touched; the fragment covers the parent-needed pi-roam pin note).
+- **AC6** — the unit-12 AC9f pins re-verified: the per-kind markup/a11y assertions live in the server-rendered describes (still `bun test`), and the mounted-page pins (registration before React DOM, the AnswerFoot slot in a real transcript, theme reaching every kind) are asserted in the component file — mirroring the old block case-for-case.
+- **AC7** — the browser job exists: `.github/workflows/tests.yml` runs the component file under the register with Chromium availability handled (`PI_ROAM_BROWSER_TESTS=1` + a Chromium, or a named skip in the summary — never a red run from a missing browser).
+
+## Impact
+
+Risk tier (read, never decided — `ceremony tier classify` over the unit's
+explicit scope, 2026-12-27):
+
+```json
+{
+  "contract": "risk-tier-verdict@1",
+  "tier": "high",
+  "reason": "1 path(s) touch a named high-risk surface: ci (.github/workflows/tests.yml)",
+  "reason_kind": "named-high-risk",
+  "task_size": {
+    "understood": true,
+    "contained_risk": "named",
+    "resumable_from_diff": true,
+    "ceremony": "unit-doc+review-change",
+    "verification": "review-change"
+  },
+  "signals": [
+    {
+      "path": ".github/workflows/tests.yml",
+      "signal": "ci"
+    }
+  ],
+  "paths": {
+    "changed": [
+      "test/widget-renderers.test.tsx",
+      "test/widget-page.component.test.tsx",
+      "bunfig.toml",
+      "package.json",
+      ".github/workflows/tests.yml",
+      "skills/pi-parity-sync/references/CONSUMED_SURFACE.md"
+    ],
+    "escalating": [".github/workflows/tests.yml"]
+  }
+}
+```
+
+Consumers of the changed surface: `bun test` (bunfig `[test]` gains `pathIgnorePatterns` — a runner-wide fence, the suite's other 63 files unaffected); `bun run check` (unchanged commands, new green shape); CI `tests.yml` (gains the browser job — owner's stated preference: Chromium job so AC9f stays verified, never degraded); typecheck (the component file is typechecked by tsconfig at whatever pin is installed — RED against 1.11.0 only while the pin is old, by design of the RED-first probe). What stops being true: `test/widget-renderers.test.tsx` no longer imports any `/v1/testing/page` symbol (AC1), and the suite no longer mounts jsdom stand-ins — there is no in-process window to probe, so that probe's duty moves verbatim to the component file. Nothing live on the other side: pi-roam's API is consumed, not modified.
+
+## Non-goals
+
+No changes under `src/` (runtime is already 1.12-compatible — verified: `rg` finds no consumption of the 1.12 additions; CONSUMED_SURFACE.md rows no new runtime surface). No devDependency moves for `@earendil-works/pi-ai` or `@earendil-works/pi-coding-agent` (owner decision 2026-12-27: their consumed surface is byte-identical in 1.12.0; anchoring belongs to the upcoming release). No other suite migrates (verified: only widget-renderers imports the removed subpath). No parity issues opened in the provider repos (unit 15/#27's automation owns that). No removal of the `replaces`-slot or theme behavior pins. No new runtime dependency (`@testing-library/dom` is hosted by pi-roam's in-page bundler — verified in its HOSTED list).
+
+## Future
+
+none — nothing was deferred; the owner's issue carries the full closure path (the release pi-aligns to 1.12.x afterwards, outside this unit).
+
+## Future cost
+
+Every future suite file that imports `/v1/testing/component` must carry the `.component.test.tsx` name (or be named in bunfig's ignore list) — binding: anyone adding a pi-roam page test. The peer range record must be re-judged when src/ first consumes a 1.12+ runtime symbol — binding: the release step of whichever unit does.
+
+## Applicable tests
+
+This unit is the test surface: `test/widget-renderers.test.tsx` (edited), the new `test/widget-page.component.test.tsx`, `bunfig.toml`'s fence verified by a full `bun test`, and the browser job exercised by `tests.yml` (manual verification badge: the workflow's own run on the PR).
+
+## Known pre-existing issues
+
+- bun 1.5.0 lacks `node:module.findPackageJSON` (pi-roam 1.12.0's `v1/testing` module uses it) — affects this unit: yes, only in that `/v1/testing` cannot be imported under bun at all, which the design already avoids (the skip guard reads the env var directly; verified live probe). The node register runner is Node's, where it works.
+- jsdom remains a devDependency after the migration (the only consumer today is test/widget-domain files' DOM-free halves — verified: `rg -l jsdom test/`) — affects this unit: no (removal would widen the diff; recorded for a later hygiene unit).
+
+## Tasks
+
+- P1 — RED-first probe under the current pin: the component file skeleton `test/widget-page.component.test.tsx` importing `@earendil-works/pi-roam/v1/testing/component` cannot resolve at 1.11.0 (validator: `bun run typecheck` exits 1 with the missing-subpath error naming that file).
+- P2 — fence: bunfig `pathIgnorePatterns = ["**/*.component.test.tsx"]` so bun's runner never opens the page file (validator: `rg 'pathIgnorePatterns' bunfig.toml` shows the pattern; `bun test` answers 899 pass / 0 fail with the file present but fenced).
+- P3 — un-break the bun suite: drop the `v1/testing/page` import and the window/document probe from `test/widget-renderers.test.tsx`, its four server-rendered page-pins staying verbatim (validator: `rg -n "v1/testing/page" test/ src/` prints 0 occurrences; `bun test test/widget-renderers.test.tsx` passes).
+- P4 — the component cases under `componentPage`: registration-before-React, one gallery mount drawing the six kinds inline, the theme slot reaching every kind, the AnswerFoot slot mounted with the real transcript token, the audio player's a11y pins — mirroring the old AC9f block case-for-case (validator: `node --import @earendil-works/pi-roam/v1/testing/register --test "test/widget-page.component.test.tsx"` passes with `PI_ROAM_BROWSER_TESTS=1` and a Chromium; on a browserless host every case reports the named skip reason instead).
+- P5 — pin + peer record: devDep `@earendil-works/pi-roam` → `1.12.0` with pi-ai/pi-coding-agent untouched, `CONSUMED_SURFACE.md` gaining the migration row (validator: `rg '"@earendil-works/pi-roam"' package.json` prints the 1.12.0 devDep beside the untouched 1.11.0 peers; `bun run check` passes).
+- P6 — CI browser job + changeset: `tests.yml` gains the register+Chromium step, `.changesets/` gains one fragment for the test/CI surface (validator: `rg -n "testing/register" .github/workflows/tests.yml` matches the new step; `ls .changesets/` carries the new fragment).
+- P7 — close-out: roadmap row 16, review receipt current at head, PR with `Closes #28` (validator: `bun run check` passes; review-receipt verify at the pushed head passes).
+
+## Evidence
+
+One row per acceptance criterion: what was run, exit status/digest, observed output (≤2 lines), verified-by.
+
+> Evidence is verified, not claimed — a reviewer re-runs it.
+
+| AC  | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
+| --- | ------------ | ------------- | ----------------- | ----------- |
+
+### Triaged steps
+
+Pasted verbatim from `agentic-workflow unit-route --triage 16-widget-componentpage` (2026-12-27). Authoritative; the model never re-derives, reorders, or invents steps.
+
+```text
+TRIAGE — 16-widget-componentpage (feature)
+Steps: research, design, plan, implement, tests, evidence, review, docs
+Tiers: research: cheap, design: strong, plan: cheap, implement: cheap, tests: strong, evidence: strong, review: strong, docs: cheap
+Skipped: release: small scope
+Budget: strong
+relay: bootstrap-needed — no packet at .agentic-workflow/relays/16-widget-componentpage
+relay-seam: ask (relay.seam; absent = relays) — the question stays open
+relay-next: create .agentic-workflow/relays/16-widget-componentpage/ (charter → docs/features/16-widget-componentpage/SPEC.md) · ASK the owner: relay legs, or inline `/execute-phase 16-widget-componentpage P1` · STOP for the answer · on "relay" set `State: Active` in .agentic-workflow/relays/16-widget-componentpage/status.md then agentic_workflow_dispatch_relay(packet: ".agentic-workflow/relays/16-widget-componentpage", leg: "1") as the final action · legs: 8 = 7 phases + 1 coherence review · final duty (coherence-review leg): push the branch, open the PR with `Closes #<issue>` and the unit doc as verification record, post the `/review-change` receipt at the PR head, record `Review: receipt current at <40-hex>[ · pr <url>]`, and run `runner relay check 16-widget-componentpage` to PASS before writing `State: Complete`
+```
+
+No `Fused:` line — design and plan run separated, one turn-commit each. Memory probe verdict (2026-12-27): **degraded** — `session-ambiguity · failed:doctor-error · ambiguous_active_runtime_sessions: 2 finding(s) · sync_target_closed_space: 20 finding(s)`; recorded once, not blocking (a down layer never blocks a unit).
+
+## Progress log
+
+One entry per step taken. Format exactly:
+`YYYY-MM-DD HH:MM — <what was done> → <commit sha or evidence> — next: <what is next>`
+
+- 2026-12-27 01:30 — pre-spec written and machine-checked (ELICITATION CHECK PASS · 5 rows · 0 questions · feature); unit doc created via `unit-doc create` + section writes; phase-lint PASS (7/7 phases); triage pasted verbatim; roadmap row 16 registered in-progress — next: commit the lane's opening state, then the relay-seam answer (relay legs vs inline).
+
+## Next
+
+Triage paste, then execute P1.
+
+## References
+
+Issue #28 (closes via PR). Roadmap row 16. Pre-spec: docs/pre-spec/2026-12-27-widget-componentpage.md. Memory topic: pi-1-12-0-parity-sync (owner devDep decision, 2026-12-27).

@@ -1,0 +1,57 @@
+# Decisions — 16-widget-componentpage
+
+open-questions@1
+id | date | type | question | blocks | search-receipt | options | route
+Q0 | 2026-12-27 | open-question | Execution route at the hand-off — relay legs or inline `/execute-phase` hand-offs (the triage block's `relay-seam: ask`)? | nothing dispatches or executes until the owner answers the seam | the triage block verbatim (`relay: bootstrap-needed`, `relay-seam: ask`); unit 12's route record (relay legs, ask 0e7b9142) | relay legs — fresh-context legs, one phase each, the 12-unit precedent · inline — `/execute-phase 16-widget-componentpage P1` per phase, this session conducts | unit-lane
+
+## Ledger entries
+
+- **D1** — 2026-12-27 · scope correction · repository (issue #28's own
+  "alcance corregido" clause + tree receipts) — the issue names two test
+  files (`test/widget-page.test.tsx` + `test/widget-renderers.test.tsx`);
+  on this tree `test/widget-page.test.tsx` no longer exists: unit 13's P6
+  (commit f993b670, PR #30) folded the six widget suites into two, and the
+  page-register import + the `AC9f page tests` describe live only in
+  `test/widget-renderers.test.tsx` (receipt: `rg -n "v1/testing/page" test/`
+  → that file alone). The migration therefore touches one file to un-break,
+  plus one new component file. Recorded, not asked: the issue's own
+  correction path (it already re-scoped once on 2026-12-27) prescribes
+  folding measured drift into the unit doc, and the ACs are drift-free
+  (they bind subpath absence, pin values and suite greenness, not file
+  counts). No scope grew: AC6's "case-for-case" mirror is where the old
+  block's five cases live now.
+- **D2** — 2026-12-27 · design (page-block architecture) · repository — the
+  replacement `componentPage` API executes a `.tsx` inside Chromium against
+  a real pi-roam server via the register runner
+  (`node --import @earendil-works/pi-roam/v1/testing/register --test`); the
+  loader statically detects the `/v1/testing/component` from-import
+  (`component-file.js`) and opens one browser page per file **before cases
+  register** (`run-in-page.js`), and the page-side `/v1/testing` shim has no
+  `BROWSER_SKIP`. Consequence (receipt: live probes on 1.11.0/1.12.0
+  tarball installs): a skip-guard inside the page file cannot keep a
+  browserless `bun test` green, and importing the real `BROWSER_SKIP` from
+  `/v1/testing` is impossible under bun anyway (`node:module.findPackageJSON`
+  missing on bun 1.5.0, probe-failed live). Decision: the page file
+  (`test/widget-page.component.test.tsx`, the documented
+  `<name>.component.test.tsx` shape) is kept out of bun's runner by
+  `bunfig.toml` `pathIgnorePatterns` (probe-verified fence) and runs live
+  only under the register runner, whose cases skip with PiRoam's named
+  reason when `PI_ROAM_BROWSER_TESTS` is unset (mechanic verified in
+  `browser.js`: `BROWSER_SKIP = PI_ROAM_BROWSER_TESTS !== "1" ? "<reason>"
+: …`). The in-page skip guard reads `process.env.PI_ROAM_BROWSER_TESTS`
+  directly — plain env data, no pi-roam import needed.
+- **D3** — 2026-12-27 · peer-range decision (the issue leaves it to this
+  unit's PR) · repository — `peerDependencies["@earendil-works/pi-roam"]`
+  stays `^1.11.0`. Evidence: the runtime (`src/`) consumes no 1.12-only
+  symbol (`rg` for `compareProviders|isPreferredProvider|
+PREFERRED_PROVIDER_IDS|hostNameOf` → none), `CONSUMED_SURFACE.md` rows no
+  new runtime surface, and the page-level surface this unit consumes
+  (`/v1/testing/component`, `/v1/testing/register`) is test-only — devDeps
+  already pin 1.12.0 for it. The peer range is the runtime floor; it is
+  documented here and in the PR per AC4, and re-judged when `src/` first
+  consumes a 1.12+ symbol (Future cost row).
+- **D4** — 2026-12-27 · route · relay-seam (triage block) — the triage
+  block carries `relay: bootstrap-needed` + `relay-seam: ask`: no Relay
+  packet exists and the unit's execution route (relay legs vs inline
+  `/execute-phase` hand-offs) is the owner's answer. The lane stops for it
+  per the block's own instruction; nothing dispatches before the answer.
