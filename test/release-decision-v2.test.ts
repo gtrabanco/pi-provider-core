@@ -163,12 +163,81 @@ describe("v2 decision — pi-line discordance among the family pins", () => {
   });
 });
 
+describe("v2 decision — forced validates against the npm registry, never package.json", () => {
+  test("forced at or below the registry latest is refused naming both sides", () => {
+    expect(() =>
+      decideVersion("1.12.0", {
+        mode: "forced",
+        current: "1.12.0",
+        forced: "1.11.0",
+        registryLatest: "1.11.0",
+      } as DecideOptions),
+    ).toThrow(/1\.11\.0/);
+
+    let message = "";
+    try {
+      decideVersion("1.12.0", {
+        mode: "forced",
+        current: "1.12.0",
+        forced: "1.11.0",
+        registryLatest: "1.11.0",
+      } as DecideOptions);
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toMatch(/registry|npm/i);
+    expect(message).not.toMatch(/package\.json/);
+  });
+
+  test("forced == package.json and above the registry latest is already stamped: publish only", () => {
+    const decision = decideVersion("1.12.0", {
+      mode: "forced",
+      current: "1.12.0",
+      forced: "1.12.0",
+      registryLatest: "1.11.0",
+      fragments: nonBreaking,
+    } as DecideOptions);
+
+    expect(decision.version).toBe("1.12.0");
+    expect(decision.mode).toBe("forced");
+    expect(decision.consume).toEqual([]);
+    expect(decision.pending).toEqual(["f.md", "g.md"]);
+    expect(decision.alreadyStamped).toBe(true);
+  });
+
+  test("forced above the registry latest stamps when package.json is behind", () => {
+    const decision = decideVersion("1.11.0", {
+      mode: "forced",
+      current: "1.11.0",
+      forced: "1.12.0",
+      registryLatest: "1.11.0",
+      fragments: nonBreaking,
+    } as DecideOptions);
+
+    expect(decision.version).toBe("1.12.0");
+    expect(decision.mode).toBe("forced");
+    expect([...decision.consume].sort()).toEqual(["f.md", "g.md"]);
+    expect(decision.alreadyStamped).toBe(false);
+  });
+
+  test("a forced decision without a registry reading is refused, never guessed", () => {
+    expect(() =>
+      decideVersion("1.12.0", {
+        mode: "forced",
+        current: "1.12.0",
+        forced: "1.12.0",
+      } as DecideOptions),
+    ).toThrow(/registry|npm/i);
+  });
+});
+
 describe("v2 decision — explicit mode precedence", () => {
-  test("forced wins over every other mode and must strictly exceed current", () => {
+  test("forced wins over every other mode and must strictly exceed the registry latest", () => {
     const decision = decideVersion("1.11.0", {
       mode: "auto",
       current: "1.11.0",
       forced: "2.0.0",
+      registryLatest: "1.11.0",
       piLine: line(12),
       fragments: breaking,
     } as DecideOptions);
@@ -182,9 +251,10 @@ describe("v2 decision — explicit mode precedence", () => {
         mode: "forced",
         current: "1.11.0",
         forced: "1.11.0",
+        registryLatest: "1.11.0",
         piLine: line(11),
       } as DecideOptions),
-    ).toThrow(/exceed/);
+    ).toThrow(/registry|npm/i);
   });
 
   test("pi-align wins over auto and keeps breaking fragments pending", () => {

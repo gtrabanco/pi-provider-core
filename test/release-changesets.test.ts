@@ -310,6 +310,8 @@ describe("release CLI v2 — scripts/release.ts", () => {
     version: string;
     pins: Record<string, string>;
     latest?: Record<string, string>;
+    /** npm latest of the package itself (`pi-provider-core`); absent = unpublished. */
+    ownLatest?: string;
   }) {
     scratch = await Bun.$`mktemp -d`.text().then((p) => p.trim());
     binDir = join(scratch, "bin");
@@ -344,17 +346,20 @@ describe("release CLI v2 — scripts/release.ts", () => {
       ].join("\n"),
       { mode: 0o755 },
     );
-    writeFileSync(
-      stubData,
-      JSON.stringify(
-        Object.fromEntries(
-          Object.entries(opts.latest ?? {}).map(([name, latest]) => [
-            name,
-            { latest, modified: "2026-12-24T17:29:21.818Z" },
-          ]),
-        ),
-      ),
-    );
+    const stubEntries: Record<string, { latest: string; modified: string }> =
+      Object.fromEntries(
+        Object.entries(opts.latest ?? {}).map(([name, latest]) => [
+          name,
+          { latest, modified: "2026-12-24T17:29:21.818Z" },
+        ]),
+      );
+    if (opts.ownLatest !== undefined) {
+      stubEntries["pi-provider-core"] = {
+        latest: opts.ownLatest,
+        modified: "2026-12-24T17:29:21.818Z",
+      };
+    }
+    writeFileSync(stubData, JSON.stringify(stubEntries));
     writeFileSync(
       join(scratch, "package.json"),
       `${JSON.stringify(
@@ -542,11 +547,12 @@ describe("release CLI v2 — scripts/release.ts", () => {
     expect(stdout).toContain("manual-patch");
   });
 
-  test("--mode forced requires --version and refuses a non-exceeding one", async () => {
+  test("--mode forced requires --version and refuses a version at or below npm latest", async () => {
     const cli = await setupCli({
       version: "1.11.0",
       pins: pins11,
       latest: latest11,
+      ownLatest: "1.11.0",
     });
     const missing = cli.run(["--mode", "forced"]);
     expect(missing.exitCode).toBe(1);
@@ -555,12 +561,88 @@ describe("release CLI v2 — scripts/release.ts", () => {
     const backwards = cli.run(["--mode", "forced", "--version", "1.10.0"]);
     expect(backwards.exitCode).toBe(1);
     expect(backwards.stderr).toMatch(/exceed/);
+    // The authority is the registry, never package.json: the refusal names
+    // both sides of the npm comparison.
+    expect(backwards.stderr).toContain("1.10.0");
+    expect(backwards.stderr).toContain("1.11.0");
+    expect(backwards.stderr).toMatch(/registry|npm/i);
 
+    const sameAsRegistry = cli.run(["--mode", "forced", "--version", "1.11.0"]);
+    expect(sameAsRegistry.exitCode).toBe(1);
+    expect(sameAsRegistry.stderr).toMatch(/registry|npm/i);
+
+    // Forced above npm latest with package.json below it still stamps.
     const ok = cli.run(["--mode", "forced", "--version", "2.0.0"]);
     expect(ok.exitCode).toBe(0);
     expect(
       JSON.parse(readFileSync(join(scratch, "package.json"), "utf8")).version,
     ).toBe("2.0.0");
+  });
+
+  test("--mode forced at the package.json version above npm latest stamps nothing and publishes", async () => {
+    // Mirrors main today: package.json 1.12.0, npm latest 1.11.0. The old
+    // engine compared against package.json and refused; the registry is the
+    // only authority.
+    const cli = await setupCli({
+      version: "1.12.0",
+      pins: Object.fromEntries(PI_FAMILY_PACKAGES.map((n) => [n, "1.12.0"])),
+      latest: Object.fromEntries(PI_FAMILY_PACKAGES.map((n) => [n, "1.12.0"])),
+      ownLatest: "1.11.0",
+    });
+    const fragment = addFragmentAt(scratch, "fix", 199, "Pending fix.");
+    const changelogBefore = readFileSync(join(scratch, "CHANGELOG.md"), "utf8");
+
+    for (const args of [
+      ["--mode", "forced", "--version", "1.12.0", "--dry-run"],
+      ["--mode", "forced", "--version", "1.12.0"],
+    ]) {
+      const { exitCode, stdout } = cli.run(args);
+      expect(exitCode).toBe(0);
+      expect(stdout).toContain("v1.12.0 -> v1.12.0");
+      expect(stdout).toMatch(/no stamp|already stamped|publish only/i);
+    }
+
+    expect(
+      JSON.parse(readFileSync(join(scratch, "package.json"), "utf8")).version,
+    ).toBe("1.12.0");
+    expect(readFileSync(join(scratch, "CHANGELOG.md"), "utf8")).toBe(
+      changelogBefore,
+    );
+    expect(
+      readdirSync(join(scratch, CHANGESETS_DIR)).filter((f) =>
+        f.endsWith(".md"),
+      ),
+    ).toContain(fragment);
+  });
+
+  test("--mode forced publishes when package.json is behind and stamps nothing when already published", async () => {
+    const cli = await setupCli({
+      version: "1.11.0",
+      pins: pins11,
+      latest: latest11,
+      ownLatest: "1.11.0",
+    });
+    const fragment = addFragmentAt(scratch, "fix", 210, "Forced fix.");
+
+    const { exitCode, stdout } = cli.run([
+      "--mode",
+      "forced",
+      "--version",
+      "1.12.0",
+    ]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("v1.11.0 -> v1.12.0");
+    expect(
+      JSON.parse(readFileSync(join(scratch, "package.json"), "utf8")).version,
+    ).toBe("1.12.0");
+    expect(readFileSync(join(scratch, "CHANGELOG.md"), "utf8")).toContain(
+      "## [1.12.0]",
+    );
+    expect(
+      readdirSync(join(scratch, CHANGESETS_DIR)).filter((f) =>
+        f.endsWith(".md"),
+      ),
+    ).not.toContain(fragment);
   });
 
   test("--mode republish keeps the current version and writes nothing", async () => {
@@ -603,6 +685,16 @@ describe("release CLI v2 — scripts/release.ts", () => {
     ]);
     expect(exitCode).toBe(1);
     expect(stderr).toMatch(/mode forced/);
+  });
+
+  test("decideVersion validates forced against the injected registry latest", () => {
+    // Exposed as a contract row: the decision takes the registry reading as
+    // an injected option, never reads package.json as the authority.
+    const source = readFileSync(
+      join(ROOT, "scripts", "release-changesets.ts"),
+      "utf8",
+    );
+    expect(source).toMatch(/registryLatest\??:/);
   });
 
   test("an empty release is refused with the changeset instruction", async () => {

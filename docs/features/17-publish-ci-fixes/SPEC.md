@@ -151,7 +151,7 @@ tarball ships with built dist/, a GitHub Release exists, and npmjs carries
   registry, never package.json).
   (Implements: AC2)
   (validator: `bun run release -- --mode forced --version 1.12.0
-  --dry-run` exits 0 printing the already-stamped publish decision;
+--dry-run` exits 0 printing the already-stamped publish decision;
   `bun test test/release-changesets.test.ts` green)
   - Relevant files: scripts/release-changesets.ts, scripts/release.ts,
     test/release-changesets.test.ts
@@ -179,36 +179,36 @@ tarball ships with built dist/, a GitHub Release exists, and npmjs carries
 
 ### Planning evidence
 
-| id | claim | source | provenance | certainty |
-|---|---|---|---|---|
-| PE-001 | npm latest for pi-provider-core is 1.11.0; no 1.12.0 exists | `npm view pi-provider-core dist-tags --json`, 2026-12-27 session | registry read | confirmed |
-| PE-002 | GitHub releases = 0 and no remote tags | `gh api repos/gtrabanco/pi-provider-core/releases --jq length` → 0; `git ls-remote --tags origin` → empty | registry/forge read | confirmed |
-| PE-003 | package.json on main = 1.12.0, stamped by d818c946d (29 fragments to delivered/) | `git show d818c946d -- package.json` | repository | confirmed |
-| PE-004 | pristine-checkout npm pack = 3 files / 6.9 kB (no dist) | clone --no-hardlinks + `npm pack --dry-run`, session | repository runtime fact | confirmed |
-| PE-005 | publish.yml has no build step and no npm auth face | `rg "build\|npm publish\|NPM_TOKEN\|registry-url" .github/workflows/publish.yml` | repository | confirmed |
-| PE-006 | forced validation compares package.json (decideVersion) | scripts/release-changesets.ts:267–286 | repository | confirmed |
-| PE-007 | the workflow's precheck already classifies local > registry | publish.yml step "Already stamped or nothing to publish" | repository | confirmed |
-| PE-008 | decision step runs before the precheck (ordering defect) | publish.yml step order + run 52143950703 log | repository | confirmed |
-| PE-009 | npmProbe exists in release.ts, injected in tests (network-guard) | scripts/release.ts:75–105 + test/network-guard.ts | repository | confirmed |
-| PE-010 | CI workflows + release tooling carry no changeset fragment / no bump | .changesets/README.md | repository | confirmed |
-| PE-011 | the workflow contract suite pins steps by name, no build pin | test/publish-workflow.test.ts:137–470 | repository | confirmed |
-| PE-012 | the old forced tests pin forced-vs-local (superseded policy) | test/release-changesets.test.ts:279,545–559 | repository + owner doctrine (pre-spec quote, 2026-12-27) | confirmed |
+| id     | claim                                                                            | source                                                                                                    | provenance                                               | certainty |
+| ------ | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | --------- |
+| PE-001 | npm latest for pi-provider-core is 1.11.0; no 1.12.0 exists                      | `npm view pi-provider-core dist-tags --json`, 2026-12-27 session                                          | registry read                                            | confirmed |
+| PE-002 | GitHub releases = 0 and no remote tags                                           | `gh api repos/gtrabanco/pi-provider-core/releases --jq length` → 0; `git ls-remote --tags origin` → empty | registry/forge read                                      | confirmed |
+| PE-003 | package.json on main = 1.12.0, stamped by d818c946d (29 fragments to delivered/) | `git show d818c946d -- package.json`                                                                      | repository                                               | confirmed |
+| PE-004 | pristine-checkout npm pack = 3 files / 6.9 kB (no dist)                          | clone --no-hardlinks + `npm pack --dry-run`, session                                                      | repository runtime fact                                  | confirmed |
+| PE-005 | publish.yml has no build step and no npm auth face                               | `rg "build\|npm publish\|NPM_TOKEN\|registry-url" .github/workflows/publish.yml`                          | repository                                               | confirmed |
+| PE-006 | forced validation compares package.json (decideVersion)                          | scripts/release-changesets.ts:267–286                                                                     | repository                                               | confirmed |
+| PE-007 | the workflow's precheck already classifies local > registry                      | publish.yml step "Already stamped or nothing to publish"                                                  | repository                                               | confirmed |
+| PE-008 | decision step runs before the precheck (ordering defect)                         | publish.yml step order + run 52143950703 log                                                              | repository                                               | confirmed |
+| PE-009 | npmProbe exists in release.ts, injected in tests (network-guard)                 | scripts/release.ts:75–105 + test/network-guard.ts                                                         | repository                                               | confirmed |
+| PE-010 | CI workflows + release tooling carry no changeset fragment / no bump             | .changesets/README.md                                                                                     | repository                                               | confirmed |
+| PE-011 | the workflow contract suite pins steps by name, no build pin                     | test/publish-workflow.test.ts:137–470                                                                     | repository                                               | confirmed |
+| PE-012 | the old forced tests pin forced-vs-local (superseded policy)                     | test/release-changesets.test.ts:279,545–559                                                               | repository + owner doctrine (pre-spec quote, 2026-12-27) | confirmed |
 
 ### Obligations
 
-| obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
-|---|---|---|---|---|---|---|---|---|
-| O1 | AC1 | forced validates against npm latest with an injected probe; already-stamped publishable | P1 | contract tests RED | execute-phase | suite RED recorded | RED output | planned |
-| O2 | AC2 | `bun run release -- --mode forced --version 1.12.0 --dry-run` exits 0 on this tree | P2 | release core | execute-phase | CLI demo + suite green | dry-run output | planned |
-| O3 | AC3 | workflow: precheck before decision; decision skipped when already stamped; build+guard; GH release | P3 | workflow edits | execute-phase | workflow suite green | suite output | planned |
-| O4 | AC4 | full gate green + S7 demo recorded, nothing published | P4 | verification | execute-phase | `bun run check` exit 0 | gate output | planned |
+| obligation-id | authority-source | affected-use-case-or-invariant                                                                     | phase | task               | implementation-owner | validator              | required-evidence | status  |
+| ------------- | ---------------- | -------------------------------------------------------------------------------------------------- | ----- | ------------------ | -------------------- | ---------------------- | ----------------- | ------- |
+| O1            | AC1              | forced validates against npm latest with an injected probe; already-stamped publishable            | P1    | contract tests RED | execute-phase        | suite RED recorded     | RED output        | planned |
+| O2            | AC2              | `bun run release -- --mode forced --version 1.12.0 --dry-run` exits 0 on this tree                 | P2    | release core       | execute-phase        | CLI demo + suite green | dry-run output    | planned |
+| O3            | AC3              | workflow: precheck before decision; decision skipped when already stamped; build+guard; GH release | P3    | workflow edits     | execute-phase        | workflow suite green   | suite output      | planned |
+| O4            | AC4              | full gate green + S7 demo recorded, nothing published                                              | P4    | verification       | execute-phase        | `bun run check` exit 0 | gate output       | planned |
 
 ## Evidence
 
-| AC | command | exit | output | verified-by |
-|---|---|---|---|---|
-| prep | `runner memory probe` | 0 | MEMORY PROBE — degraded · session-ambiguity failed (ambiguous_active_runtime_sessions ×1, sync_target_closed_space ×20) · all other rows ok · "record this in Evidence, keep working" | conductor (lane bootstrap) |
-| (pending) | | | | |
+| AC           | command                                                                     | exit | output                                                                                                                                                                                                                                                                                                                                                                       | verified-by                |
+| ------------ | --------------------------------------------------------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| prep         | `runner memory probe`                                                       | 0    | MEMORY PROBE — degraded · session-ambiguity failed (ambiguous_active_runtime_sessions ×1, sync_target_closed_space ×20) · all other rows ok · "record this in Evidence, keep working"                                                                                                                                                                                        | conductor (lane bootstrap) |
+| AC1 (P1 RED) | `bun test test/release-decision-v2.test.ts test/release-changesets.test.ts` | 1    | 43 pass / 8 fail — the 8 forced-vs-registry rows fail on the current engine (decideVersion compares package.json; CLI refuses forced == current; no `registryLatest` option). Rows: 4 in the new `forced validates against the npm registry` block + the rewritten precedence row (release-decision-v2), 3 CLI rows + the `registryLatest` contract row (release-changesets) | leg 1                      |
 
 ## Triaged steps
 
@@ -230,6 +230,20 @@ relay-next: create .agentic-workflow/relays/17-publish-ci-fixes/ (charter → do
 
 - 2026-12-27 — unit doc created from the owner's debug order (pre-spec
   written, tier high read) → next: triage
+- 2026-12-27 — P1 (RED-first): forced-vs-registry contract tests written.
+  `test/release-decision-v2.test.ts` gains the `forced validates against the
+npm registry, never package.json` block (refuse forced ≤ registry naming
+  both sides and never package.json; forced == package.json && > registry =
+  already-stamped, `alreadyStamped: true`, nothing consumed; forced >
+  registry with package.json behind = stamp all; no registry reading =
+  refused) and the precedence row now asserts the registry refusal.
+  `test/release-changesets.test.ts` CLI rows: forced > npm latest stamps,
+  forced ≤ npm latest refuses naming both sides, forced at the already-stamped
+  package.json version prints `v1.12.0 -> v1.12.0` + publish-only and writes
+  nothing, plus a `registryLatest` contract row. RED: `bun test` on both
+  suites exits 1 with 43 pass / 8 fail (the 8 new/changed rows).
+  → next: P2 implements forced-vs-registry in `scripts/release-changesets.ts`
+  - `scripts/release.ts`.
 
 ## Next
 
