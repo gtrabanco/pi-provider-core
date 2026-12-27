@@ -1,20 +1,22 @@
 /**
- * Lightweight changesets: fragment collection and the release stamp.
+ * Release core v2 (unit 15, P2) — the changeset workflow contract.
  *
- * Supplies the contract for the changeset workflow (owner decision,
- * 2026-12-17): a PR that changes code leaves ONE fragment under
- * `.changesets/` and NEVER bumps `package.json`; `bun run release` is the
- * only thing that consumes fragments, stamps CHANGELOG.md and bumps the
- * version — PATCH by default, MAJOR/MINOR only via pi realignment
- * (`--pi-align`) or an explicit breaking change (`--breaking`).
- *
- * Fragment shape (frontmatter + body), all fields validated by the scripts:
- *
- * ---
- * type: fix          # feature | fix | perf | refactor | docs | breaking
- * issue: 110         # optional
- * ---
- * One sentence for the changelog.
+ * Rule 8: the v1 suite died here and this is its v2 replacement. What it
+ * pins now:
+ * - fragment parsing/collection (unchanged contract, still the release's
+ *   single input);
+ * - the v2 stamp: section grouping, issue suffix, date stamp, version bump,
+ *   non-reusable version, and selective consumption (a split leaves the
+ *   breaking fragments on disk);
+ * - npm authority: `resolvePiLine` reads the dist-tags of the three family
+ *   packages through an injected probe (never the network in tests) and
+ *   compares them with the devDeps pins — discordant pins and an unreadable
+ *   line are carried for `decideVersion` to refuse;
+ * - the CLI (`scripts/release.ts`) end to end in a sandbox tree with a stub
+ *   `npm` on PATH: dry-run writes nothing, `--mode auto` splits the backlog
+ *   and reports the pending breaking count, `--mode forced` requires
+ *   `--version`, `--mode manual-patch` lands a PATCH, invalid inputs fail
+ *   with a correction.
  */
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
@@ -31,8 +33,13 @@ import { tmpdir } from "node:os";
 import {
   CHANGESET_TYPES,
   CHANGESETS_DIR,
+  PI_FAMILY_PACKAGES,
+  collectFragments,
   parseFragment,
+  resolvePiLine,
+  stampChangelogAndPackage,
   type ChangesetFragment,
+  type PiLineReading,
 } from "../scripts/release-changesets.ts";
 
 const ROOT = join(import.meta.dir, "..");
@@ -42,37 +49,24 @@ let work: string;
 function freshWork(): string {
   const dir = join(
     tmpdir(),
-    `nan-release-test-${process.pid}-${Math.random().toString(36).slice(2, 8)}`,
+    `pi-release-test-${process.pid}-${Math.random().toString(36).slice(2, 8)}`,
   );
   mkdirSync(dir, { recursive: true });
   return dir;
 }
 
-function seed(template: (name: string) => string): {
-  name: string;
-  abs: string;
-} {
-  // Templates reference the real files; copy them into the sandbox first.
-  return seedWritten(template, true);
-}
-
-function seedWritten(template: (name: string) => string, _copy: boolean) {
-  const name = "release-test-input";
-  return { name, abs: join(work, name) };
-}
-
-function copyFixture(source: string): string {
-  const target = join(work, source.replace("package.json", "package.json"));
-  mkdirSync(join(target, ".."), { recursive: true });
-  writeFileSync(target, readFileSync(join(ROOT, source)));
-  return target;
-}
-
-function seedPackageJson(version: string): void {
+function seedPackageJson(version: string, devDeps = {}): void {
   writeFileSync(
     join(work, "package.json"),
-    JSON.stringify({ name: "@gtrabanco/pi-nan-provider", version }, null, 2) +
-      "\n",
+    `${JSON.stringify(
+      {
+        name: "pi-provider-core",
+        version,
+        devDependencies: devDeps,
+      },
+      null,
+      2,
+    )}\n`,
   );
 }
 
@@ -82,11 +76,9 @@ function seedChangelog(): void {
     [
       "# Changelog",
       "",
-      "All notable changes to this project will be documented in this file.",
+      "## [1.11.0] - 2026-12-22",
       "",
-      "## [1.10.6] - 2026-12-15",
-      "",
-      "### Changed",
+      "### Added",
       "",
       "- Earlier change.",
       "",
@@ -94,11 +86,7 @@ function seedChangelog(): void {
   );
 }
 
-function addFragment(
-  type: string,
-  issue: number | undefined,
-  body: string,
-): string {
+function addFragment(type: string, issue?: number, body = "one sentence.") {
   const name = `frag-${Math.random().toString(36).slice(2, 8)}.md`;
   const front =
     issue === undefined ? `type: ${type}` : `type: ${type}\nissue: ${issue}`;
@@ -120,215 +108,176 @@ afterEach(() => {
 
 describe("changeset fragments", () => {
   test("CHANGESET_TYPES is the closed release-rule set", () => {
-    const expectedTypes: string[] = [
+    expect<string[]>([...CHANGESET_TYPES].sort()).toEqual([
       "breaking",
       "docs",
       "feature",
       "fix",
       "perf",
       "refactor",
-    ];
-    expect<string[]>([...CHANGESET_TYPES].sort()).toEqual(expectedTypes);
+    ]);
   });
 
   test("parseFragment reads type, issue and body; issue is optional", () => {
-    const buffer = "---\ntype: fix\nissue: 110\n---\nRewritea el model id.\n";
-    const fragment: ChangesetFragment = parseFragment("frag.md", buffer);
+    const fragment: ChangesetFragment = parseFragment(
+      "frag.md",
+      "---\ntype: fix\nissue: 110\n---\nRewrite the model id.\n",
+    );
     expect(fragment.type).toBe("fix");
     expect(fragment.issue).toBe(110);
-    expect(fragment.summary).toBe("Rewritea el model id.");
+    expect(fragment.summary).toBe("Rewrite the model id.");
     expect(fragment.file).toBe("frag.md");
   });
 
   test("parseFragment rejects an unknown type", () => {
     expect(() =>
       parseFragment("frag.md", "---\ntype: enormous\n---\nbody.\n"),
-    ).toThrow();
+    ).toThrow(/unknown type/);
   });
 
   test("parseFragment rejects an empty summary", () => {
-    expect(() => parseFragment("frag.md", "---\ntype: fix\n---\n\n")).toThrow();
+    expect(() => parseFragment("frag.md", "---\ntype: fix\n---\n\n")).toThrow(
+      /empty summary/,
+    );
+  });
+
+  test("collectFragments reads every fragment, ignoring README and non-md", () => {
+    addFragment("fix", 110, "One fix.");
+    addFragment("feature", undefined, "One feature.");
+    writeFileSync(join(work, CHANGESETS_DIR, "README.md"), "docs");
+    writeFileSync(join(work, CHANGESETS_DIR, "notes.txt"), "gibberish");
+    const collected = collectFragments(join(work, CHANGESETS_DIR));
+    expect(collected.map((f) => f.type).sort()).toEqual(["feature", "fix"]);
+    expect(() =>
+      collectFragments(join(work, CHANGESETS_DIR, "does-not-exist")),
+    ).toThrow();
   });
 });
 
-describe("version decision", () => {
-  test("default decision is a PATCH bump with the fragments collected", async () => {
-    const { decideVersion } = await import("../scripts/release-changesets.ts");
-    const decision = decideVersion("1.10.6", {});
-    expect(decision).toEqual({ version: "1.10.7", mode: "patch" });
+describe("npm authority — resolvePiLine", () => {
+  const pins = Object.fromEntries(PI_FAMILY_PACKAGES.map((n) => [n, "1.11.0"]));
+
+  test("reads the line from the devDeps pins and the dist-tags probe", async () => {
+    const reading: PiLineReading = await resolvePiLine({
+      pkg: { devDependencies: pins },
+      probe: () => ({ latest: "1.11.0", modified: "2026-12-24T17:29:21.818Z" }),
+    });
+    expect(reading.line).toBe("1.11");
+    expect(reading.latest).toBe("1.11.0");
+    expect(reading.source).toEqual(["pins", "npm"]);
+    expect(reading.discordance).toBeUndefined();
   });
 
-  test("--pi-align takes MAJOR.MINOR from pi and resets PATCH", async () => {
-    const { decideVersion } = await import("../scripts/release-changesets.ts");
-    expect(decideVersion("1.10.7", { piAlign: "1.11.0" })).toEqual({
-      version: "1.11.0",
-      mode: "pi-align",
-      piVersion: "1.11.0",
+  test("a moved npm latest fills the line when no pin is legible", async () => {
+    const reading = await resolvePiLine({
+      pkg: {},
+      probe: () => ({ latest: "1.12.0", modified: "2026-12-25T00:00:00Z" }),
     });
-    expect(decideVersion("1.10.7", { piAlign: "1.10.2" })).toEqual({
-      version: "1.10.2",
-      mode: "pi-align",
-      piVersion: "1.10.2",
-    });
+    expect(reading.line).toBe("1.12");
+    expect(reading.source).toEqual(["npm"]);
   });
 
-  test("--pi-align refuses garbage", async () => {
-    const { decideVersion } = await import("../scripts/release-changesets.ts");
-    expect(() => decideVersion("1.10.6", { piAlign: "not-semver" })).toThrow(
-      /semver/,
+  test("discordant pins are carried, never silently resolved", async () => {
+    const reading = await resolvePiLine({
+      pkg: {
+        devDependencies: {
+          ...pins,
+          "@earendil-works/pi-roam": "1.12.0",
+        },
+      },
+      probe: () => ({ latest: "1.11.0" }),
+    });
+    expect(reading.line).toBeUndefined();
+    expect(reading.discordance?.length).toBe(3);
+  });
+
+  test("an unreachable registry with no pins yields an unreadable line", async () => {
+    const reading = await resolvePiLine({
+      pkg: {},
+      probe: () => ({ error: "npm view exited 1" }),
+    });
+    expect(reading.line).toBeUndefined();
+    expect(reading.latest).toBeUndefined();
+  });
+});
+
+describe("stampChangelogAndPackage v2", () => {
+  test("stamps the sections, bumps package.json and consumes every pending fragment", () => {
+    seedPackageJson("1.11.0");
+    seedChangelog();
+    addFragment("fix", 110, "Primer arreglo.");
+    addFragment("feature", 114, "Nueva feature.");
+    addFragment("docs", undefined, "Doc work.");
+
+    const result = stampChangelogAndPackage(work, "1.11.1", {}, "2099-01-02");
+    const changelog = readFileSync(join(work, "CHANGELOG.md"), "utf8");
+
+    expect(changelog.indexOf("## [1.11.1]")).toBeGreaterThan(0);
+    expect(changelog.indexOf("## [1.11.1]")).toBeLessThan(
+      changelog.indexOf("## [1.11.0]"),
+    );
+    expect(changelog).toContain("## [1.11.1] - 2099-01-02");
+    expect(changelog).toContain("### Added");
+    expect(changelog).toContain("### Fixed");
+    expect(changelog).toContain("### Changed");
+    expect(changelog).toContain("- Primer arreglo. (#110)");
+    expect(changelog).toContain("- Nueva feature.");
+    expect(changelog).toContain("- Doc work.");
+    expect(
+      JSON.parse(readFileSync(join(work, "package.json"), "utf8")).version,
+    ).toBe("1.11.1");
+    expect(result.consumed).toHaveLength(3);
+    expect(result.pending).toEqual([]);
+    expect(
+      readdirSync(join(work, CHANGESETS_DIR)).filter((f) => f.endsWith(".md")),
+    ).toEqual([]);
+  });
+
+  test("uses today's UTC date when no date is provided", () => {
+    seedPackageJson("0.1.0");
+    seedChangelog();
+    addFragment("fix", 1, "Fix.");
+    stampChangelogAndPackage(work, "0.1.1");
+    expect(readFileSync(join(work, "CHANGELOG.md"), "utf8")).toMatch(
+      /## \[0\.1\.1\] - \d{4}-\d{2}-\d{2}/,
     );
   });
 
-  test("--breaking moves MAJOR and forces MINOR to 0", async () => {
-    const { decideVersion } = await import("../scripts/release-changesets.ts");
-    expect(decideVersion("1.10.7", { breaking: true })).toEqual({
-      version: "2.0.0",
-      mode: "breaking",
-    });
-  });
+  test("selective consumption: a split consumes the non-breaking and leaves breaking on disk", () => {
+    seedPackageJson("1.11.0");
+    seedChangelog();
+    const fix = addFragment("fix", 110, "Fix.");
+    const breaking = addFragment("breaking", undefined, "Breaking.");
+    const feature = addFragment("feature", undefined, "Feature.");
 
-  test("auto mode infers PATCH when only non-feature fragments are pending", async () => {
-    const { decideVersion } = await import("../scripts/release-changesets.ts");
-    expect(decideVersion("1.10.7", { auto: true })).toEqual({
-      version: "1.10.8",
-      mode: "auto",
-    });
-    expect(
-      decideVersion("1.10.7", {
-        auto: true,
-        fragments: [
-          { file: "a.md", type: "fix", summary: "n" },
-          { file: "b.md", type: "perf", summary: "n" },
-          { file: "c.md", type: "refactor", summary: "n" },
-          { file: "d.md", type: "docs", summary: "n" },
-        ],
-      }),
-    ).toEqual({ version: "1.10.8", mode: "auto" });
-  });
+    const result = stampChangelogAndPackage(work, "1.11.1", {}, "2099-01-02", [
+      fix,
+      feature,
+    ]);
+    const changelog = readFileSync(join(work, "CHANGELOG.md"), "utf8");
 
-  test("auto mode infers MINOR when a feature fragment is pending", async () => {
-    const { decideVersion } = await import("../scripts/release-changesets.ts");
-    expect(
-      decideVersion("1.10.7", {
-        auto: true,
-        fragments: [{ file: "a.md", type: "feature", summary: "n" }],
-      }),
-    ).toEqual({ version: "1.11.0", mode: "auto" });
-    expect(
-      decideVersion("1.10.7", {
-        auto: true,
-        fragments: [
-          { file: "a.md", type: "fix", summary: "n" },
-          { file: "b.md", type: "feature", summary: "n" },
-          { file: "c.md", type: "docs", summary: "n" },
-        ],
-      })?.version,
-    ).toBe("1.11.0");
-  });
-
-  test("auto mode infers MAJOR when a breaking fragment is pending, and breaking wins over feature", async () => {
-    const { decideVersion } = await import("../scripts/release-changesets.ts");
-    expect(
-      decideVersion("1.10.7", {
-        auto: true,
-        fragments: [{ file: "a.md", type: "breaking", summary: "n" }],
-      }),
-    ).toEqual({ version: "2.0.0", mode: "auto" });
-    expect(
-      decideVersion("1.10.7", {
-        auto: true,
-        fragments: [
-          { file: "a.md", type: "feature", summary: "n" },
-          { file: "b.md", type: "breaking", summary: "n" },
-        ],
-      })?.version,
-    ).toBe("2.0.0");
-  });
-
-  test("auto mode with zero fragments falls back to PATCH", async () => {
-    const { decideVersion } = await import("../scripts/release-changesets.ts");
-    expect(decideVersion("1.10.7", { auto: true, fragments: [] })).toEqual({
-      version: "1.10.8",
-      mode: "auto",
-    });
-  });
-
-  test("explicit modes win over auto", async () => {
-    const { decideVersion } = await import("../scripts/release-changesets.ts");
-    expect(
-      decideVersion("1.10.7", {
-        auto: true,
-        breaking: true,
-        piAlign: "1.11.0",
-        forced: "3.0.0",
-      })?.version,
-    ).toBe("3.0.0");
-    expect(
-      decideVersion("1.10.7", {
-        auto: true,
-        breaking: true,
-        piAlign: "1.11.0",
-      })?.version,
-    ).toBe("1.11.0");
-    expect(
-      decideVersion("1.10.7", { auto: true, breaking: true })?.version,
-    ).toBe("2.0.0");
-  });
-
-  test("pi-align wins over breaking when both are given", async () => {
-    const { decideVersion } = await import("../scripts/release-changesets.ts");
-    expect(
-      decideVersion("1.10.7", { piAlign: "1.11.0", breaking: true })?.version,
-    ).toBe("1.11.0");
-  });
-
-  test("a forced version wins over every mode and must exceed the current one", async () => {
-    const { decideVersion } = await import("../scripts/release-changesets.ts");
-    expect(decideVersion("1.10.7", { forced: "3.2.1" })).toEqual({
-      version: "3.2.1",
-      mode: "forced",
-    });
-    expect(
-      decideVersion("1.10.7", {
-        forced: "9.9.9",
-        piAlign: "1.11.0",
-        breaking: true,
-      })?.version,
-    ).toBe("9.9.9");
-  });
-
-  test("a forced version refuses non-semver, going backwards and the equal case", async () => {
-    const { decideVersion } = await import("../scripts/release-changesets.ts");
-    expect(() => decideVersion("1.10.7", { forced: "not-semver" })).toThrow(
-      /semver/,
+    expect(changelog).toContain("- Fix. (#110)");
+    expect(changelog).toContain("- Feature.");
+    expect(changelog).not.toContain("Breaking.");
+    expect(result.consumed.sort()).toEqual([fix, feature].sort());
+    expect(result.pending).toEqual([breaking]);
+    const left = readdirSync(join(work, CHANGESETS_DIR)).filter((f) =>
+      f.endsWith(".md"),
     );
-    expect(() => decideVersion("1.10.7", { forced: "1.10.6" })).toThrow(
-      /exceed/,
-    );
-    expect(() => decideVersion("1.10.7", { forced: "1.10.7" })).toThrow(
-      /exceed/,
-    );
+    expect(left).toEqual([breaking]);
   });
 
-  test("a patch decision with zero fragments is refused at the CLI gate", async () => {
-    // The guard lives in release.ts (mode patch + empty collection -> exit 1);
-    // pinned here through the library contract the CLI uses: collect first,
-    // refuse before deciding.
-    const { collectFragments } =
-      await import("../scripts/release-changesets.ts");
-    expect(collectFragments(join(work, CHANGESETS_DIR))).toEqual([]);
+  test("a consume list naming a non-pending fragment is refused", () => {
+    seedPackageJson("1.11.0");
+    seedChangelog();
+    addFragment("fix", 1, "Fix.");
+    expect(() =>
+      stampChangelogAndPackage(work, "1.11.1", {}, "2099-01-02", ["ghost.md"]),
+    ).toThrow(/not pending/);
   });
 
-  test("collectFragments on a directory with only docs yields an empty list", async () => {
-    const { collectFragments } =
-      await import("../scripts/release-changesets.ts");
-    expect(collectFragments(join(work, CHANGESETS_DIR))).toEqual([]);
-  });
-
-  test("a forced version with zero fragments bumps package.json only (no empty changelog section)", async () => {
-    const { stampChangelogAndPackage } =
-      await import("../scripts/release-changesets.ts");
-    seedPackageJson("1.10.6");
+  test("a forced version with zero fragments bumps package.json only", () => {
+    seedPackageJson("1.11.0");
     seedChangelog();
     const before = readFileSync(join(work, "CHANGELOG.md"), "utf8");
     const result = stampChangelogAndPackage(work, "2.0.0", {}, "2099-01-02");
@@ -338,158 +287,440 @@ describe("version decision", () => {
     ).toBe("2.0.0");
     expect(readFileSync(join(work, "CHANGELOG.md"), "utf8")).toBe(before);
   });
-});
 
-describe("collectFragments", () => {
-  test("collects every fragment and fails when none exist", async () => {
-    const { collectFragments } =
-      await import("../scripts/release-changesets.ts");
-    addFragment("fix", 110, "One fix.");
-    addFragment("feature", undefined, "One feature.");
-    const collected = collectFragments(join(work, CHANGESETS_DIR));
-    expect(collected).toHaveLength(2);
-    expect(collected.map((f) => f.type).sort()).toEqual(["feature", "fix"]);
-
+  test("never reuses the current version and refuses garbage", () => {
+    seedPackageJson("1.11.0");
+    seedChangelog();
     expect(() =>
-      collectFragments(join(work, CHANGESETS_DIR, "does-not-exist")),
-    ).toThrow();
-  });
-
-  test("ignores non-md files and the directory README", async () => {
-    const { collectFragments } =
-      await import("../scripts/release-changesets.ts");
-    writeFileSync(join(work, CHANGESETS_DIR, "notes.txt"), "gibberish");
-    writeFileSync(
-      join(work, CHANGESETS_DIR, "config.json"),
-      JSON.stringify({ keep: { afterAdd: true } }),
-    );
-    writeFileSync(
-      join(work, CHANGESETS_DIR, "README.md"),
-      "docs about the workflow",
-    );
-    expect(collectFragments(join(work, CHANGESETS_DIR))).toHaveLength(0);
-  });
-});
-
-describe("stampChangelogAndPackage", () => {
-  test("inserts the new section above the latest and consumes the fragments", async () => {
-    const { stampChangelogAndPackage } =
-      await import("../scripts/release-changesets.ts");
-    const { writeFileSync: wf } = await import("node:fs");
-    seedPackageJson("1.10.6");
-    seedChangelog();
-    addFragment("fix", 110, "Primer arreglo.");
-    addFragment("feature", 114, "Nueva feature.");
-    addFragment("docs", undefined, "Doc work.");
-
-    const result = stampChangelogAndPackage(work, "1.10.7", {
-      "2026-12-17": "",
-    });
-    const changelog = readFileSync(join(work, "CHANGELOG.md"), "utf8");
-
-    expect(changelog.indexOf("## [1.10.7]")).toBeGreaterThan(0);
-    expect(changelog.indexOf("## [1.10.7]")).toBeLessThan(
-      changelog.indexOf("## [1.10.6]"),
-    );
-    expect(changelog).toContain("## [1.10.7] - 2026-12-17");
-    expect(changelog).toContain("### Added");
-    expect(changelog).toContain("### Fixed");
-    expect(changelog).toContain("### Changed");
-    expect(changelog).toContain("- Primer arreglo. (#110)");
-    expect(changelog).toContain("- Nueva feature.");
-    // Fragment bodies never leak an issue number twice when absent.
-    expect(changelog).toContain("- Doc work.");
-
-    expect(
-      JSON.parse(readFileSync(join(work, "package.json"), "utf8")).version,
-    ).toBe("1.10.7");
-    expect(
-      readdirSync(join(work, CHANGESETS_DIR)).filter((f) => f.endsWith(".md")),
-    ).toEqual([]);
-    expect(result.consumed).toHaveLength(3);
-    void wf;
-  });
-
-  test("uses the YYYY-MM-DD form of the current date stamp by default", async () => {
-    const { stampChangelogAndPackage } =
-      await import("../scripts/release-changesets.ts");
-    seedPackageJson("0.1.0");
-    seedChangelog();
-    addFragment("fix", 1, "Fix.");
-    stampChangelogAndPackage(work, "0.1.1", {});
-    const changelog = readFileSync(join(work, "CHANGELOG.md"), "utf8");
-    expect(changelog).toMatch(/## \[0\.1\.1\] - \d{4}-\d{2}-\d{2}/);
-  });
-
-  test("stamps with an explicit date when one is provided", async () => {
-    const { stampChangelogAndPackage } =
-      await import("../scripts/release-changesets.ts");
-    seedPackageJson("0.1.0");
-    seedChangelog();
-    addFragment("fix", 1, "Fix.");
-    stampChangelogAndPackage(work, "0.1.1", {}, "2099-01-02");
-    const changelog = readFileSync(join(work, "CHANGELOG.md"), "utf8");
-    expect(changelog).toContain("## [0.1.1] - 2099-01-02");
-  });
-
-  test("refuses a non-semver target version", async () => {
-    const { stampChangelogAndPackage } =
-      await import("../scripts/release-changesets.ts");
-    seedPackageJson("1.10.6");
+      stampChangelogAndPackage(work, "1.11.0", {}, "2099-01-02"),
+    ).toThrow(/never reuse/);
     expect(() =>
       stampChangelogAndPackage(work, "garbage", {}, "2099-01-02"),
     ).toThrow(/semver/);
   });
+});
 
-  test("never reuses a published version", async () => {
-    const { stampChangelogAndPackage } =
-      await import("../scripts/release-changesets.ts");
-    seedPackageJson("1.10.6");
-    seedChangelog();
-    addFragment("fix", 110, "Fix.");
-    // 999.0.0 is a never-published namespace; the equal-version refusal is
-    // covered below. This check pins: the equal case throws.
-    expect(() =>
-      stampChangelogAndPackage(
-        (() => {
-          seedPackageJson("0.1.1");
-          seedChangelog();
-          return work;
-        })(),
-        "0.1.1",
-        {},
-        "2099-01-02",
+describe("release CLI v2 — scripts/release.ts", () => {
+  let scratch: string;
+  let binDir: string;
+  let stubData: string;
+
+  /** A stub `npm` answering `npm view <name> ...` from the fixture file. */
+  async function setupCli(opts: {
+    version: string;
+    pins: Record<string, string>;
+    latest?: Record<string, string>;
+  }) {
+    scratch = await Bun.$`mktemp -d`.text().then((p) => p.trim());
+    binDir = join(scratch, "bin");
+    stubData = join(scratch, "stubs.json");
+    const scripts = join(scratch, "scripts");
+    mkdirSync(binDir, { recursive: true });
+    mkdirSync(join(scratch, CHANGESETS_DIR), { recursive: true });
+    mkdirSync(scripts, { recursive: true });
+    // The sandbox copies the release scripts next to its own package.json.
+    for (const file of ["release.ts", "release-changesets.ts"]) {
+      writeFileSync(
+        join(scripts, file),
+        readFileSync(join(ROOT, "scripts", file), "utf8"),
+      );
+    }
+    writeFileSync(
+      join(binDir, "npm"),
+      [
+        "#!/bin/sh",
+        'name=""',
+        'prev=""',
+        'for arg in "$@"; do',
+        '  if [ "$prev" = "view" ]; then name="$arg"; fi',
+        '  prev="$arg"',
+        "done",
+        'NAME="$name" bun -e \'',
+        'const stubs = JSON.parse(require("fs").readFileSync(process.env.NPM_STUB_DATA, "utf8"));',
+        "const stub = stubs[process.env.NAME];",
+        "if (!stub) { process.exit(1); }",
+        'console.log(JSON.stringify([{ "dist-tags.latest": stub.latest, "time.modified": stub.modified }]));',
+        "'",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+    writeFileSync(
+      stubData,
+      JSON.stringify(
+        Object.fromEntries(
+          Object.entries(opts.latest ?? {}).map(([name, latest]) => [
+            name,
+            { latest, modified: "2026-12-24T17:29:21.818Z" },
+          ]),
+        ),
       ),
-    ).toThrow(/published|same|equal/i);
+    );
+    writeFileSync(
+      join(scratch, "package.json"),
+      `${JSON.stringify(
+        {
+          name: "pi-provider-core",
+          version: opts.version,
+          devDependencies: opts.pins,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    seedChangelogAt(scratch);
+    return {
+      run: (args: string[]) => {
+        const proc = Bun.spawnSync(
+          ["bun", "run", join(scripts, "release.ts"), ...args],
+          {
+            cwd: scratch,
+            stdin: "ignore",
+            env: {
+              ...process.env,
+              PATH: `${binDir}:${process.env.PATH}`,
+              NPM_STUB_DATA: stubData,
+            },
+          },
+        );
+        return {
+          exitCode: proc.exitCode,
+          stdout: proc.stdout.toString(),
+          stderr: proc.stderr.toString(),
+        };
+      },
+    };
+  }
+
+  function seedChangelogAt(dir: string): void {
+    writeFileSync(
+      join(dir, "CHANGELOG.md"),
+      [
+        "# Changelog",
+        "",
+        "## [1.11.0] - 2026-12-22",
+        "",
+        "### Added",
+        "",
+        "- Earlier change.",
+        "",
+      ].join("\n"),
+    );
+  }
+
+  const pins11 = Object.fromEntries(
+    PI_FAMILY_PACKAGES.map((n) => [n, "1.11.0"]),
+  );
+  const latest11 = Object.fromEntries(
+    PI_FAMILY_PACKAGES.map((n) => [n, "1.11.0"]),
+  );
+
+  afterEach(() => {
+    if (scratch) rmSync(scratch, { recursive: true, force: true });
   });
 
-  test("sandbox has missing fixture deps: only local files are used", () => {
-    // The suite is fully local: no network, no fixtures from test/fixtures.
-    expect(existsSync(join(work, CHANGESETS_DIR))).toBe(true);
+  test("dry-run prints the split decision and writes nothing", async () => {
+    const cli = await setupCli({
+      version: "1.11.0",
+      pins: pins11,
+      latest: latest11,
+    });
+    addFragmentAt(scratch, "fix", 110, "Fix one.");
+    addFragmentAt(scratch, "feature", 114, "Feature two.");
+    addFragmentAt(scratch, "breaking", undefined, "Breaking three.");
+
+    const { exitCode, stdout } = cli.run(["--dry-run"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("v1.11.0 -> v1.11.1");
+    expect(stdout).toContain("(split)");
+    expect(stdout).toContain("pi line 1.11");
+    expect(stdout).toContain("1 breaking fragment(s) stay pending");
+    expect(stdout).toContain("dry-run, nothing written");
+    // Nothing was written: version and every fragment unchanged.
+    expect(
+      JSON.parse(readFileSync(join(scratch, "package.json"), "utf8")).version,
+    ).toBe("1.11.0");
+    expect(
+      readdirSync(join(scratch, CHANGESETS_DIR)).filter((f) =>
+        f.endsWith(".md"),
+      ),
+    ).toHaveLength(3);
   });
 
-  test("copyFixture never resolves outside the sandbox", () => {
-    const target = copyFixture("package.json");
-    expect(target.startsWith(work)).toBe(true);
+  test("a pi-line move is announced for the publish gate to re-verify", async () => {
+    const pins12 = Object.fromEntries(
+      PI_FAMILY_PACKAGES.map((n) => [n, "1.12.0"]),
+    );
+    const latest12 = Object.fromEntries(
+      PI_FAMILY_PACKAGES.map((n) => [n, "1.12.0"]),
+    );
+    const cli = await setupCli({
+      version: "1.11.0",
+      pins: pins12,
+      latest: latest12,
+    });
+    addFragmentAt(scratch, "fix", 110, "Fix one.");
+
+    // auto resolves to pi-align when the line moved: the decision announces
+    // the move so the publish workflow can gate against the new pins.
+    const { exitCode, stdout } = cli.run(["--dry-run"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toMatch(/pi line moved 1\.11 -> 1\.12/);
+    expect(stdout).toContain("v1.11.0 -> v1.12.0");
+  });
+
+  test("an unmoved pi line prints no gate signal (auto stays on its own line)", async () => {
+    const cli = await setupCli({
+      version: "1.11.0",
+      pins: pins11,
+      latest: latest11,
+    });
+    addFragmentAt(scratch, "fix", 110, "Fix one.");
+
+    const { exitCode, stdout } = cli.run(["--dry-run"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).not.toMatch(/pi line moved/);
+    expect(stdout).toContain("v1.11.0 -> v1.11.1");
+  });
+
+  test("--mode auto splits: consumes the non-breaking and leaves the breaking on disk", async () => {
+    const cli = await setupCli({
+      version: "1.11.0",
+      pins: pins11,
+      latest: latest11,
+    });
+    const fix = addFragmentAt(scratch, "fix", 110, "Fix one.");
+    const breaking = addFragmentAt(
+      scratch,
+      "breaking",
+      undefined,
+      "Breaking three.",
+    );
+
+    const { exitCode, stdout } = cli.run(["--mode", "auto"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("stamped CHANGELOG.md with 1 fragment(s)");
+    expect(
+      JSON.parse(readFileSync(join(scratch, "package.json"), "utf8")).version,
+    ).toBe("1.11.1");
+    const left = readdirSync(join(scratch, CHANGESETS_DIR)).filter((f) =>
+      f.endsWith(".md"),
+    );
+    expect(left).toEqual([breaking]);
+    expect(left).not.toContain(fix);
+    expect(readFileSync(join(scratch, "CHANGELOG.md"), "utf8")).toContain(
+      "- Fix one. (#110)",
+    );
+  });
+
+  test("--mode auto when the pi line moved lands x.y.0 and consumes the breaking too", async () => {
+    const cli = await setupCli({
+      version: "1.11.3",
+      pins: Object.fromEntries(PI_FAMILY_PACKAGES.map((n) => [n, "1.12.0"])),
+      latest: Object.fromEntries(PI_FAMILY_PACKAGES.map((n) => [n, "1.12.0"])),
+    });
+    addFragmentAt(scratch, "breaking", undefined, "Breaking three.");
+
+    const { exitCode, stdout } = cli.run(["--mode", "auto"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("v1.11.3 -> v1.12.0");
+    expect(stdout).toContain("pi-align");
+    expect(
+      JSON.parse(readFileSync(join(scratch, "package.json"), "utf8")).version,
+    ).toBe("1.12.0");
+  });
+
+  test("--mode manual-patch lands a PATCH regardless of the pi line", async () => {
+    const cli = await setupCli({
+      version: "1.11.0",
+      pins: pins11,
+      latest: latest11,
+    });
+    addFragmentAt(scratch, "feature", undefined, "Feature two.");
+    const { exitCode, stdout } = cli.run(["--mode", "manual-patch"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("v1.11.0 -> v1.11.1");
+    expect(stdout).toContain("manual-patch");
+  });
+
+  test("--mode forced requires --version and refuses a non-exceeding one", async () => {
+    const cli = await setupCli({
+      version: "1.11.0",
+      pins: pins11,
+      latest: latest11,
+    });
+    const missing = cli.run(["--mode", "forced"]);
+    expect(missing.exitCode).toBe(1);
+    expect(missing.stderr).toMatch(/--version/);
+
+    const backwards = cli.run(["--mode", "forced", "--version", "1.10.0"]);
+    expect(backwards.exitCode).toBe(1);
+    expect(backwards.stderr).toMatch(/exceed/);
+
+    const ok = cli.run(["--mode", "forced", "--version", "2.0.0"]);
+    expect(ok.exitCode).toBe(0);
+    expect(
+      JSON.parse(readFileSync(join(scratch, "package.json"), "utf8")).version,
+    ).toBe("2.0.0");
+  });
+
+  test("--mode republish keeps the current version and writes nothing", async () => {
+    const cli = await setupCli({
+      version: "1.11.0",
+      pins: pins11,
+      latest: latest11,
+    });
+    const { exitCode, stdout } = cli.run(["--mode", "republish"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("v1.11.0 -> v1.11.0");
+    expect(stdout).toContain("republish");
+    expect(
+      JSON.parse(readFileSync(join(scratch, "package.json"), "utf8")).version,
+    ).toBe("1.11.0");
+  });
+
+  test("an unknown --mode fails naming the valid modes", async () => {
+    const cli = await setupCli({
+      version: "1.11.0",
+      pins: pins11,
+      latest: latest11,
+    });
+    const { exitCode, stderr } = cli.run(["--mode", "wat"]);
+    expect(exitCode).toBe(1);
+    expect(stderr).toMatch(/auto.*manual-patch.*pi-align.*forced.*republish/);
+  });
+
+  test("--version outside forced mode is refused with the correction", async () => {
+    const cli = await setupCli({
+      version: "1.11.0",
+      pins: pins11,
+      latest: latest11,
+    });
+    const { exitCode, stderr } = cli.run([
+      "--mode",
+      "auto",
+      "--version",
+      "2.0.0",
+    ]);
+    expect(exitCode).toBe(1);
+    expect(stderr).toMatch(/mode forced/);
+  });
+
+  test("an empty release is refused with the changeset instruction", async () => {
+    const cli = await setupCli({
+      version: "1.11.0",
+      pins: pins11,
+      latest: latest11,
+    });
+    const { exitCode, stderr } = cli.run(["--mode", "auto"]);
+    expect(exitCode).toBe(1);
+    expect(stderr).toMatch(/nothing to release/);
+  });
+
+  test("--date is validated", async () => {
+    const cli = await setupCli({
+      version: "1.11.0",
+      pins: pins11,
+      latest: latest11,
+    });
+    addFragmentAt(scratch, "fix", 1, "Fix.");
+    const { exitCode, stderr } = cli.run(["--date", "2026/12/27"]);
+    expect(exitCode).toBe(1);
+    expect(stderr).toMatch(/YYYY-MM-DD/);
   });
 });
 
 describe("repo state", () => {
   test("npm scripts expose release and changeset", () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
-    expect(pkg.scripts.release).toContain("release");
-    expect(pkg.scripts.changeset).toContain("add-changeset");
+    expect(pkg.scripts.release).toContain("release.ts");
+    expect(pkg.scripts.changeset).toContain("add-changeset.ts");
   });
 
-  test("the release scripts exist as runnable files", () => {
+  test("the release scripts exist and .changesets carries its README", () => {
     expect(existsSync(join(ROOT, "scripts", "release.ts"))).toBe(true);
     expect(existsSync(join(ROOT, "scripts", "add-changeset.ts"))).toBe(true);
     expect(existsSync(join(ROOT, "scripts", "release-changesets.ts"))).toBe(
       true,
     );
+    expect(existsSync(join(ROOT, ".changesets", "README.md"))).toBe(true);
+  });
+});
+
+function addFragmentAt(
+  dir: string,
+  type: string,
+  issue: number | undefined,
+  body: string,
+): string {
+  const name = `frag-${Math.random().toString(36).slice(2, 8)}.md`;
+  const front =
+    issue === undefined ? `type: ${type}` : `type: ${type}\nissue: ${issue}`;
+  writeFileSync(
+    join(dir, CHANGESETS_DIR, name),
+    `---\n${front}\n---\n${body}\n`,
+  );
+  return name;
+}
+
+describe("delivered archive — .changesets/delivered/<version>/ (AC7)", () => {
+  test("the stamp archives the consumed fragments' final copy under the released version", () => {
+    seedPackageJson("1.11.0");
+    seedChangelog();
+    const fix = addFragment("fix", 110, "Fix one.");
+    const feature = addFragment("feature", 114, "Feature two.");
+
+    const result = stampChangelogAndPackage(work, "1.11.1", {}, "2099-01-02");
+    expect(result.consumed.sort()).toEqual([fix, feature].sort());
+
+    const archiveDir = join(work, CHANGESETS_DIR, "delivered", "1.11.1");
+    const archived = readdirSync(archiveDir).sort();
+    expect(archived).toEqual([fix, feature].sort());
+    // The delivered copy IS the fragment the changelog was stamped from.
+    expect(readFileSync(join(archiveDir, fix), "utf8")).toContain("Fix one.");
+    expect(readFileSync(join(archiveDir, feature), "utf8")).toContain(
+      "Feature two.",
+    );
+    // The pending list never names an archived fragment.
+    expect(result.pending).toEqual([]);
   });
 
-  test(".changesets/ exists with its README (and is not shipped empty)", () => {
-    expect(existsSync(join(ROOT, ".changesets", "README.md"))).toBe(true);
+  test("collectFragments ignores the delivered archive (it is not pending)", () => {
+    seedPackageJson("1.11.0");
+    seedChangelog();
+    addFragment("fix", 1, "Consumed.");
+    stampChangelogAndPackage(work, "1.11.1", {}, "2099-01-02");
+
+    const pending = collectFragments(join(work, CHANGESETS_DIR));
+    expect(pending).toEqual([]);
+    // A second release of the next version archives beside the first.
+    const next = addFragment("fix", 2, "Next.");
+    stampChangelogAndPackage(work, "1.11.2", {}, "2099-01-02");
+    expect(readdirSync(join(work, CHANGESETS_DIR, "delivered")).sort()).toEqual(
+      ["1.11.1", "1.11.2"],
+    );
+    expect(
+      existsSync(join(work, CHANGESETS_DIR, "delivered", "1.11.1", next)),
+    ).toBe(false);
+  });
+
+  test("a split archive holds only the consumed fragments; the breaking one stays pending", () => {
+    seedPackageJson("1.11.0");
+    seedChangelog();
+    const fix = addFragment("fix", 110, "Fix.");
+    const breaking = addFragment("breaking", undefined, "Breaking.");
+
+    stampChangelogAndPackage(work, "1.11.1", {}, "2099-01-02", [fix]);
+    const archiveDir = join(work, CHANGESETS_DIR, "delivered", "1.11.1");
+    expect(readdirSync(archiveDir)).toEqual([fix]);
+    expect(readdirSync(join(work, CHANGESETS_DIR)).sort()).toEqual(
+      ["delivered", breaking].sort(),
+    );
+  });
+
+  test("a version-only release (zero consumed fragments) writes no archive dir", () => {
+    seedPackageJson("1.11.0");
+    seedChangelog();
+    stampChangelogAndPackage(work, "2.0.0", {}, "2099-01-02");
+    expect(existsSync(join(work, CHANGESETS_DIR, "delivered"))).toBe(false);
   });
 });

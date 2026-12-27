@@ -115,6 +115,10 @@ not consume the core yet, and the message stays true and useful either way
      parity pass measured otherwise.
 3. **Sign every forge text.** Append the AI-assistance sign-off line in the
    conversation language of that repo (family rule; root AGENTS.md).
+   The publish workflow posts the notice automatically from the item file
+   documented in `references/NOTICE_FORMAT.md` (dedup by marker, planned repos
+   skipped, `FAMILY_TOKEN` fails closed when absent); a manual pass reuses the
+   same renderer so the bodies stay identical.
 4. Record the report per repo in the session log; an issue opened without its
    log row is not a record.
 
