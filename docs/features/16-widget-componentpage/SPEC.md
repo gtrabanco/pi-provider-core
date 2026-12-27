@@ -130,6 +130,7 @@ One row per acceptance criterion: what was run, exit status/digest, observed out
 | --- | ------------ | ------------- | ----------------- | ----------- |
 | P1 (AC3 RED probe) | `tsc --noEmit --jsx react-jsx` with `test/widget-page.component.test.tsx` importing `@earendil-works/pi-roam/v1/testing/component` at the 1.11.0 pin | exit 2 | `test/widget-page.component.test.tsx(26,31): error TS2307: Cannot find module '@earendil-works/pi-roam/v1/testing/component' …` | leg 1 (2026-12-27) |
 | P2 (bunfig fence) | `rg -n 'pathIgnorePatterns' bunfig.toml` then `bun test` with `test/widget-page.component.test.tsx` present | exit 0 · 899 pass / 0 fail · 64 files | `pathIgnorePatterns = ["**/*.component.test.tsx"]` · `899 pass / 0 fail / Ran 899 tests across 64 files` (the component file no longer enters bun's runner; `bun run check` still exits 1 only on the P1 TS2307 probe, cleared when P5 pins 1.12.0) | leg 2 (2026-12-27) |
+| P3 (un-break the suite) | `rg -n "v1/testing/page" test/ src/` then `bun test test/widget-renderers.test.tsx` then `bun test` + `bun run coverage-gate` | rg exit 1 (no match) · 23 pass / 0 fail · 898 pass / 0 fail · 64 files · coverage 85.30 % lines | no `/v1/testing/page` reference remains in `test/` or `src/`; the import and the window/document probe are gone while the four server-rendered page pins stay verbatim under the renamed describe (`AC9f page pins through the server renderer`); coverage returns to the pre-suite baseline | leg 3 (2026-12-27) |
 
 ### Triaged steps
 
@@ -156,10 +157,11 @@ One entry per step taken. Format exactly:
 - 2026-12-27 01:30 — pre-spec written and machine-checked (ELICITATION CHECK PASS · 5 rows · 0 questions · feature); unit doc created via `unit-doc create` + section writes; phase-lint PASS (7/7 phases); triage pasted verbatim; roadmap row 16 registered in-progress — next: commit the lane's opening state, then the relay-seam answer (relay legs vs inline).
 - 2026-12-27 02:30 — P1 (leg 1): RED-first skeleton `test/widget-page.component.test.tsx` written with the 1.12-only `@earendil-works/pi-roam/v1/testing/component` import; at the 1.11.0 pin the typechecker reports `TS2307` naming that file (raw `tsc --noEmit` exit 2; `bun check --incremental --jsx react-jsx` exit 1) — the inverse of AC3, as designed; `bun test` also stops on the new file until the P2 fence lands — next: P2 (bunfig `pathIgnorePatterns` fence so `bun test` returns to 899 pass / 0 fail).
 - 2026-12-27 03:10 — P2 (leg 2): `bunfig.toml` `[test]` gains `pathIgnorePatterns = ["**/*.component.test.tsx"]` with the fence rationale comment; `bun test` back to 899 pass / 0 fail across 64 files with the component file present, coverage-gate PASS (85.30 % lines, 85.94 % functions) — `bun run check` still exits 1 only on the P1 TS2307 probe (cleared when P5 pins 1.12.0) → commit — next: P3 (un-break `test/widget-renderers.test.tsx`: drop the `/v1/testing/page` import and the window/document probe).
+- 2026-12-27 04:20 — P3 (leg 3): `test/widget-renderers.test.tsx` drops the `@earendil-works/pi-roam/v1/testing/page` import and the jsdom window/document probe (its describe renamed `AC9f page pins through the server renderer` so no removed subpath string survives); the four server-rendered page pins stay verbatim. `rg -n "v1/testing/page" test/ src/` → 0 occurrences; `bun test` 898 pass / 0 fail (64 files), coverage-gate PASS 85.30 % lines / 85.94 % functions, `tsc --noEmit --jsx react-jsx` still reports only the P1 TS2307 probe → commit — next: P4 (component cases under `componentPage`).
 
 ## Next
 
-Triage paste, then execute P1. — P1 done (leg 1); P2 (fence) next.
+Triage paste, then execute P1. — P1 done (leg 1); P2 (fence) done (leg 2); P3 (un-break the suite) done (leg 3); P4 (component cases) next.
 
 ## References
 
