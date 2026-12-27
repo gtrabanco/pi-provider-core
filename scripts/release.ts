@@ -12,7 +12,9 @@
  *   auto           pi-align when the line moved, otherwise a split PATCH
  *   manual-patch   always a PATCH (orthogonal to the pi line)
  *   pi-align       lands x.y.0 of the pi line (next PATCH when already there)
- *   forced         explicit version (`--version x.y.z`), must exceed current
+ *   forced         explicit version (`--version x.y.z`), validated against the
+ *                  npm registry latest of this package (never package.json);
+ *                  already stamped + above registry = publish only
  *   republish      dry decision only: keep the current version for a re-run
  * `--dry-run` prints the decision + the changelog body and writes nothing.
  *
@@ -74,6 +76,7 @@ if (requestedMode !== "forced" && values.version !== undefined) {
 
 const root = join(import.meta.dir, "..");
 const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+  name?: string;
   version: string;
   devDependencies?: Record<string, string>;
   dependencies?: Record<string, string>;
@@ -117,6 +120,14 @@ function npmProbe(name: string): {
 
 const piLine = await resolvePiLine({ pkg, probe: npmProbe });
 
+// Forced mode validates against npm, never package.json: probe this package's
+// own registry latest (the same `npm view` face the pi line uses).
+let registryLatest: string | undefined;
+if (requestedMode === "forced") {
+  const own = npmProbe(pkg.name ?? "");
+  registryLatest = own.error === undefined ? own.latest : undefined;
+}
+
 let decision: VersionDecision;
 try {
   decision =
@@ -127,6 +138,7 @@ try {
           consume: [],
           pending: fragments.map((f) => f.file),
           split: false,
+          alreadyStamped: false,
         }
       : decideVersion(pkg.version, {
           mode: requestedMode,
@@ -134,6 +146,7 @@ try {
           forced: values.version,
           piLine,
           fragments,
+          registryLatest,
         });
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));
@@ -149,7 +162,9 @@ const modeNote =
     : decision.mode === "pi-align"
       ? `pi-align: MAJOR.MINOR follow pi ${decision.piVersion}; re-verify against that release BEFORE publishing`
       : decision.mode === "forced"
-        ? "forced by --version (owner override)"
+        ? decision.alreadyStamped
+          ? `forced by --version: already stamped at v${decision.version} and above the npm registry latest ${registryLatest} — publish only, no stamp`
+          : "forced by --version (owner override)"
         : decision.mode === "auto"
           ? decision.split
             ? `auto (split): PATCH +${decision.consume.length} fragment(s), ${decision.pending.length} pending for the next pi-align`
@@ -191,6 +206,13 @@ if (values["dry-run"]) {
 if (requestedMode === "republish") {
   console.log(
     "release: republish, nothing stamped — the publish step republishes the current version",
+  );
+  process.exit(0);
+}
+
+if (decision.alreadyStamped) {
+  console.log(
+    "release: already stamped, nothing written — the publish step publishes the current version",
   );
   process.exit(0);
 }
