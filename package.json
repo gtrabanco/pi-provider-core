@@ -13,6 +13,9 @@
     "shared-core"
   ],
   "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -50,7 +53,9 @@
     "build": "bun run scripts/build.ts",
     "test": "bun test",
     "typecheck": "bun check --incremental --jsx react-jsx",
-    "check": "bun test && bun run typecheck",
+    "check": "bun test && bun run coverage-gate && bun run typecheck",
+    "coverage-gate": "bun run scripts/coverage-gate.ts",
+    "setup:hooks": "bun run scripts/setup-hooks.ts",
     "bench:check": "sh tools/snapshot-diff.sh",
     "fmt": "bun fmt",
     "fmt:check": "bun fmt --check",

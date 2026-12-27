@@ -1,0 +1,78 @@
+name: Tests
+
+# The on-demand full gate (unit 13, P14 / AC10) — the CI half of the
+# two-speed testing policy.
+#
+# Speed 1 (automatic, local): `bun run setup:hooks` installs the opt-in
+# blocking pre-push hook, which runs affected tests only
+# (`bun test --changed=<merge-base with main>`) plus the typecheck.
+# Speed 2 (on demand, this file): the WHOLE gate — `bun run check`
+# (suite + coverage gate at the current threshold + typecheck) and the
+# documentary sweeps script — and nothing narrower. The full gate never
+# fires on its own: no `push` trigger, and `pull_request` is subscribed to
+# the `labeled` type ALONE, so an ordinary push or pull request costs zero
+# Actions minutes. It is asked for deliberately, per PR, either way:
+#
+#   - Label the pull request `ci:full`. Applying the label is the whole
+#     trigger: the job-level guard below refuses every other label, and
+#     refuses any `pull_request` event that is not `labeled`.
+#   - Or dispatch the workflow by hand (`workflow_dispatch`) with the `pr`
+#     input set to the PR number — the same gate, addressed by number.
+#
+# Refresh semantics (how to ask again):
+#   - A run belongs to its PR through the concurrency group below, and
+#     `cancel-in-progress: true` means a refresh cancels the in-flight run
+#     for that same PR instead of stacking a second one.
+#   - Refresh by removing and re-adding the `ci:full` label (the label
+#     event fires again), by `Re-run jobs` on the finished run, or by a
+#     fresh `workflow_dispatch` with the same `pr`.
+#   - A re-run of the same commit is the same gate; a new commit is a new
+#     head and needs a fresh request.
+#
+# New-push behavior (deliberately silent):
+#   - A later push to the pull request does NOT re-trigger this workflow:
+#     `pull_request` listens to `labeled` only, so the gate runs for the
+#     head it was requested on and never follows the branch on its own.
+#   - After a new push, ask again with the refresh paths above. The `pr`
+#     input keeps the manual path pinned to a PR number, not a branch.
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Pull request number to gate (required)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Full gate
+    runs-on: ubuntu-latest
+    # The two activation paths, and nothing else: a labelled event only
+    # when the applied label is `ci:full`, a dispatch only when a `pr`
+    # number was supplied.
+    if: >-
+      (github.event.action == 'labeled' && github.event.label.name == 'ci:full')
+      || (github.event_name == 'workflow_dispatch' && inputs.pr != '')
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Full gate (suite + coverage gate + typecheck)
+        run: bun run check
+
+      - name: Documentary sweeps
+        run: bun run tools/doc-sweeps.ts

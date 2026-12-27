@@ -726,6 +726,276 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Decisions:** Native project-local extension over the permission layer — the owner's two objections (constant prompts, global scope) are structural to the operator-level package, while `.pi/extensions/` gives per-repo loading with zero dialogs. Fail-closed over ergonomic: `gh pr merge --help` is also blocked (a merge-family command), accepted deliberately. Direct pushes to main remain ungated — the guard stops merges, not pushes; the real boundary there is forge branch protection, offered and pending the owner's decision.
 - **Next:** If the owner wants the push gap closed too: enable branch protection on `gtrabanco/pi-provider-core` main (requires PR, no force push, no delete) — one `gh api` call, and it also covers API-side merges. The guard itself needs nothing further; it is active for the next session (current one picks it up via /reload).
 
+## 2026-12-26T18:10:08Z — main — narrative
+- **Commits:** 1 (`38f6d422…38f6d422`)
+- **Files:** docs/LOGS.md
+- **Summary:** Continuation of the unit 02-paquete-consumible (issue #13) thread: verified the tape state with `git log --oneline -3` and logged the session boundary at commit 38f6d422 (docs/LOGS.md only). No code changes this session.
+- **Next:** Resume unit 02-paquete-consumible work from HEAD 38f6d422 on main; check the unit doc's Progress log for the open step before continuing.
+## 2026-12-26T18:10:23Z — main — narrative
+- **Commits:** 1 (`4423b3c2…4423b3c2`)
+- **Files:** docs/LOGS.md
+- **Summary:** Merge-guard verification turn: the owner asked me to run the squash-merge command for PR 17 verbatim; the newly installed `.pi/extensions/merge-guard.ts` blocked it with the deny message (merging stays owner-only, forge UI or interactive gh). No production files touched, no code commits — the guard behaved exactly as designed on the first real attempt.
+- **Decisions:** No override attempted: the guard's deny is the owner's explicit policy, so the blocked result is the correct outcome, not a failure to work around.
+- **Next:** Nothing pending from this turn. PR #17 state is unchanged and human-merge-only; if the owner wants to merge, run it themselves in the forge UI or their own terminal.
+## 2026-12-26T18:12:11Z — main — narrative
+- **Commits:** 2 (`4423b3c2…f4667f02`)
+- **Files:** docs/LOGS.md
+- **Summary:** Plan de unidades 13–15 materializado en forge a partir de la auditoría de tests/perf: revisión de #25/#26, corrección de bodies, aplicación de las tres rondas de decisiones del owner (cap test-code 25% con objetivo 15–20%, paralelismo y tiempo de suite, dos velocidades de test) y creación de #27 (publish-CI v2, unit 15).
+- **Decisions:** Owner (2026-12-26, r3): (1) pre-push automático corre solo lo afectado (`bun test --changed`, verificado en bun 1.5.1) + typecheck; (2) suite completa SOLO a demanda en PR con etiqueta `ci:full` (o workflow_dispatch), como required check de main — disparo manual para no quemar minutos de Actions en los repos privados de la familia (pi-provider-core es público: minutos estándar gratis); (3) el CI de tests vive en la PR de la unit 13 (#25, ahora P1–P16: P13 hook pre-push, P14 tests.yml a demanda, P15 required check); unit 15 (#27) consume el gate y ya no lo duplica; (4) vendor-sweeps textuales salen de `bun test` a script documental CI-only conservando garantías; (5) #26 añade gate de identidad de salida cross-target (snapshot dorado byte-idéntico en bundle node). Issues editadas en línea: #25 (P1–P16, cifras re-medidas: test 36,6%), #26 (P6 cross-target); #27 creada nueva (P1–P8).
+- **Next:** Ejecutar los relays en orden 13 → 14 → 15 (#25 → #26 → #27): abrir docs/features/13-test-surface desde #25 con unit-lane/relay-runner; el hook pre-push y tests.yml aterrizan en P13–P16 de #25 y la unit 15 los consume. Paso manual del owner al cierre de #25: activar branch protection con el check requerido.
+
+## 2026-12-26T19:00:00Z — feat/13-suite-consolidacion-cobertura — narrative (conductor)
+
+- **Commits:** 3 (`98aac537…032362f9`)
+- **Files:** docs/features/13-suite-consolidacion-cobertura/{SPEC.md,decisions.md}, docs/pre-spec/2026-12-26-suite-consolidacion-85.md, docs/ROADMAP.md
+- **Summary:** Unit lane opened for issue #25 (unit 13: test-surface consolidation + 85% coverage + dummy provider, P1–P16) via `unit-lane --from-issue 25`: forge-read (guard-fenced), pre-spec with 14 verified checklist rows (live re-measures: 56.75% lines / 57.01% functions, 35.0% test-code, suite 52.8s stock / 67–72s with coverage, threshold-gate exit-0 verified at 0.55, `bun test --changed` flag verified on bun 1.5.1), SPEC with AC1–AC11 + obligations O1–O12, decisions D1–D5, triage pasted verbatim (9 steps; relay legs = 17: 16 phases + 1 coherence review), phase-lint PASS 16/16, unit-doc validate ok, lineage plan ok, roadmap row 13 in-progress. Route = relay legs (owner-decided in the issue body; D5 — no re-ask). Packet bootstrapped (charter → SPEC, baton Active legs 0→1, relay check PASS) and leg 1 (P1 RED-first `test/coverage-entry.test.ts`) dispatched on the pi-web bridge (session 01a2b39a, execute/cheap tier per commands.execute-phase routing). Tree hygiene: parity scratch from the 1.12.0 parity session (pi-schema dirs + tgz) moved to /tmp; `.git/info/exclude` gained `.agentic-workflow/gate/`; turn-contract receipt ok.
+- **Decisions:** D4 — the coverage threshold moves only as a phase deliverable (day-one gate lines=0.55; 0.85/0.85 only at P12); D5 — relay route recorded from the issue's own execution-format clause, owner not re-asked; D1 — path-protection justification recorded in decisions.md before any test edit (unit 09 precedent, the crate lacks the records service).
+- **Next:** Legs chain via baton refresh + dispatch (leg 1 running); conductor resumes at leg reports. Close-out ladder after P16 + coherence review: push, PR `Closes #25`, receipt current, relay check PASS.
+
+## 2026-12-26T18:47:33Z — feat/13-suite-consolidacion-cobertura — narrative
+- **Commits:** 8 (`4423b3c2…e8bad603`)
+- **Files:** 6 files
+- **Summary:** Relay 13-suite-consolidacion-cobertura leg 1: implemented phase
+  P1 — RED-first `test/coverage-entry.test.ts` dynamically importing the four
+  published entrypoints (`./`, `./core`, `./pi`, `./pi-roam`), every module of
+  `src/core` (60), `src/pi` (2) and `src/pi-roam` (20), the lazy mid-convo set
+  (mid-convo-system, host-lazy, pi-ai-loader) and both widget doors, so the
+  coverage gate measures the real surface. RED proven (renamed pin: 9 pass /
+  1 fail), GREEN 10 pass / 14 expect(), `bun run check` 411 pass / no type
+  errors; SPEC Evidence rows + progress line + O1 verified; unit-doc validate
+  ok, phase-lint PASS 16/16; commit e8bad603; baton refreshed to Phase P2 and
+  leg 2 dispatched (session 01a2b3a0).
+- **Decisions:** D4 held — only the entry suite this leg; the bunfig coverage
+  block stays a separate P2 deliverable so the day-one gate at `lines=0.55`
+  cannot go red. Enumeration by directory read instead of a hard-coded module
+  list so a new module joins the measured surface without a test edit.
+  Obligation-row status must use the validator vocabulary
+  `planned|verified|n/a` (`done` was rejected by unit-doc validate).
+  Import-safety probes ran in a scratch test file first and were removed
+  before commit.
+- **Next:** Leg 2 (session 01a2b3a0) owns P2: `bunfig.toml` gains
+  `coverage = true` + `coverageThreshold = { lines = 0.55 }`; validator
+  `bun test` exit 0 twice with the coverage table over the measured 56.75%
+  baseline; then P3 (`test/helpers/`). After P16 the coherence-review leg
+  runs the close-out ladder (push, PR `Closes #25`, review-change receipt
+  current at head, relay check PASS) before `State: Complete`.
+
+## 2026-12-26T18:48:49Z — feat/13-suite-consolidacion-cobertura — narrative
+- **Commits:** 10 (`4423b3c2…4489be00`)
+- **Files:** 6 files
+- **Summary:** Conductor turn after dispatching relay leg 2: leg 2 probed the
+  coverage gate live and blocked — bun 1.5.1-canary.1's `coverageThreshold`
+  object form exits 1 whenever the `lines` key is present at any value (0.0
+  included) and enforces per file, so 23 files at 0.00% functions make every
+  threshold > 0 red; the 56.75%-aggregate day-one-green plan (D4) is
+  unachievable with bun's documented grammar. `bunfig.toml` left unchanged;
+  SPEC evidence row `AC1 gate probe (P2, BLOCKED)` + progress line written
+  by leg 2, now committed (4489be00) with the relay log/status carrying the
+  blocker and the three owner options.
+- **Next:** Owner picks the gate shape (relay log options a/b/c); then leg 3
+  finishes P2 (bunfig block per the chosen shape, `bun test` exit 0 with the
+  coverage table) and the ladder continues P3–P16 + the coherence-review
+  close-out leg.
+## 2026-12-26T21:20:30Z — feat/13-suite-consolidacion-cobertura — narrative
+- **Commits:** 24 (`4423b3c2…4ea7bc12`)
+- **Files:** 41 files
+- **Summary:** Relay 13-suite-consolidacion-cobertura leg 5 (P5 / AC4, commit ccb0f099): wave 2 — the four documentary vendor-sweeps left bun test into tools/doc-sweeps.ts (new, 20 rows carrying every retired assertion with its tolerances: core-vendor-marks, profile-identity-sweep textual rows, unit-12-closeout, manifest-contract textual pins); test/core-vendor-marks.test.ts and test/unit-12-closeout.test.ts removed, manifest-contract keeps 5 behavioral rows, profile.test.ts its 22, and pi-roam-vendor-freedom's seam row reads the script's SEAM_FILES. Suite 431→412 pass / 1889→1755 expect / 41→39 files, test lines 10,665→10,339; bun run check green four times (coverage-gate PASS at 38.76% lines / 51.43% functions vs the 0.38 floor), bun run tools/doc-sweeps.ts PASS, phase-lint PASS 16/16, O5 verified; baton refreshed to legs 5→6 and leg 6 dispatched. Note: after leg 5's dispatch the leg-6 session already advanced P6–P10 (commits through 4ea7bc12 P10 evidence) — this turn's own work is leg 5 only.
+- **Decisions:** Placed the documentary script in tools/ rather than scripts/ — scripts/ is the published build/release tooling, tools/ is repo-only documentary surface that never enters the npm tarball. The script is not wired into package.json or bun run check on purpose: the CI step (P14) and the close-out (P16) invoke it by path, so check stays the coverage verdict. Kept the four retired suites' peer-cross-references coherent (pi-roam-vendor-freedom reads the script instead of the deleted suite) so no dangling test-file reference remains. P5's changes touch no src/ code, so no changeset fragment is warranted.
+- **Next:** Leg 6 (session 01a2b3f0 at dispatch) owns P6 per the baton — wave 3 widget merge (six widget suites → two, DOM vs non-DOM, duration pair against P5's 39-file baseline) — but its session has already landed P6–P10 (commits 22922a07…4ea7bc12); remaining: P11 (engines+floor+snapshot), P12 (threshold move to 0.85/0.85 via DEFAULT_THRESHOLD in scripts/coverage-gate.ts), P13 (pre-push hook), P14 (tests.yml wiring doc-sweeps into CI), P15 (adoption checklist), P16 (coherence review + close-out ladder: push, PR 'Closes #25', review-change receipt current at head, relay check PASS) before State: Complete in .agentic-workflow/relays/13-suite-consolidacion-cobertura/status.md.
+
+## 2026-12-26T21:19:29Z — feat/13-suite-consolidacion-cobertura — narrative
+- **Commits:** 24 (`4423b3c2…4ea7bc12`)
+- **Files:** 41 files
+- **Summary:** Relay ladder advanced 10 phases in one stretch (this session
+  ran leg 3 = P3; legs 4–10 continued through the dispatched successors):
+  P3 shared fixture builders; P4 wave-1 merge (profile +
+  profile-identity-sweep + provider-parity); P5 wave-2 documentary sweeps to
+  `tools/doc-sweeps.ts`; P6 wave-3 widget merge 6→2; P7–P8 dummy-provider
+  package (fixtures + composed e2e + the failure taxonomy) over an injected
+  fetch; P9–P10 behavioral micro-tests for the hollow modules (admission,
+  policy, stream-idle-guard, context-ceiling-guard, cold-jump-retry,
+  feedback-flow, api-key, approvals, operations). Suite grew 419 → 640 pass
+  with coverage lifting from 38.74% lines / 51.43% functions to 60.47% /
+  70.60% against the 0.38 floor; SPEC O1–O8 all verified, evidence rows
+  through P10 written.
+- **Decisions:** P3 helpers stay vendor-free with the dummyProfile quartet
+  coupling pinned by contract test; P5 places the documentary script in
+  `tools/` (repo-only surface, not in the npm tarball) and deliberately
+  unwired from `package.json` (P14's CI and the close-out call it by path);
+  P7's `withDummyProvider().dispose()` restores profile + catalog adapter —
+  a suite that builds a provider must dispose it; P9/P10 suites declare their
+  chain paths and error taxonomy in-suite. Status.md carries the measured
+  facts (idle-guard timer semantics, admission 429 taxonomy) for P11+ legs.
+- **Next:** Leg 11 (P11 per the phase list): `engines.node >= 22.19.0`,
+  README pi-roam ≥26.15.1 floor line, public-surface snapshot JSON + its
+  re-deriving test, changeset fragment. Then P12 (threshold → 0.85/0.85 via
+  `DEFAULT_THRESHOLD` in `scripts/coverage-gate.ts`), P13–P15 (hook, CI,
+  checklist), and the leg-17 coherence-review close-out ladder (push, PR
+  `Closes #25`, review-change receipt, relay check PASS).
+
+## 2026-12-26T21:24:00Z — feat/13-suite-consolidacion-cobertura — narrative
+- **Summary:** Session-close bookkeeping turn for the log-session invocation of
+  2026-12-26T21:19:26Z: the narrative entry for this session (relay legs 2–10
+  of unit 13, P1–P10 delivered, O1–O8 verified) was rendered and committed as
+  be1e3bb7 before close ran, so close's append guard saw no new append — this
+  marker line re-satisfies it. No code or unit work in this turn; the relay
+  ladder is already at legs 10 → 11 (phase P11) with leg 11 dispatched.
+- **Next:** Continue in the leg-11 session (P11: engines + README floor +
+  public-surface snapshot + changeset), then P12–P16 as recorded in the
+  baton and in be1e3bb7's entry.
+
+## 2026-12-26T21:21:40Z — feat/13-suite-consolidacion-cobertura — manual
+- **Commits:** 26 (`4423b3c2…be1e3bb7`)
+- **Files:** 41 files
+- **Summary:** Relay 13-suite-consolidacion-cobertura advanced through P6 and P10 in this session span. Leg 6 (executed here) = P6 wave 3: the six widget suites merged into two (test/widget-detection.test.ts, 35 tests — registry + walk + loaders, plain .ts, DOM-free; test/widget-renderers.test.tsx, 24 tests — theme, renderers, prompt section, AnswerFoot slot, /v1/testing/page page tests, the only widget file importing the page register); 59 tests / 328 expect() unchanged; duration pair against P5 recorded (page register dominates, ±1 s host noise); commit f993b670. Legs 7–10 (dispatched successors) landed P7+P8 (test/dummy-provider e2e + failure taxonomy over an injected fetch, commits up to f1a9af23) and P9+P10 (nine behavioral micro-test suites over the hollow modules, f0802972 + 4ea7bc12). Gate at latest HEAD: bun run check exit 0 — 640 pass / 0 fail, coverage-gate PASS, doc-sweeps PASS, no type errors in 228 files.
+- **Decisions:** DOM isolation for the widget merge (P6): the page register @earendil-works/pi-roam/v1/testing/page is imported only by the .tsx file so DOM and non-DOM halves stay split, per AC5. Reorganization-only discipline held in both successor waves: assertion counts reconciled per merge (P7–P10), no guarantee deleted. The P5 documentary sweep (tools/doc-sweeps.ts) is still the keeper of the textual guarantees — re-run it, not bun test, after any changeset/README/peer-range touch; verified green at HEAD.
+- **Next:** Leg 11 (P11) is queued in the relay baton: engines.node >=22.19.0, README pi-roam floor >=26.15.1, public-surface snapshot JSON + re-deriving test, changeset fragment. Remaining ladder: P11 → P16 then the coherence-review leg and the close-out (push, PR Closes #25, /review-change receipt at head, relay check PASS).
+
+## 2026-12-26T21:19:31Z — feat/13-suite-consolidacion-cobertura — narrative (conductor, session 01a2b3e1)
+- **Commits:** 24 (`4423b3c2…4ea7bc12`)
+- **Files:** 41 files
+- **Summary:** Conductor/log turn over relay legs 4–10 of unit 13 (closes #25).
+  This session dispatched leg 4, which landed P4 wave 1: the profile +
+  profile-identity-sweep + provider-parity suites merged into
+  `test/profile.test.ts` (22 tests / 37 expect() reconciled, duration pair
+  2.61–3.23 s → 2.95–3.31 s, no regression — commit 049a40f2). Legs 5–10 then
+  continued through dispatched successors: P5 sweeps → `tools/doc-sweeps.ts`
+  (ccb0f099), P6 widget merge 6→2 (f993b670), P7–P8 `test/dummy-provider/`
+  (a6886cd1, d92b5e3c), P9–P10 micro-tests; coverage moved 38.74% lines /
+  51.43% functions → 60.47% / 70.60% against the 0.38 floor, O1–O8 verified.
+  An over-eager duplicate narrative from this invocation was trimmed from
+  `docs/LOGS.md` (append-only discipline: the richer 21:19:29 entry stands).
+- **Decisions:** P4 kept the profile fixtures literal rather than
+  `dummyProfile()` — they pin provider env semantics byte-for-byte, so the
+  helper would change what is asserted (AC2's "consumed, not duplicated"
+  applies to the later dummy suites, which do build on `test/helpers/`).
+- **Next:** Leg 11 is already in flight (session 01a2b3e5; its
+  `test/public-surface.test.ts` is appearing as untracked work) — P11:
+  `engines.node >= 22.19.0`, README pi-roam ≥26.15.1 floor, public-surface
+  snapshot + re-deriving test, changeset fragment. Then P12 (threshold →
+  0.85/0.85 via `DEFAULT_THRESHOLD` in `scripts/coverage-gate.ts`), P13–P15,
+  and the coherence-review close-out ladder (push, PR `Closes #25`, receipt,
+  relay check PASS).
+
+## 2026-12-26T21:22:46Z — feat/13-suite-consolidacion-cobertura — manual
+- **Commits:** 28 (`4423b3c2…6d76bd4d`)
+- **Files:** 41 files
+- **Summary:** Conductor/log turn over relay legs 4-10 of unit 13 (closes #25): dispatched leg 4 (P4 wave-1 profile suite merge, commit 049a40f2), legs 5-10 continued via dispatched successors through P10; coverage 38.74/51.43 -> 60.47/70.60 vs the 0.38 floor, O1-O8 verified.
+- **Decisions:** P4 kept the profile fixtures literal rather than dummyProfile(): they pin provider env semantics byte-for-byte, so the helper would change what is asserted. Appended-only discipline kept on docs/LOGS.md (one duplicate narrative trimmed).
+- **Next:** Leg 11 in flight (session 01a2b3e5) - P11: engines.node >=22.19.0, README pi-roam >=26.15.1 floor, public-surface snapshot + re-deriving test, changeset fragment; then P12 threshold 0.85/0.85 via DEFAULT_THRESHOLD, P13-P15, and the coherence-review close-out ladder.
+
+## 2026-12-26T21:54:54Z — feat/13-suite-consolidacion-cobertura — manual
+- **Commits:** 31 (`4423b3c2…eba8e19c`)
+- **Files:** 45 files
+- **Summary:** Relay 13-suite-consolidacion-cobertura leg 8: implemented phase P8 — the dummy-provider failure taxonomy (AC6, obligation O7 → verified). test/dummy-provider/failure.test.ts (11 tests / 63 expect) pins generic 400 → admission+policy (signal-free profile, no overflow rewrite; 429 quota-vs-throttle classifier; enforce-mode admission_wait_exceeded refusal), hung SSE stream → stream-idle-guard + idle-watchdog abort, oversize payload → request-size guard with zero fetch calls + spill, and cold-jump-retry exhaustion/recovery. Package seams: runStream() with continueOnError, non-2xx/throws mapped onto the stream's terminal error message, maxRequestBytes/spillDir/idleTimeoutMs injectables, typed dummyErrorAssistant/dummyOkAssistant builders.
+- **Decisions:** runStream() rejects a terminal error unless continueOnError — a refusal (admission wait, size limit) must read as a thrown error the way the real chain surfaces it; the fixture payload now carries the request transcript so the size guard measures real bytes; spill tests use throwawayAgentDir() (AC2 helper), never a repo .dummy/ dir. RED-first held (6 fail / 4 pass on the absent runStream seam); a neutralised non-2xx branch flipped 2 rows, so the suite is load-bearing.
+- **Next:** Leg 9 dispatched (session 01a2b410, P9 — micro-tests part 1: admission, policy, stream-idle-guard behavioral, context-ceiling-guard per SPEC P9); conductor awaits its report. Commit cadence stays one commit pair per phase.
+
+## 2026-12-26T21:54:52Z — feat/13-suite-consolidacion-cobertura — manual
+- **Commits:** 31 (`4423b3c2…eba8e19c`)
+- **Files:** 45 files
+- **Summary:** Conductor/log turn over relay leg 7 of unit 13 (closes #25). This session ran leg 7 = P7: test/dummy-provider/ landed the dummy provider package (fixtures.ts + index.ts + e2e.test.ts, 588 lines) - createDummyProfile off the P3 builder, createDummyFetch recording every call, makeDummySseStream, withDummyProvider composing the real composeDefenseChain + createIdleWatchdog with injectable sinks/clock/fetch. RED-first e2e (0/1 fail on the absent module), GREEN 10 pass / 30 expect; the chain records attempt+response HTTP rows, the admission post shadow row, and global fetch still hits the preload guard. Follow-on legs continued: P8-P10 micro-tests, P11 release surface (engines, pi-roam floor, public-surface snapshot - ec736a41, eba8e19c); O1-O8 verified, coverage well past the 0.38 floor.
+- **Decisions:** P7's fixture api does what pi-ai's own does (onPayload hooks then the injected fetch) and answers with a real createAssistantMessageEventStream - the earlier plain async-generator stub died on the reasoning-only guard's stream.result() contract. withDummyProvider owns the profile lifecycle (activateProfile on build, deactivateProfile on dispose) and installs/restores the dummy catalog adapter; a suite that builds a provider must dispose it. O6 was left 'planned' by leg 6 despite P6 landing; fixed to 'verified' this leg. Packet files stay under .git/info/exclude by design.
+- **Next:** Leg 11 (session 01a2b3e5) landed P11 (engines.node >=22.19.0, README pi-roam >=26.15.1 floor, public-surface snapshot, changeset). Untracked micro-test files for P9-P10 phases are appearing as in-flight work. Remaining: P12 threshold 0.85/0.85 via DEFAULT_THRESHOLD in scripts/coverage-gate.ts, P13 pre-push hook, P14 tests.yml, P15 adoption checklist, P16 coherence review + close-out ladder (push, PR 'Closes #25', receipt current at head, relay check PASS).
+
+## 2026-12-26T21:57:25Z — feat/13-suite-consolidacion-cobertura — auto
+- **Commits:** 33 (`4423b3c2…dc893064`)
+- **Files:** 45 files
+- **Summary:** Relay 13-suite-consolidacion-cobertura leg 11 (P11, closes #25): the release surface is pinned. package.json declares engines.node >=22.19.0; the README Consuming section carries the ./pi-roam >=26.15.1 floor next to the Node floor; test/public-surface.test.ts re-derives the sorted export names of the four published entrypoints (./ 407, ./core 407, ./pi 20, ./pi-roam 71) against the committed test/public-surface.snapshot.json and pins that ./ re-exports the whole ./core namespace. RED first (snapshot absent: 1 pass / 3 fail), GREEN after PI_CORE_UPDATE_SNAPSHOT=1; a planted ghostExport row flipped the compare row (reverted). Changeset .changesets/2026-12-26-feature-release-surface-pins.md (feature, issue 25). bun run check exit 0 — 644 pass / 2501 expect() / 47 files, coverage-gate PASS (60.47% lines / 70.60% functions vs the 0.38 floor), doc-sweeps PASS, phase-lint 16/16, unit-doc validate ok. O9 → verified.
+- **Decisions:** The snapshot update switch is the env knob PI_CORE_UPDATE_SNAPSHOT=1, not a test-runner flag — bun strips its own argv and the test file sees only its path, so a flag cannot reach it. Snapshot stays flat per-namespace name lists on purpose: unit 15's api-delta diffs it without parsing semantics. O8's status was normalized to a bare 'verified' (the validator only accepts planned|verified|n/a); its phase detail lives in the AC7 evidence rows.
+- **Next:** Leg 12 dispatched (session 01a2b440-f455) — P12 threshold 0.85/0.85 via DEFAULT_THRESHOLD in scripts/coverage-gate.ts, with the honest measurements: test-code share is 16,174/27,810 = 58.2% against the ≤25% hard cap and the suite runs ~65 s with coverage vs the <5 s target, both to be recorded as AC9 evidence/gaps, not written green. Then P13 hook, P14 tests.yml, P15 checklist, P16 coherence review + close-out ladder.
+
+## 2026-12-26T21:58:01Z — feat/13-suite-consolidacion-cobertura — narrative
+- **Commits:** 34 (`4423b3c2…7b55630f`)
+- **Files:** 45 files
+- **Summary:** Relay 13-suite-consolidacion-cobertura leg 10 (this session's slice): implemented phase P10 — micro-tests part 2, completing AC7/O8. Five behavioral suites landed: test/cold-jump-retry.test.ts (12/37), test/feedback-flow.test.ts (23/97), test/api-key.test.ts (17/35), test/approvals.test.ts (10/32), test/operations.test.ts (24/86) = 86 pass / 287 expect. Module coverage after the leg: cold-jump-retry 96.9%, feedback-flow 95.0%, api-key 96.2%, approvals 100%, operations 94.0%; project gate 60.47% lines / 70.60% functions vs the 0.38 floor. Suite 554 -> 640 pass, 41 -> 46 files, test lines 13,730 -> 16,084. Three load-bearing probes run and reverted. Commits f0802972 (suites) + 4ea7bc12 (evidence rows, O8 -> verified). Leg 11 dispatched (P11 release surface).
+- **Decisions:** The operations suite drives the real ProviderGpuCli through a fake GpuExec that answers --version, so an ENOENT on the status path only throws when nothing else answered (cliError otherwise). Recorded measured facts: sendFeedback's baseUrl option bypasses the URL validator (env path owns validation); quoteGpu's kind-mismatch guard fires only for non-inference kinds; feedbackRateLimit keeps its burst wait while a long window is also exhausted. api-key's auth.json gate is driven through a real PI_CODING_AGENT_DIR, not a mock.
+- **Next:** Leg 11 in flight (P11: engines.node >=22.19.0, README pi-roam >=26.15.1 floor, public-surface snapshot + re-deriving test, changeset fragment). Remaining after it: P12 threshold 0.85/0.85 via DEFAULT_THRESHOLD in scripts/coverage-gate.ts, P13 pre-push hook, P14 tests.yml, P15 adoption checklist, P16 coherence review + close-out ladder (push, PR 'Closes #25', receipt current at head, relay check PASS).
+
+## 2026-12-26T21:58:13Z — feat/13-suite-consolidacion-cobertura — narrative
+
+- **Commits:** 35 (`4423b3c2…803a20af`)
+- **Files:** 45 files
+- **Summary:** Relay 13-suite-consolidacion-cobertura leg 9 executed phase P9 of issue #25: four behavioral micro-test suites for the hollow modules, each header declaring its chain paths + error taxonomy — `test/admission.test.ts` (21 tests / 71 expect), `test/policy.test.ts` (70/212), `test/stream-idle-guard-behavioral.test.ts` (14/38), `test/context-ceiling-guard.test.ts` (16/52) = 121 pass / 373 expect. Module coverage after the leg: admission 86.6% lines, policy 86.8%, context-ceiling-guard 93.0%, stream-idle-guard 80.0%. Suite totals 433 → 554 pass / 1833 → 2206 expect() / 37 → 41 files; test lines 11,174 → 13,730; coverage-gate PASS at lines 51.18% / functions 61.42% vs the 0.38 floor.
+- **Decisions:** Two measured facts pinned in the suite and baton: the stream idle guard's abort listener settles only its own timer — a caller abort does NOT reject a read already parked on a silent source and the delegate never receives the signal (recorded as the measured boundary, not a claim of recovery); and a sub-1 positive compact threshold (0.9, option or env) yields 0 (disabled/zero ceiling) because the `<= 0` check precedes truncation. The guard suites swap `globalThis.setTimeout` for a tracking wrapper and disarm pending timers before `deactivateProfile()` — a timer firing after deactivation throws `streamIdleAbortMessage()` into whichever test runs next. Load-bearing probes reverted: a planted `terminal: false` in the dedicated-chat table flipped 1 policy row; a neutralised shadow `would_wait` branch flipped 1 admission row. Fixtures come from `test/helpers` (AC2) and the dummy-provider recording sink; no suite re-declares a shared fixture.
+- **Next:** Leg 10 dispatched (session 01a2b422) and later legs landed further phases (commits through 803a20af, P11 evidence rows at eba8e19c). Remaining against the finish line: P12 threshold 0.85/0.85 via `DEFAULT_THRESHOLD` in `scripts/coverage-gate.ts`, P13 pre-push hook, P14 tests.yml, P15 adoption checklist, P16 coherence review + close-out ladder (push, PR `Closes #25`, `/review-change` receipt current at head, `relay check` PASS).
+## 2026-12-26T21:59:08Z — feat/13-suite-consolidacion-cobertura — manual
+- **Commits:** 36 (`4423b3c2…b98c7ab4`)
+- **Files:** 45 files
+- **Summary:** Relay 13-suite-consolidacion-cobertura leg 10's log-session close (this turn): P10 landed earlier in the session (five behavioral suites, AC7/O8 verified, coverage 60.47/70.60 vs the 0.38 floor, commits f0802972 + 4ea7bc12); legs 11-12 have since advanced P11 (release surface: engines, pi-roam floor, public-surface snapshot) and dispatched P12 (threshold 0.85/0.85 with the honest 58.2% test-code share / ~65 s suite measurements recorded as AC9 gaps).
+- **Decisions:** P12's honest measurements were ordered written as AC9 evidence/gaps, not written green — the unit's AC9 targets (≤25% test-code, <5 s suite) remain open until the consolidation waves deliver them.
+- **Next:** Leg 12 in flight (session 01a2b440) — P12 threshold 0.85/0.85 via DEFAULT_THRESHOLD. Then P13 pre-push hook, P14 tests.yml, P15 adoption checklist, P16 coherence review + close-out ladder (push, PR 'Closes #25', receipt current at head, relay check PASS).
+
+## 2026-12-26T23:22:27Z — feat/13-suite-consolidacion-cobertura — manual
+- **Commits:** 44 (`4423b3c2…6616045c`)
+- **Files:** 62 files
+- **Summary:** Relay 13-suite-consolidacion-cobertura leg 15: phase P15 landed docs-only (commit 6616045c) — the adoption checklist (`## Adoption checklist (owner's manual step)`) landed in the unit doc and the README two-speed section states the required-check dependency beside the hook note; the baton and relay log were refreshed and leg 16 dispatched for the coherence review + close-out ladder. Suite totals unchanged from P14: 880 pass / 0 fail, 3,273 expect(), 61 files, coverage-gate PASS at lines 85.11% / functions 85.81% vs the 0.85 gate, no type errors in 244 files, doc-sweeps PASS (20 rows).
+- **Decisions:** The adoption checklist records the owner's forge-side branch-protection step (require the `Full gate` job of `.github/workflows/tests.yml` on `main`) as a manual act — documented and evidenced here, never executed from this repository (issue #25 rule 13, non-goal). The `Full gate` job name the rule selects is already pinned by `test/tests-workflow.test.ts`, so the checklist is checkable rather than prose. P15 was docs-only: no test lines added, no new suite, so the single commit pairs the README note with the unit doc's checklist + evidence rows + progress line. O12 stays `planned` (validator vocabulary is a bare word); its close-out-ladder half is P16, and the two AC9 gaps (test-code share 79.1%, suite duration) plus the AC10 hook-duration gap stay recorded as honest gaps, not written green.
+- **Next:** Leg 16 dispatched (session 01a2b49e) owns P16: the coherence review (fresh-context) + close-out ladder — push the branch, open the PR with `Closes #25` and the unit doc as verification record, `/review-change` receipt current at the head, record `Review:` on one line, `relay check` PASS, then `State: Complete` in .agentic-workflow/relays/13-suite-consolidacion-cobertura/status.md. Remaining recorded gaps for the review leg: AC9 test-code share 79.1% (hard cap 25%), AC9 suite duration, AC10 hook duration — all documented GAP rows, not blockers to the ladder.
+## 2026-12-26T23:18:55Z — feat/13-suite-consolidacion-cobertura — auto
+- **Commits:** 44 (`4423b3c2…6616045c`)
+- **Files:** 62 files
+- **Summary:** Relay 13-suite-consolidacion-cobertura leg 13 executed phase P13 of issue #25: the opt-in blocking `pre-push` hook — `scripts/setup-hooks.ts` owns the whole selective gate in ONE implementation (merge-base against `main`/`origin/main`, affected tests via `bun test --changed`, typecheck gate), the installed `.git/hooks/pre-push` is a marker-carrying shim that execs it, `bun run setup:hooks` installs (0755, idempotent) / `--check` reports, a foreign hook is never overwritten, outside a repo exits 2, a missing base branch refuses instead of silently running the full suite; RED-first contract suite `test/setup-hooks.test.ts` (16 pass / 43 expect) over scratch git repos; `package.json` gains `setup:hooks` and the README documents the hook. `bun run check` exit 0 — 869 pass / 0 fail, 3,233 expect(), 60 files, coverage-gate PASS (lines 85.18% / functions 85.81% vs 85.00%). Commits 481656b1 (hook + suite) + de8bfc7f (evidence rows). Baton refreshed (legs 13 → 14, phase P14), relay check PASS (fingerprint 249e5c3f…), leg 14 dispatched (session 01a2b492) as the final operational action.
+- **Decisions:** The hook carries no gate logic of its own — the shell shim execs `scripts/setup-hooks.ts run`, so a copy of the rules cannot drift from the contract suite. The typecheck gate inside the hook runs the local `tsc` (~6–7 s) when installed instead of `bun check` (~36 s on this tree), falling back to the package script otherwise — both answer the same checker contract. Measured facts: `bun run test -- --changed=<ref>` passes the flag to the script, not to bun (the hook spawns `bun test` directly); bun's `--changed` counts untracked files and exits 1 when the file set holds no test file (the selector filters to test files first); a tsconfig with no inputs (TS18003) is not a type error. The AC10 hook duration clause is recorded as a GAP, not written green: 33.05/34.73/33.88 s vs the <10 s clean-clone target — `bun test --changed` selects 33 of 60 files on this branch (41 changed test files) plus 6–7 s of `tsc`; an untouched clone is 0 files / 0 tests in well under a second. SPEC.md is pre-existing unformatted and was NOT reformatted (the `bun fmt` reformat of pre-existing content was reverted).
+- **Next:** Leg 14 (session 01a2b492) has since landed P14 (`tests.yml` on-demand full gate, commits b0448f5c + b127405b) and P15 (adoption checklist + README required-check note, 6616045c) — the branch HEAD is now 6616045c. Remaining against the finish line: P16 — the coherence-review leg (fresh context) and the close-out ladder (push the branch, open the PR with `Closes #25` and the unit doc as verification record, `/review-change` receipt current at head, `relay check` PASS) before `State: Complete` in the relay baton.
+
+## 2026-12-26T23:22:41Z — feat/13-suite-consolidacion-cobertura — manual
+- **Commits:** 44 (`4423b3c2…6616045c`)
+- **Files:** 62 files
+- **Summary:** Relay 13-suite-consolidacion-cobertura leg 14 (P14): the on-demand full gate landed — .github/workflows/tests.yml, the CI half of the two-speed policy. It runs the whole gate (bun install --frozen-lockfile → bun run check → bun run tools/doc-sweeps.ts) only when asked: pull_request types [labeled] alone with the job guard asserting equality on the applied label ci:full (no contains()), or workflow_dispatch with a required pr string input — no push trigger at all, so an ordinary push/PR costs zero minutes. Per-PR concurrency with cancel-in-progress: true; the file documents its own refresh path (remove/re-add the label, re-run, re-dispatch) and the new-push behavior. RED-first contract suite test/tests-workflow.test.ts (11 pass / 40 expect) parses the yaml with Bun.YAML.parse and asserts the parsed tree; probes reverted (a planted push: trigger and a loosened contains() guard each flipped 1 row). README two-speed section gained the CI paragraph; changeset 2026-12-26-feature-on-demand-tests-gate.md (feature, issue 25). bun run check exit 0 — 880 pass / 0 fail, 3,273 expect(), 61 files, coverage-gate PASS (lines 85.11%, functions 85.81% vs the 0.85 gate), doc-sweeps PASS (20 rows), unit-doc validate ok, phase-lint PASS, relay check PASS. Commits b0448f5c (workflow + suite + README + fragment) + b127405b (evidence rows + progress line).
+- **Decisions:** The activation path is equality on github.event.label.name == 'ci:full' with github.event.action == 'labeled', never contains() — a loose match would fire the gate on any label containing the string. There is no push trigger and no synchronize type by design: the gate must cost zero minutes until a human asks, which is the two-speed owner decision (test-perf-plan-decisions rev 5). The contract suite asserts the parsed YAML tree (Bun.YAML.parse, available on bun 1.5.1), not the file text — the text is read only for the documentation row; that keeps the contract readable by the parser's shape. The progress line was appended inside the ## Progress log section (not at the file end) after an append misplaced it — SPEC.md targeted edits only, bun fmt never touches it.
+- **Next:** Leg 15 (P15 adoption checklist) has landed (6616045c) and leg 16 is in flight — the coherence review + close-out ladder: push the branch, PR 'Closes #25' with the unit doc as verification record, /review-change receipt current at head, relay check PASS before State: Complete. Remaining recorded gaps: AC9 test-code share 74.3% (cap 25%) and suite duration 19.68–26.90 s (target <5 s), AC10 hook duration 33 s (target <10 s) — all recorded as honest GAPs in the unit doc, not written green.
+## 2026-12-26T23:23:33Z — feat/13-suite-consolidacion-cobertura — manual
+- **Commits:** 45 (`4423b3c2…ebeb94cd`)
+- **Files:** 62 files
+- **Summary:** Relay 13-suite-consolidacion-cobertura leg 12 executed phase P12 of issue #25: the coverage gate landed at 0.85/0.85. DEFAULT_THRESHOLD in scripts/coverage-gate.ts moved 0.38 -> 0.85 and test/coverage-gate.test.ts was repinned to the 0.85 default (8 pass). The gate had been failing at 60.47% lines / 70.60% functions; the gap was closed with twelve new behavioral suites over the biggest uncovered modules (debug-report 44 tests, fetch-models 24, gpu-tools 10, usage 19, gpu-command 11, shell-guard 11, platform-features 20, images-api 10, gpu-cli 16, debug-command 9, sanitizer 21, pi-ai-loader 14) — module coverage now 80-97% lines. bun run check exit 0: 853 pass / 0 fail, 3,190 expect(), 59 files, coverage-gate PASS (lines 85.41% 12,699/14,868, functions 85.87% 1,051/1,224 vs the 85.00% gate), no type errors in 241 files. Leg 13 dispatched at the end of the turn.
+- **Decisions:** The two AC9 clauses that the coverage lift made impossible are recorded as honest GAPS in the unit doc, not written green: test-code share 74.3% (20,654 / 27,810 lines) against the 25% hard cap — already 34.4% at baseline, so the cap was breached before P12, and 85% coverage of 14,868 src lines needs more test lines than the cap permits (the two clauses pull in opposite directions; the unit doc allows exceeding only with documented justification); suite duration 19.68-26.90 s vs the <5 s target (baseline 17.16 s). The repinned coverage-gate.test.ts follows the final gate because the contract moves with the decision, its mechanism assertions unchanged. The twelve suites drive the real modules through their injectable seams (GpuExec, fetchImpl, now, throwaway agent dir) rather than mocking the module, and each header declares its chain paths + error taxonomy. Per-leg cadence kept: one commit per phase (suite, then evidence rows), packet baton + log refreshed before dispatch.
+- **Next:** Leg 13 was dispatched (pi-web session 01a2b471) and has since landed P13 (opt-in blocking pre-push hook), P14 (tests.yml full gate on ci:full label / dispatch) and P15 (adoption checklist) on the same branch — commits 481656b1..6616045c. Remaining against the finish line: P16 (close-out ladder: push, PR with 'Closes #25', /review-change receipt current at head, relay check PASS), then the separate coherence-review leg. Resume cold from .agentic-workflow/relays/13-suite-consolidacion-cobertura/status.md (baton) and the unit doc's ## Progress log.
+## 2026-12-26T23:27:13Z — feat/13-suite-consolidacion-cobertura — manual
+- **Commits:** 46 (`4423b3c2…481bf053`)
+- **Files:** 62 files
+- **Summary:** Correction to the leg-13 auto entry above (2026-12-26T23:18:55Z): its "branch HEAD is now 6616045c" is stale — the branch moved to 481bf053 while legs 14–16 landed P14 (tests.yml), P15 (adoption checklist) and their own log entries. The leg-13 entry itself is accurate as written (P13 pre-push hook, commits 481656b1 + de8bfc7f, gate green at 869 pass) and was committed by leg 14's own `session-close` (da435d3c), which swept the concurrent append in — that is why the leg-13 close refused with "nothing was appended": by the time it ran, HEAD already held the entry.
+- **Decisions:** The correction is an append, never an edit (the log is append-only; a stale entry is corrected by a new one). The leg-13 entry's substance stands; only its HEAD reference moved.
+- **Next:** P16 — the coherence-review leg (fresh context) and the close-out ladder: push the branch, open the PR with `Closes #25` and the unit doc as verification record, `/review-change` receipt current at head, record `Review:` on one line, `relay check` PASS, then `State: Complete` in .agentic-workflow/relays/13-suite-consolidacion-cobertura/status.md. Recorded gaps for the review leg: AC9 test-code share 74.3% (cap 25%), AC9 suite duration, AC10 hook duration 33 s (target <10 s) — all honest GAP rows, not ladder blockers.
+
+## 2026-12-26T23:52:59Z — feat/13-suite-consolidacion-cobertura — manual
+- **Commits:** 49 (`4423b3c2…b7fbed81`)
+- **Files:** 62 files
+- **Summary:** Relay 13-suite-consolidacion-cobertura leg 16: the P16 coherence review ran (attempt 1 of 3) and returned REVIEW-FAIL at reviewed head 032e4d33 — 11 confirmed fix-now findings (F1 BLOCKER: the pre-push hook runs bun test --changed under bunfig coverage=true, violating AC10's never-coverage; F2 CRITICAL: bun run setup:hooks throws ENOTDIR in a linked worktree/submodule; F3-F11 WARNING: wrong stream-idle-guard measured fact in the SPEC, AC5 evidence rows absent, the Full gate job-name pin claim false, 0.85 threshold and hook localTsc branch unpinned/untested, /tmp leaks in three suites, four dead exports, evidence counts contradicting re-runs, setup-hooks.test.ts 9s hotspot) + 5 non-blocking report-notes. The unit doc ## Review (R1 table, V1, G1) and decisions.md D7 hold the record; commit b7fbed81.
+- **Next:** Leg 17 (already dispatched): fold F1-F11 via /fold-findings (gate-receipt run as producer), then review attempt 2 (fresh context, max 3), then the close-out ladder (push, PR Closes #25, receipt current at head, relay check PASS, State Complete). AC9/AC10 gaps stay recorded as gaps, never green.
+## 2026-12-26T23:53:04Z — feat/13-suite-consolidacion-cobertura — manual
+- **Commits:** 49 (`4423b3c2…b7fbed81`)
+- **Files:** 62 files
+- **Summary:** Issue #26 worktree setup: fetched origin and created a git worktree at .git/worktrees/feat-26-perf-chain-twin-build on a new local branch feat/26-perf-chain-twin-build tracking origin/feat/26-perf-chain-twin-build, based on the remote HEAD 9418f45a (issue #26 L1-L5 + unit-14 docs). Main checkout untouched on feat/13-suite-consolidacion-cobertura.
+- **Next:** Work on issue #26 inside .git/worktrees/feat-26-perf-chain-twin-build (cd there; bun install first if needed). The main worktree still holds uncommitted changes for the #25 relay — do not mix the two.
+
+## 2026-12-27T00:23:59Z — feat/13-suite-consolidacion-cobertura — manual
+- **Commits:** 54 (`4423b3c2…1526601d`)
+- **Files:** 62 files
+- **Summary:** Leg 19 of relay 13-suite-consolidacion-cobertura ran the close-out ladder and closed the relay: pushed feat/13-suite-consolidacion-cobertura (53 commits over origin/main), opened PR #30 with Closes #25 and the unit doc as verification record, committed the leg-19 docs record (O12 verified, close-out paragraph), re-emitted the /review-change receipt at the final head 1526601d (the first emit staled when the docs commit moved the head — scope digest covers bookkeeping paths), recorded 'Review: receipt current at 1526601d · pr https://github.com/gtrabanco/pi-provider-core/pull/30' in the baton, and flipped State: Complete with relay check, relay closeout and relay obligations (12/12) all PASS. Gate re-verified at the head: bun run check exit 0 (885 pass, coverage 85.30/85.94 vs 0.85 gate); review history attempt 1 FAIL (F1-F11) -> correction -> attempt 2 PASS (2 of 3 used).
+- **Decisions:** Receipt emitted AFTER the last branch-delta commit: the leg-19 docs commit staled the first receipt (digest 2786e2d5 vs 765c0ed2), so the ladder's working order is docs commit -> push -> emit -> verify -> Review: line -> relay check -> State: Complete; the three AC gaps (AC9 test-code share 79.1%, AC9 suite duration, AC10 hook duration) stay recorded as measured GAPS, never written green, per the unit doc's honesty rule.
+- **Next:** No relay work remains: /audit-pr https://github.com/gtrabanco/pi-provider-core/pull/30 is the workflow's next step, then the owner merges PR #30 (issue #25 closes automatically) and bun run release consumes the changeset fragments.
+
+## 2026-12-27T00:24:44Z — feat/13-suite-consolidacion-cobertura — manual
+- **Commits:** 55 (`4423b3c2…b0a24155`)
+- **Files:** 62 files
+- **Summary:** Relay 13-suite-consolidacion-cobertura session (legs 17–19, issue #25): leg 17 folded review attempt 1's F1–F11 in one commit (8ba9770d) + record 02cf2087 — the selective pre-push run is coverage-off via a throwaway bunfig (preloads kept, `coverage = false`, passed as `bun --config`; a committed copy was rejected because `--config` resolves relative preloads against the config file's own dir), the hooks dir resolves through `git rev-parse --git-path hooks` (linked-worktree ENOTDIR fixed), the AC5 evidence rows landed (duration pair recorded honestly as NOT met), the 0.85 default boundary pinned (84/86 fixture), the localTsc branch exercised by a stub tsc, scratch temp dirs cleaned, four dead exports deleted, evidence counts re-measured, the hook suite down to 2.7–3.0 s via one shared scratch repo. Leg 18 then ran review attempt 2 (REVIEW-PASS, N1 folded) and leg 19 the close-out ladder: push, PR #30 (`Closes #25`), receipt current at the final head, State: Complete — full record in the leg-18/19 entries above.
+- **Decisions:** The coverage-off config is written beside the project root per run, not committed, because bun resolves a `--config` file's relative `preload` entries against the config file's directory (probe: a tmp copy failed with `preload not found: ./test/network-guard.ts`); the gate receipt stays degraded (no `scripts/local-gate.ts` handshake in this repo) and is recorded, never fabricated.
+- **Next:** No relay work remains — State: Complete at PR https://github.com/gtrabanco/pi-provider-core/pull/30; the owner merges PR #30 (issue #25 closes automatically) and runs `bun run release`.
+
+## 2026-12-27T00:25:11Z — feat/13-suite-consolidacion-cobertura — manual
+- **Commits:** 56 (`4423b3c2…d6e1132a`)
+- **Files:** 62 files
+- **Summary:** Relay 13-suite leg 18 — review attempt 2 (fresh context) at 02cf2087: re-verified attempt-1 findings F1-F11 against the bytes (all closed; receipts R2/V2/G2/P2 in the unit doc), folded one new non-blocking row N1 (the hook's throwaway coverage-off bunfig moved from the un-gitignored repo root to coverage/), and recorded REVIEW-PASS (attempt 2 of max 3, decisions D9, commit 6f0557b9) plus a progress-log line; the baton was refreshed to 18→19 with all checks green (bun run check exit 0, 885 pass, coverage 85.30/85.94 vs 0.85 gate; doc-sweeps, unit-doc validate, phase-lint, relay check PASS) and leg 19 was dispatched for the close-out ladder — leg 19 has since completed the relay: PR #30 open (not merged) with Closes #25 and State: Complete in the baton.
+- **Decisions:** Attempt 2 verified F1-F11 by re-running the cited commands at the head rather than trusting the leg-17 narrative; N1 was folded in the same leg because a crashed hookBunfig cleanup would leave an untracked file at the top of the tree (coverage/ is gitignored, so the leftover is invisible); review budget used is 2 of 3 and the three measured gaps (AC9 test-code share 79.1%, AC9 suite duration, AC10 hook duration) stay recorded as gaps, never green.
+- **Next:** No relay work remains (State: Complete, relay closeout/obligations PASS, receipt current at 1526601d via the leg-19 entry). Next: /audit-pr on https://github.com/gtrabanco/pi-provider-core/pull/30 (verified OPEN, awaiting the owner merge; issue #25 closes on merge), then bun run release consumes the changeset fragments.
+
+## 2026-12-27T00:25:17Z — feat/13-suite-consolidacion-cobertura — narrative
+- **Commits:** 56 (`4423b3c2…d6e1132a`)
+- **Files:** 62 files
+- **Summary:** /log-session closing entry for the relay 13-suite-consolidacion-cobertura session (legs 17–19, issue #25): leg 17 folded review attempt 1's F1–F11 (commits 8ba9770d + record 02cf2087) — the selective pre-push run is coverage-off via a throwaway bunfig (preloads kept, `coverage = false`, passed as `bun --config`), the hooks dir resolves through `git rev-parse --git-path hooks` (linked-worktree ENOTDIR fixed), the AC5 evidence rows landed (duration pair recorded honestly as NOT met), the 0.85 default boundary pinned (84/86 fixture), the localTsc branch exercised by a stub tsc, scratch temp dirs cleaned, four dead exports deleted, evidence counts re-measured, and the hook suite cut from 9.03 s to 2.7–3.0 s via one shared scratch repo. Leg 18 then ran the fresh-context review attempt 2 (REVIEW-PASS, N1 folded) and leg 19 the close-out ladder: push, PR #30 (`Closes #25`), receipt current at the final head, `State: Complete`.
+- **Decisions:** The coverage-off config is written beside the project root per run, never committed, because bun resolves a `--config` file's relative `preload` entries against the config file's own directory (probe: a tmpdir copy failed with `preload not found: ./test/network-guard.ts`); the gate receipt stays degraded (no `scripts/local-gate.ts` handshake in this repo) and is recorded, never fabricated.
+- **Next:** No relay work remains — `State: Complete` at PR https://github.com/gtrabanco/pi-provider-core/pull/30 (open, awaiting the owner merge; issue #25 closes on merge); `/audit-pr` on that PR is the workflow's next step, then `bun run release` consumes the changeset fragments.
 ## 2026-12-27T00:22:06Z — feat/26-perf-chain-twin-build — manual
 - **Commits:** 17 (`e1e6175e…9f26b959`)
 - **Files:** 19 files

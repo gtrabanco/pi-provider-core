@@ -3,9 +3,10 @@
  *
  * The unit's DoD says a non-nan provider reuses this package with its own
  * definition and theme: no provider's data or identity may be baked into the
- * machinery. `test/core-vendor-marks.test.ts` (unit 02) pins that over
- * `src/core`; this suite extends the sweep to `src/pi-roam/` — the namespace
- * this unit grew — and pins the pieces the DoD names explicitly:
+ * machinery. The `src/core` sweep (unit 02, `core-vendor-marks`) lives in
+ * `tools/doc-sweeps.ts` since unit 13's P5 — the archive of documentary
+ * sweeps — and this suite sweeps `src/pi-roam/`, the namespace this unit grew,
+ * pinning the pieces the DoD names explicitly:
  *
  *   - the provider image-model list leaves `src/core`: the core ships no
  *     catalog rows of its own, so `baselineImageModels` answers an empty list
@@ -156,11 +157,11 @@ describe("vendor freedom (AC10)", () => {
   });
 
   test("the core vendor-mark seam list is unchanged by this extraction", () => {
-    const marks = readFileSync(
-      join(REPO_ROOT, "test", "core-vendor-marks.test.ts"),
+    const sweeps = readFileSync(
+      join(REPO_ROOT, "tools", "doc-sweeps.ts"),
       "utf8",
     );
-    expect(marks).toContain("SEAM_FILES");
+    expect(sweeps).toContain("SEAM_FILES");
     expect(CORE_SEAM_FILES.has("profile.ts")).toBe(true);
   });
 });

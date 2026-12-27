@@ -13,10 +13,14 @@
  *     specifier only resolves inside a function call;
  *   - importing the root, `./core` and `./pi-roam` in a host-free tree resolves
  *     no `@earendil-works/*` specifier at module evaluation;
- *   - `./pi-roam` is server-safe: its two host-drawing value re-exports stay
- *     retired and its comment tells the true story;
- *   - the peer ranges allow the tested pi line (typebox stays exact 1.3.27,
- *     peers are ^1.11.0) and the optional marks stay.
+ *   - `./pi-roam` is server-safe: importing it in a host-free jiti tree
+ *     resolves no `@earendil-works/*` specifier.
+ *
+ * P5 (AC4): the textual rows — the peer-range pins, the optional marks and the
+ * retired `./pi-roam` re-exports — moved to `tools/doc-sweeps.ts` with the
+ * other documentary sweeps. The behavioral rows stay here: the declared
+ * specifiers over src/ and dist/, the module-evaluation host-freedom probe and
+ * the host-free jiti probe.
  */
 
 import { beforeAll, describe, expect, test } from "bun:test";
@@ -199,12 +203,6 @@ describe("manifest → import agreement (S1/S2)", () => {
     expect(undeclared).toEqual([]);
   });
 
-  test("typebox is declared as an exact peer at 1.3.27 (single shared copy)", () => {
-    const pkg = manifest();
-    expect(pkg.peerDependencies?.typebox).toBe("1.3.27");
-    expect(pkg.dependencies?.typebox).toBeUndefined();
-  });
-
   test("no src/ module imports a @earendil-works/* value at module evaluation", () => {
     expect(staticHostValueImports(SRC_ROOT)).toEqual([]);
   });
@@ -238,25 +236,7 @@ describe("manifest → import agreement (S1/S2)", () => {
   });
 });
 
-describe("module-evaluation host-freedom and peer shape (AC2/AC3)", () => {
-  test("peer ranges allow the tested pi line and optionality stays", () => {
-    const pkg = manifest();
-    expect(pkg.peerDependencies?.["@earendil-works/pi-ai"]).toBe("^1.11.0");
-    expect(pkg.peerDependencies?.["@earendil-works/pi-coding-agent"]).toBe(
-      "^1.11.0",
-    );
-    expect(pkg.peerDependencies?.["@earendil-works/pi-roam"]).toBe("^1.11.0");
-    for (const peer of [
-      "@earendil-works/pi-ai",
-      "@earendil-works/pi-coding-agent",
-      "@earendil-works/pi-roam",
-    ]) {
-      expect(pkg.peerDependenciesMeta?.[peer]?.optional).toBe(true);
-    }
-    // The optionality of typebox mirrors the shared-copy contract too.
-    expect(pkg.peerDependenciesMeta?.typebox?.optional).toBe(true);
-  });
-
+describe("module-evaluation host-freedom (AC2/AC3)", () => {
   test("importing ./pi-roam in a host-free tree resolves no @earendil-works specifier", () => {
     const entry = join(DIST_ROOT, "pi-roam", "index.js");
     expect(existsSync(entry)).toBe(true);
@@ -279,14 +259,6 @@ describe("module-evaluation host-freedom and peer shape (AC2/AC3)", () => {
 });
 
 describe("./pi-roam server safety (AC4)", () => {
-  test("the two host-drawing value re-exports stay retired", () => {
-    const source = stripComments(
-      readFileSync(resolve(SRC_ROOT, "pi-roam", "index.ts"), "utf-8"),
-    );
-    expect(source).not.toContain("composeDefenseChain");
-    expect(source).not.toContain("wrapApiForStrictSanitization");
-  });
-
   test("importing ./pi-roam in a host-free jiti tree succeeds (#11 reproduction)", () => {
     const dir = mkdtempSync(join(tmpdir(), "pi-provider-core-pi-roam-"));
     try {

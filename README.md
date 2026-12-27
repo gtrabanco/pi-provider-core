@@ -154,6 +154,11 @@ import { activateProfile } from "pi-provider-core"; // importing never reads the
 `bun run build` emits `dist/` from `src/` (`tsc -p tsconfig.build.json`, ESM
 only). The publish workflow runs it before publishing; `dist/` is not tracked.
 
+The published build targets Node `>=22.19.0` (`engines.node` in
+`package.json`). The `./pi-roam` namespace additionally requires pi-roam
+`>=26.15.1`, the first pi-roam release that carries the provider-plugin
+runtime and the inline-files widget standard this package composes against.
+
 ## Version policy (identical to the providers')
 
 MAJOR and MINOR match the pi release line this release is verified against;
@@ -169,6 +174,34 @@ bun fmt         # formatter before committing
 
 Tests never touch the network (`test/network-guard.ts`) nor the developer's
 real agent dir (`test/agent-dir-isolation.ts`).
+
+## Two-speed testing (opt-in pre-push hook)
+
+```bash
+bun run setup:hooks          # install the blocking pre-push hook in this clone
+bun run setup:hooks --check  # report whether it is installed
+```
+
+The hook is selective by design: affected tests only
+(`bun test --changed=<merge-base with main>`) plus the typecheck gate. It
+never runs coverage and never the full suite — the on-demand CI is the merge
+guarantee, the hook is the fast local loop. It is opt-in per clone
+(`.git/hooks` is not versioned) and never overwrites a foreign `pre-push`
+hook. `bun run setup:hooks` exits 0 installed, 1 skipped, 2 outside a git
+repository.
+
+The full gate lives in `.github/workflows/tests.yml` and only runs on demand:
+label the PR `ci:full` or dispatch the workflow with its `pr` input. It runs
+`bun run check` plus `bun run tools/doc-sweeps.ts`, per-PR concurrency with
+`cancel-in-progress`, and it never reacts to a new push — ask again after one
+(remove/re-add the label, re-run, or re-dispatch).
+
+The required check is the merge guarantee, the hook is only the local loop:
+the owner's branch-protection rule on `main` must require the `Full gate` job
+of this workflow before merging (forge-side setting, documented in the unit doc
+as `## Adoption checklist (owner's manual step)`). A clone that skips
+`bun run setup:hooks` still gates at merge time; a clone that installs it
+gates locally first.
 
 ## Release freshness (soft guard)
 

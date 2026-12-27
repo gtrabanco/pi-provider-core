@@ -1,24 +1,37 @@
 /**
- * AC9c — the widget's per-kind renderers and the theme slot (AC9d).
+ * AC9c/AC9d/AC9e/AC9f — the widget's renderers, its theme slot and its page
+ * contract.
  *
- * The loader answers what a file is; this suite pins what it looks like. One
- * renderer per kind — the images' grid and viewer, the audio stack, the
- * `<video>` element, the pdf/text/compact file cards, and the `oversized`
- * verdict that must never disappear — and one theme slot through which every
- * visual decision arrives from the consumer.
+ * The render half of the widget: what a loaded file looks like, the one theme
+ * slot every visual decision arrives through, and the two places a host draws
+ * them — the transcript's `AnswerFoot` (through one `componentOf` slot) and
+ * the page stand-ins under `/v1/testing/page`.
  *
- * The module is a `.tsx` with no DOM import: React's `createElement` and the
- * JSX runtime are the only platform it names, so the suite renders every
- * component through `react-dom/server`'s `renderToStaticMarkup` in a
- * host-free tree and asserts markup, attributes and the theme's values.
+ *   - **AC9c** — one renderer per kind (image grid/viewer, audio stack, the
+ *     `<video>` element, pdf/text/compact cards, the `oversized` verdict that
+ *     never disappears) and the namespace shield: `./pi-roam` exports the
+ *     lazy door, never the React components.
+ *   - **AC9d** — the theme slot: a neutral default with no provider palette
+ *     and an override that lands in the rendered markup.
+ *   - **AC9e** — the agent-facing prompt section: a `WorkerPromptSection`
+ *     whose key and per-request text teach the artifact-writing convention
+ *     and the safety rules detection enforces, provider-parametric.
+ *   - **AC9f** — the `AnswerFoot` anchor through one `componentOf` slot, and
+ *     the page tests that mount the widget through pi-roam's page stand-ins.
  *
- * RED-first: this suite fails against a tree with no `gallery.tsx`.
+ * DOM note: the page half imports `@earendil-works/pi-roam/v1/testing/page`
+ * first, as pi-roam's own page tests do (the register loads before React DOM
+ * resolves the DOM and the `.tsx` loader). The renderer, theme and prompt
+ * halves need no DOM: they render through `react-dom/server`.
  */
 
 import { describe, expect, test } from "bun:test";
+import "@earendil-works/pi-roam/v1/testing/page";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as gallery from "../src/pi-roam/gallery.tsx";
 import * as theme from "../src/pi-roam/theme.ts";
+import * as promptSection from "../src/pi-roam/prompt-section.ts";
+import * as answerFoot from "../src/pi-roam/answer-foot.tsx";
 
 interface Theme {
   readonly gap: string;
@@ -67,6 +80,46 @@ const mod = gallery as typeof gallery & {
 const themeMod = theme as typeof theme & {
   DEFAULT_WIDGET_THEME?: Theme;
   widgetTheme?: (overrides?: Partial<Theme>) => Theme;
+};
+
+const THEME = NEUTRAL;
+
+/** The `AnswerFoot` component prop shape the built-in foot stands in for. */
+const BuiltIn = (): string => "built-in-foot";
+
+const promptMod = promptSection as typeof promptSection & {
+  widgetPromptSection?: (options?: Record<string, unknown>) => {
+    readonly key: string;
+    readonly render: () => string | undefined | Promise<string | undefined>;
+  };
+};
+
+const footMod = answerFoot as typeof answerFoot & {
+  widgetAnswerFoot?: (options?: Record<string, unknown>) => unknown;
+  answerFootEntry?: (options?: Record<string, unknown>) => {
+    readonly token: { readonly name?: string };
+    readonly component: unknown;
+    readonly replaces?: true;
+  };
+  WidgetAnswerFoot?: (props: Record<string, unknown>) => unknown;
+};
+
+const widgetNamespace = await import("../src/pi-roam/index.ts");
+const { loadWidgetGallery, loadAnswerFoot } = widgetNamespace as unknown as {
+  loadWidgetGallery: () => Promise<{
+    readonly renderFile: (
+      answer: unknown,
+      props: Record<string, unknown>,
+    ) => unknown;
+    readonly WidgetGallery: (props: Record<string, unknown>) => unknown;
+  }>;
+  loadAnswerFoot: () => Promise<{
+    readonly WidgetAnswerFoot: (props: Record<string, unknown>) => unknown;
+    readonly answerFootEntry: (componentOf: unknown) => {
+      readonly token: { readonly name?: string };
+      readonly replaces?: true;
+    };
+  }>;
 };
 
 describe("AC9d theme slot", () => {
@@ -275,5 +328,246 @@ describe("AC9c the namespace stays host-free", () => {
     expect(typeof loaded.renderFile).toBe("function");
     expect(typeof loaded.FileCard).toBe("function");
     expect(typeof loaded.WidgetGallery).toBe("function");
+  });
+});
+
+describe("AC9e the agent-facing prompt section", () => {
+  test("the section is a worker prompt section with a stable key", async () => {
+    const section = promptMod.widgetPromptSection?.();
+    expect(section).toBeDefined();
+    expect(section?.key).toBe("widget_artifacts");
+    const text = await section?.render();
+    expect(typeof text).toBe("string");
+  });
+
+  test("the text teaches the artifact-writing convention and the safety rules", async () => {
+    const text = (await promptMod.widgetPromptSection?.()?.render()) ?? "";
+    // the convention: write the file, name its path in the reply
+    expect(text).toMatch(/path/i);
+    expect(text).toMatch(/markdown/i);
+    // the two forms the walk reads
+    expect(text).toContain("![");
+    expect(text).toContain("`");
+    // the safety rules the detection module enforces
+    expect(text).toMatch(/local/i);
+    expect(text).toMatch(/svg/i);
+    expect(text).toMatch(/25 MiB|25MB|25 MB/);
+  });
+
+  test("the section is provider-parametric — no brand, no palette", async () => {
+    const text = (await promptMod.widgetPromptSection?.()?.render()) ?? "";
+    expect(text).not.toMatch(/nan|qdiv0/i);
+    const branded =
+      (await promptMod
+        .widgetPromptSection?.({ providerName: "Acme" })
+        ?.render()) ?? "";
+    expect(branded).toContain("Acme");
+    expect(branded).not.toContain("NaN");
+  });
+
+  test("a consumer can override the examples without rewriting the rules", async () => {
+    const text =
+      (await promptMod
+        .widgetPromptSection?.({
+          extensionExamples: ["out/plot.png", "out/report.pdf"],
+        })
+        ?.render()) ?? "";
+    expect(text).toContain("out/plot.png");
+    expect(text).toContain("out/report.pdf");
+  });
+});
+
+describe("AC9f the AnswerFoot componentOf slot", () => {
+  test("the slot entry is one componentOf contribution for the AnswerFoot token", () => {
+    const calls: { token: unknown; options: unknown }[] = [];
+    const componentOf = (
+      token: unknown,
+      component: unknown,
+      options: unknown,
+    ) => {
+      calls.push({ token, options });
+      return { token, component, ...(options as object) };
+    };
+    const entry = footMod.answerFootEntry?.(componentOf as never);
+    expect(calls.length).toBe(1);
+    expect(entry?.token?.name).toBe("answer-foot");
+    expect(typeof entry?.component).toBe("function");
+    expect(entry?.replaces).toBe(true);
+  });
+
+  test("the foot draws the widget's media and then the built-in row", () => {
+    const markup = renderToStaticMarkup(
+      footMod.WidgetAnswerFoot?.({
+        answer: {
+          key: "answer-1",
+          markdown: "Here is the picture ![chart](./out/chart.png)",
+        },
+        time: null,
+        quote: null,
+        arrived: true,
+        copy: null,
+        quoteButton: null,
+        timeNode: null,
+        BuiltIn,
+        theme: THEME,
+        media: [
+          {
+            kind: "image",
+            src: "blob:chart",
+            alt: "chart",
+            filename: "chart.png",
+          },
+        ],
+      }) as Parameters<typeof renderToStaticMarkup>[0],
+    );
+    expect(markup).toContain("blob:chart");
+    expect(markup).toContain("built-in-foot");
+  });
+
+  test("an answer with no media still draws the built-in foot", () => {
+    const markup = renderToStaticMarkup(
+      footMod.WidgetAnswerFoot?.({
+        answer: { key: "answer-2", markdown: "no files here" },
+        time: null,
+        quote: null,
+        arrived: true,
+        copy: null,
+        quoteButton: null,
+        timeNode: null,
+        BuiltIn,
+      }) as Parameters<typeof renderToStaticMarkup>[0],
+    );
+    expect(markup).toContain("built-in-foot");
+    expect(markup).not.toContain("<img");
+    expect(markup).not.toContain("<audio");
+  });
+});
+
+describe("AC9f page tests under /v1/testing/page", () => {
+  test("the stand-ins load before React DOM (the page register is installed)", () => {
+    const scope = globalThis as unknown as {
+      window?: unknown;
+      document?: unknown;
+    };
+    expect(typeof scope.window).toBe("object");
+    expect(typeof scope.document).toBe("object");
+  });
+
+  test("each of the six artifact kinds draws inline from one gallery mount", async () => {
+    const { WidgetGallery } = await loadWidgetGallery();
+    const markup = html(
+      WidgetGallery({
+        theme: THEME,
+        items: [
+          {
+            kind: "image",
+            src: "blob:one",
+            alt: "a picture",
+            filename: "one.png",
+            width: 320,
+            height: 200,
+          },
+          {
+            kind: "audio",
+            src: "blob:sound",
+            alt: "a sound",
+            filename: "sound.mp3",
+          },
+          {
+            kind: "video",
+            src: "blob:clip",
+            alt: "a clip",
+            filename: "clip.mp4",
+          },
+          {
+            kind: "pdf",
+            path: "docs/report.pdf",
+            filename: "report.pdf",
+            size: 2048,
+          },
+          { kind: "text", path: "notes.md", filename: "notes.md" },
+          { kind: "document", path: "docs/plan.docx", filename: "plan.docx" },
+        ],
+      }),
+    );
+    expect(markup).toContain('src="blob:one"');
+    expect(markup).toContain('alt="a picture"');
+    expect(markup).toContain("<audio");
+    expect(markup).toContain("<video");
+    expect(markup).toContain("report.pdf");
+    expect(markup).toContain("notes.md");
+    expect(markup).toContain("plan.docx");
+    expect(markup).toContain('data-widget="gallery"');
+  });
+
+  test("the theme slot reaches every drawn kind", async () => {
+    const { renderFile } = await loadWidgetGallery();
+    const markup = html(
+      renderFile(
+        {
+          kind: "image",
+          src: "blob:one",
+          alt: "a picture",
+          filename: "one.png",
+        },
+        { theme: { ...THEME, radius: "44px", surface: "#010203" } },
+      ),
+    );
+    expect(markup).toContain("44px");
+  });
+
+  test("the mounted AnswerFoot draws media and keeps the built-in row", async () => {
+    const { WidgetAnswerFoot, answerFootEntry } = await loadAnswerFoot();
+
+    const markup = html(
+      WidgetAnswerFoot({
+        answer: { key: "a1", markdown: "![picture](./out/one.png)" },
+        time: null,
+        quote: null,
+        arrived: false,
+        copy: null,
+        quoteButton: null,
+        timeNode: null,
+        BuiltIn,
+        theme: THEME,
+        media: [
+          {
+            kind: "image",
+            src: "blob:one",
+            alt: "picture",
+            filename: "one.png",
+          },
+        ],
+      }),
+    );
+    expect(markup).toContain('src="blob:one"');
+    expect(markup).toContain("built-in-foot");
+    const entry = answerFootEntry(
+      (token: unknown, component: unknown, options: unknown) => ({
+        token,
+        component,
+        ...(options as object),
+      }),
+    );
+    expect(entry.token.name).toBe("answer-foot");
+    expect(entry.replaces).toBe(true);
+  });
+
+  test("an audio player carries the a11y name and controls a keyboard can reach", async () => {
+    const { renderFile } = await loadWidgetGallery();
+    const markup = html(
+      renderFile(
+        {
+          kind: "audio",
+          src: "blob:sound",
+          alt: "the spoken summary",
+          filename: "summary.mp3",
+        },
+        { theme: THEME },
+      ),
+    );
+    expect(markup).toMatch(/<audio[^>]*aria-label="the spoken summary"/);
+    expect(markup).toContain('controls=""');
+    expect(markup).toContain('preload="metadata"');
   });
 });
