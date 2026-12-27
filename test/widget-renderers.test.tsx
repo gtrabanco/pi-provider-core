@@ -3,9 +3,10 @@
  * contract.
  *
  * The render half of the widget: what a loaded file looks like, the one theme
- * slot every visual decision arrives through, and the two places a host draws
- * them — the transcript's `AnswerFoot` (through one `componentOf` slot) and
- * the page stand-ins under `/v1/testing/page`.
+ * slot every visual decision arrives through, and the places a host draws
+ * them — the transcript's `AnswerFoot` (through one `componentOf` slot), the
+ * page pins rendered here through `react-dom/server`, and the mounted page
+ * contract in `widget-page.component.test.tsx`.
  *
  *   - **AC9c** — one renderer per kind (image grid/viewer, audio stack, the
  *     `<video>` element, pdf/text/compact cards, the `oversized` verdict that
@@ -16,17 +17,17 @@
  *   - **AC9e** — the agent-facing prompt section: a `WorkerPromptSection`
  *     whose key and per-request text teach the artifact-writing convention
  *     and the safety rules detection enforces, provider-parametric.
- *   - **AC9f** — the `AnswerFoot` anchor through one `componentOf` slot, and
- *     the page tests that mount the widget through pi-roam's page stand-ins.
+ *   - **AC9f** — the `AnswerFoot` anchor through one `componentOf` slot; the
+ *     server-rendered page pins stay here, and the mounted-page pins live in
+ *     `widget-page.component.test.tsx`, in Chromium against a real pi-roam
+ *     server.
  *
- * DOM note: the page half imports `@earendil-works/pi-roam/v1/testing/page`
- * first, as pi-roam's own page tests do (the register loads before React DOM
- * resolves the DOM and the `.tsx` loader). The renderer, theme and prompt
- * halves need no DOM: they render through `react-dom/server`.
+ * DOM note: this file needs no DOM — every case renders through
+ * `react-dom/server`. The mounted half keeps its own contract under the
+ * `.component.test.tsx` name, fenced out of bun's runner by `bunfig.toml`.
  */
 
 import { describe, expect, test } from "bun:test";
-import "@earendil-works/pi-roam/v1/testing/page";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as gallery from "../src/pi-roam/gallery.tsx";
 import * as theme from "../src/pi-roam/theme.ts";
@@ -443,16 +444,7 @@ describe("AC9f the AnswerFoot componentOf slot", () => {
   });
 });
 
-describe("AC9f page tests under /v1/testing/page", () => {
-  test("the stand-ins load before React DOM (the page register is installed)", () => {
-    const scope = globalThis as unknown as {
-      window?: unknown;
-      document?: unknown;
-    };
-    expect(typeof scope.window).toBe("object");
-    expect(typeof scope.document).toBe("object");
-  });
-
+describe("AC9f page pins through the server renderer", () => {
   test("each of the six artifact kinds draws inline from one gallery mount", async () => {
     const { WidgetGallery } = await loadWidgetGallery();
     const markup = html(

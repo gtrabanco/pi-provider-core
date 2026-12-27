@@ -70,10 +70,11 @@ measurement and a provenance note; an unmeasured key stays absent.
 
 ## pi-roam (`@earendil-works/pi-roam`) — for the pi-roam namespace
 
-| path                                                    | why it matters here                                  |
-| :------------------------------------------------------ | :--------------------------------------------------- |
-| `v1/providers` (types)                                  | `ModelInfo`, `ModelProviderInfo`, refresh timestamps |
-| `v1/worker` (`ProviderStreams`)                         | the worker-side streaming API the chain wraps        |
-| `v1/server/providers` (`ModelDefinitions`, `modelInfo`) | catalog exposure from the server facet               |
-| `v1/server/auth` (`CredentialFlows`)                    | sign-in and per-request in-memory auth               |
-| `v1/testing/register`                                   | the suite's node:test registration harness           |
+| path                                                    | why it matters here                                                                                    |
+| :------------------------------------------------------ | :----------------------------------------------------------------------------------------------------- |
+| `v1/providers` (types)                                  | `ModelInfo`, `ModelProviderInfo`, refresh timestamps                                                   |
+| `v1/worker` (`ProviderStreams`)                         | the worker-side streaming API the chain wraps                                                          |
+| `v1/server/providers` (`ModelDefinitions`, `modelInfo`) | catalog exposure from the server facet                                                                 |
+| `v1/server/auth` (`CredentialFlows`)                    | sign-in and per-request in-memory auth                                                                 |
+| `v1/testing/register`                                   | the suite's node:test registration harness                                                             |
+| `v1/testing/component`                                  | `componentPage` — the browser-hosted page-test surface (1.12.0 replaces the deleted `v1/testing/page`) |
