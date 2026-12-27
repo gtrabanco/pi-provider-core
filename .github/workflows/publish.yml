@@ -379,7 +379,7 @@ jobs:
 
       - name: Draft the parity notice artifact
         id: notice
-        if: inputs.dry_run != true && inputs.mode != 'republish'
+        if: inputs.dry_run != true
         env:
           INPUT_MODE: ${{ inputs.mode }}
         run: |
@@ -409,7 +409,7 @@ jobs:
           echo "notice_artifact=/tmp/parity-notice.json" >> "$GITHUB_OUTPUT"
 
       - name: Upload the parity notice artifact
-        if: inputs.dry_run != true && inputs.mode != 'republish'
+        if: inputs.dry_run != true
         uses: actions/upload-artifact@v4
         with:
           name: parity-notice
@@ -419,7 +419,7 @@ jobs:
 
       - name: Post the parity notices (FAMILY_TOKEN)
         id: poster
-        if: inputs.dry_run != true && inputs.mode != 'republish'
+        if: inputs.dry_run != true
         env:
           FAMILY_TOKEN: ${{ secrets.FAMILY_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

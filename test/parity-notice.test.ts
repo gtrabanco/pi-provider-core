@@ -210,7 +210,7 @@ describe("notice — the ISSUE_TEMPLATE instantiation (AC6)", () => {
   test("the neutral-text rule: no core name, module path or repo in the body", () => {
     const bodies = [
       noticeFor("pi coding-agent", "gtrabanco/pi-nan-provider"),
-      noticeFor("pi-roam", "gtrabanco/pi-roam-nan-provider"),
+      noticeFor("pi-roam", "gtrabanco/pi-roam-nan-harness"),
     ];
 
     for (const body of bodies) {
@@ -270,13 +270,13 @@ describe("notice — the ISSUE_TEMPLATE instantiation (AC6)", () => {
 
   test("every surface renders its own body and the pi/pi-roam bodies differ", () => {
     const pi = noticeFor("pi coding-agent", "gtrabanco/pi-nan-provider");
-    const roamed = noticeFor("pi-roam", "gtrabanco/pi-roam-nan-provider");
+    const roamed = noticeFor("pi-roam", "gtrabanco/pi-roam-nan-harness");
 
     expect(pi).toContain(
       "## pi 1.12.0 parity — adoption items for gtrabanco/pi-nan-provider",
     );
     expect(roamed).toContain(
-      "## pi 1.12.0 parity — adoption items for gtrabanco/pi-roam-nan-provider",
+      "## pi 1.12.0 parity — adoption items for gtrabanco/pi-roam-nan-harness",
     );
     expect(pi).not.toBe(roamed);
   });
@@ -308,7 +308,7 @@ describe("poster — the host-surface filter from PROVIDER_REPOS.md (AC6)", () =
     expect(byRepo.get("gtrabanco/pi-nan-provider")?.surface).toBe(
       "pi coding-agent",
     );
-    expect(byRepo.get("gtrabanco/pi-roam-nan-provider")?.surface).toBe(
+    expect(byRepo.get("gtrabanco/pi-roam-nan-harness")?.surface).toBe(
       "pi-roam",
     );
     expect(byRepo.get("gtrabanco/pi-roam-qdiv0-provider")?.planned).toBe(true);
@@ -326,7 +326,7 @@ describe("poster — the host-surface filter from PROVIDER_REPOS.md (AC6)", () =
       "gtrabanco/pi-qdiv0-unlimited",
     ]);
     expect(roam.map((row) => row.repo)).toEqual([
-      "gtrabanco/pi-roam-nan-provider",
+      "gtrabanco/pi-roam-nan-harness",
     ]);
     // Every row belongs to exactly one surface; no cross-surface leak.
     for (const row of pi) expect(row.surface).toBe("pi coding-agent");

@@ -206,6 +206,36 @@ describe("publish.yml — the parity issue chain is wired to one artifact", () =
     expect(workflow.permissions?.issues).toBe("write");
   });
 
+  test("republish re-runs the parity issues for an already-published version (run 52178350592)", () => {
+    // The owner's re-check route: dispatch mode=republish dry_run=false to
+    // re-run ONLY the notices for the version already on npm. The three
+    // notice steps must NOT exclude republish; the precheck must (local ==
+    // registry on a republished version would abort the job there) and the
+    // stamp must (republish never stamps).
+    const job = publishJob(loadWorkflow());
+    const notice = findStep(job, /Draft the parity notice artifact/);
+    const upload = steps(job).find(
+      (step) => step.uses?.includes("upload-artifact") ?? false,
+    );
+    const poster = findStep(job, /Post the parity notices/);
+    const precheck = findStep(job, /Already stamped or nothing to publish/);
+    const stamp = findStep(job, /^Stamp release/);
+
+    for (const [name, step] of [
+      ["notice", notice],
+      ["upload", upload],
+      ["poster", poster],
+    ] as const) {
+      expect(step?.if ?? "", `${name} must not exclude republish`).not.
+        toContain("republish");
+      expect(step?.if ?? "", `${name} must keep the dry_run guard`).toMatch(
+        /dry_run != true/,
+      );
+    }
+    expect(precheck.if ?? "").toContain("republish");
+    expect(stamp.if ?? "").toContain("republish");
+  });
+
   test("the poster runs over the provider PAT and this repo's token separately", () => {
     const job = publishJob(loadWorkflow());
     const poster = findStep(job, /Post the parity notices/);
@@ -295,7 +325,7 @@ describe("parity poster — the chain the release dispatch actually walks", () =
     expect(targets.map((row) => row.repo).sort()).toEqual([
       "gtrabanco/pi-nan-provider",
       "gtrabanco/pi-qdiv0-unlimited",
-      "gtrabanco/pi-roam-nan-provider",
+      "gtrabanco/pi-roam-nan-harness",
     ]);
     // The planned repo is marked, never targeted (it does not exist yet).
     const planned = artifact.rows.find((row) => row.planned);
@@ -317,7 +347,7 @@ describe("parity poster — the chain the release dispatch actually walks", () =
     ).toEqual([
       "gtrabanco/pi-nan-provider",
       "gtrabanco/pi-qdiv0-unlimited",
-      "gtrabanco/pi-roam-nan-provider",
+      "gtrabanco/pi-roam-nan-harness",
     ]);
     expect(
       log.created.filter((row) => row.repo === DEFAULT_TRACKING_REPO),
@@ -367,7 +397,7 @@ describe("parity poster — the chain the release dispatch actually walks", () =
     expect(result.updated).toContain("gtrabanco/pi-nan-provider");
     expect(result.created).toEqual([
       "gtrabanco/pi-qdiv0-unlimited",
-      "gtrabanco/pi-roam-nan-provider",
+      "gtrabanco/pi-roam-nan-harness",
     ]);
     expect(result.ok).toBe(true);
   });

@@ -8,7 +8,7 @@ the only change needed.
 | :--------------------------------- | :-------------- | :-------------------------------------------------------- |
 | `gtrabanco/pi-nan-provider`        | pi coding-agent | the founding provider; strictest consumer of the chain    |
 | `gtrabanco/pi-qdiv0-unlimited`     | pi coding-agent | qdiv0/auto router, platform tools, classifier catalog     |
-| `gtrabanco/pi-roam-nan-provider`   | pi-roam         | worker-side composition of the same chain                 |
+| `gtrabanco/pi-roam-nan-harness`    | pi-roam         | the pi-roam consumer of the chain (worker-side composition)|
 | `gtrabanco/pi-roam-qdiv0-provider` | pi-roam         | planned; same worker composition as the nan roam provider |
 
 When adding a repo: one row, host surface, and what it consumes from the core.
