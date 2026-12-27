@@ -130,7 +130,7 @@ re-run at posting time and archived under `.changesets/delivered/`.
    workflow is contract-tested (workflow yaml parsed in a suite — unit-13
    style) and the job summary carries the decision; input validation
    errors name the correction (`jobs.<id>.steps[*]` readable from an
-  英文 error message); contradictory inputs are refused with self-explanatory
+   英文 error message); contradictory inputs are refused with self-explanatory
    errors.
 4. **AC4 (P4)** — the gate order in the publish job is verified by the
    contract suite: the pi-align track runs `bun install` + test +
@@ -164,15 +164,15 @@ re-run at posting time and archived under `.changesets/delivered/`.
 ## Impact
 
 - **Risk tier** — standard, read via `runner ceremony tier classify
-  --paths scripts/.github/workflows:.github/workflows,scripts:changesets,t
-  est:release,skills:parity-sync,docs:features` on 2026-12-27 at HEAD
+--paths scripts/.github/workflows:.github/workflows,scripts:changesets,t
+est:release,skills:parity-sync,docs:features` on 2026-12-27 at HEAD
   3f0f9ef5 (pre-spec commit): verdict `standard`, `signals: []` (1 path
   carries executable content — the workflows dir).
 - **Stability contract** — NO `src/` changes: the whole unit lives in
   `scripts/`, `test/`, `.github/workflows/`, `skills/pi-parity-sync/` (the
   references templates + the SKILL.md surface rewrite), the changeset
   fragments, and this docs folder. The release CLI surface (`bun run
-  release`, `bun run changeset`) keeps its flags; the workflow's public
+release`, `bun run changeset`) keeps its flags; the workflow's public
   inputs CHANGE (a breaking CI-surface change — documented in the
   changeset fragment; the workflow is not consumed by other repos, so no
   `src/` semver move is needed).
@@ -347,21 +347,21 @@ future work.
   PR `Closes #27` with this doc as verification record, `/review-change`
   receipt current at the head, `relay check` PASS. (validator:
   `runner review-receipt verify --pr <N> --head <40-hex>` exit 0; `relay
-  check` PASS output.)
+check` PASS output.)
   (Implements: AC8)
 
 ### Obligations
 
-| obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| O1 | AC1 | the decision contract (line-zero pi-align, split, discordance refusal, empty refusal) is RED-first and the tests pin the policy | P1 | contract suite | execute-phase | the suite RED then GREEN over the v2 shape | suite output + discriminated-at record | planned |
-| O2 | AC2 | npm authority: the pi line comes from dist-tags.devDeps pins, never a CI argument; selective consumption; breaking left pending | P2 | release core v2 | execute-phase | rewritten suites green + dry-run demo | suite output + demo | planned |
-| O3 | AC3 | one real mode + dry_run; self-explanatory validation; no duplicated already-stamped logic | P3 | publish.yml v2 | execute-phase | workflow contract suite green | suite output | planned |
-| O4 | AC4 | pi-align gates against the NEW pins before publishing; auto leans on tests.yml without re-testing | P4 | gate order | execute-phase | workflow suite order rows green | suite output | planned |
-| O5 | AC5 | api-delta deterministic, 0 LLM, reuses the unit-13 snapshot format | P5 | api-delta.ts | execute-phase | suite + demo against a historical pair | suite output + demo | planned |
-| O6 | AC6 | notice template instantiation per surface; poster idempotent; FAMILY_TOKEN documented, no provider creds in CI | P6 | notice + poster | execute-phase | poster contract suite green | suite output | planned |
-| O7 | AC7 | delivered archive written by the stamp; universalize tracking issue; failed post → resume-only-missing | P7 | archive + tracking | execute-phase | release + poster suites green | suite output | planned |
-| O8 | AC8 | close-out ladder receipts | P8 | review + ladder | execute-phase | receipt current; relay check PASS | receipt + relay check output | planned |
+| obligation-id | authority-source | affected-use-case-or-invariant                                                                                                  | phase | task               | implementation-owner | validator                                  | required-evidence                      | status  |
+| ------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------- | ----- | ------------------ | -------------------- | ------------------------------------------ | -------------------------------------- | ------- |
+| O1            | AC1              | the decision contract (line-zero pi-align, split, discordance refusal, empty refusal) is RED-first and the tests pin the policy | P1    | contract suite     | execute-phase        | the suite RED then GREEN over the v2 shape | suite output + discriminated-at record | planned |
+| O2            | AC2              | npm authority: the pi line comes from dist-tags.devDeps pins, never a CI argument; selective consumption; breaking left pending | P2    | release core v2    | execute-phase        | rewritten suites green + dry-run demo      | suite output + demo                    | planned |
+| O3            | AC3              | one real mode + dry_run; self-explanatory validation; no duplicated already-stamped logic                                       | P3    | publish.yml v2     | execute-phase        | workflow contract suite green              | suite output                           | planned |
+| O4            | AC4              | pi-align gates against the NEW pins before publishing; auto leans on tests.yml without re-testing                               | P4    | gate order         | execute-phase        | workflow suite order rows green            | suite output                           | planned |
+| O5            | AC5              | api-delta deterministic, 0 LLM, reuses the unit-13 snapshot format                                                              | P5    | api-delta.ts       | execute-phase        | suite + demo against a historical pair     | suite output + demo                    | planned |
+| O6            | AC6              | notice template instantiation per surface; poster idempotent; FAMILY_TOKEN documented, no provider creds in CI                  | P6    | notice + poster    | execute-phase        | poster contract suite green                | suite output                           | planned |
+| O7            | AC7              | delivered archive written by the stamp; universalize tracking issue; failed post → resume-only-missing                          | P7    | archive + tracking | execute-phase        | release + poster suites green              | suite output                           | planned |
+| O8            | AC8              | close-out ladder receipts                                                                                                       | P8    | review + ladder    | execute-phase        | receipt current; relay check PASS          | receipt + relay check output           | planned |
 
 ## Triaged steps
 
@@ -389,8 +389,11 @@ confirms it — the lane asks via the triage's relay-seam = ask.
 
 (One row per AC at execution: `| AC | command | exit/digest | output ≤2 lines | verified-by |` — filled by the legs.)
 
-| AC | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
-| --- | --- | --- | --- | --- |
+| AC            | What was run                                | Exit / digest          | Output (≤2 lines)                                                    | Verified-by |
+| ------------- | ------------------------------------------- | ---------------------- | -------------------------------------------------------------------- | ----------- |
+| AC1 (P1 RED)  | `bun test test/release-decision-v2.test.ts` | exit 1                 | `0 pass / 11 fail` — the pre-v2 engine has no v2 shape               | leg 1       |
+| AC1 (P1 gate) | `bun test`                                  | exit 1, new suite only | `899 pass / 11 fail / 910 tests` — the new suite is the ONLY failure | leg 1       |
+| AC1 (P1 gate) | `bun run coverage-gate`                     | exit 0                 | `lines 85.30% / functions 85.94% (threshold 85.00%)`                 | leg 1       |
 
 ## Progress log
 
@@ -401,11 +404,15 @@ One entry per step taken. Format exactly:
 - 2026-12-27 — pre-spec (docs/pre-spec/2026-12-27-publish-ci-v2.md, 14 verified rows, questions: none) + unit doc created from issue #27 via forge-read at HEAD cff90498 (= origin/main); branch feat/15-publish-ci-v2; risk tier read via ceremony tier classify: standard (signals: []) — commit 3f0f9ef5 — next: triage.
 - 2026-12-27 — triage run (`unit-route --triage 15-publish-ci-v2`): 9 steps, tiers cheap/strong, budget strong, relay 9 legs = 8 phases + 1 coherence review; block pasted verbatim under `## Triaged steps`; decisions.md D1 carries the relay-seam question — commit 0248b106; roadmap row 15 in-progress — commit 01e1ef15 — next: owner answer on the route.
 - 2026-12-27 — owner answered D1 (ask 8bfba529): **relay legs** (9 = 8 phases + coherence review). Packet bootstrapped at `.agentic-workflow/relays/15-publish-ci-v2/` (git-excluded); `relay check` PASS; memory probe degraded (session-ambiguity) recorded at lane start, work continues — next: leg 1 = P1 (RED-first decision contract suite), dispatched via the relay seam.
+- 2026-12-27 — leg 1 = P1: `test/release-decision-v2.test.ts` written (11 rows: line-zero pi-align x.y.0 + the core's PATCH cadence 1.12.1→1.12.2; auto split consumes non-breaking and leaves breaking; all-breaking → refuse with the pi-align instruction; empty release → refuse; pi-line discordance across the three family pins → refuse; unreadable pi line → refuse; forced > pi-align > auto precedence; manual-patch orthogonal). RED verified against the pre-v2 `decideVersion`: `0 pass / 11 fail`; `bun test` → `899 pass / 11 fail` (the new suite is the ONLY failure), `bun run coverage-gate` PASS (85.30% / 85.94%) → commit f8397cbe — next: P2 (release core v2 + the two rule-8 rewrites).
 
 ## Next
 
-The triage, then the design/plan decision record, then the first execution
-phase per the triage's step list.
+P2 — release core v2: `decideVersion` v2 (line-zero pi-align, split, empty
+refusal, pi-line discordance refusal) + npm-authority `resolvePiLine` +
+selective consumption in `scripts/release-changesets.ts`, the CLI wiring in
+`scripts/release.ts`, and the two rule-8 rewrites (`test/release-changesets.test.ts`,
+`test/publication.test.ts`). P1's suite must turn GREEN as P2 lands.
 
 ## References
 
