@@ -7,3 +7,6 @@ coverage
 .pi/
 .pi-web/
 dist
+dist-bun
+.build.lock
+.build-stamp.json

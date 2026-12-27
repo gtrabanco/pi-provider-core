@@ -75,7 +75,7 @@ export function providerAttributionHeaderValue(): string | undefined {
       readFileSync(new URL("../package.json", import.meta.url), "utf-8"),
     ) as { version?: unknown };
     if (typeof pkg.version === "string" && pkg.version.length > 0) {
-      state.value = `${PACKAGE_IDENTITY}@${pkg.version}`;
+      state.value = `${PACKAGE_IDENTITY()}@${pkg.version}`;
     }
   } catch {
     // Unreadable package.json (virtual-module bundle, atypical loader):
