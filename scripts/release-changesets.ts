@@ -167,6 +167,8 @@ export interface VersionDecision {
   pending: string[];
   /** True when the decision consumed a subset of the pending backlog. */
   split: boolean;
+  /** True when `package.json` already carries the decided version (publish only). */
+  alreadyStamped: boolean;
 }
 
 export interface DecideOptions {
@@ -174,12 +176,14 @@ export interface DecideOptions {
   mode?: ReleaseMode;
   /** The current package version (defaults to `decideVersion`'s first argument). */
   current?: string;
-  /** Explicit version override (`forced`); must be semver and strictly exceed `current`. */
+  /** Explicit version override (`forced`); must be semver and strictly exceed the registry latest. */
   forced?: string;
   /** npm-authority pi line (see `resolvePiLine`). */
   piLine?: PiLineReading;
   /** Pending fragments feeding the decision. */
   fragments?: ChangesetFragment[];
+  /** npm latest of this package — the only authority `forced` validates against. */
+  registryLatest?: string;
 }
 
 /** Numeric semver comparison; a valid x.y.z parse is the caller's job. */
@@ -237,10 +241,11 @@ function assertReadablePiLine(reading: PiLineReading | undefined): string {
  *   nothing pending: refuse (empty release).
  * - **manual-patch** — always a PATCH regardless of the pi line (fragments
  *   optional, like a forced version-only release).
- * - **forced** — explicit version, must strictly exceed `current`; wins over
- *   every other mode and consumes every pending fragment.
- *
- * Precedence: forced > pi-align > auto; manual-patch is orthogonal.
+ * - **forced** — explicit version validated against the **npm registry**, never
+ *   `package.json`: refused when `forced <= registryLatest`, publish-only
+ *   (`alreadyStamped`) when `package.json` already carries it, otherwise it
+ *   stamps and consumes every pending fragment. Wins over every other mode;
+ *   `manual-patch` is orthogonal.
  */
 export function decideVersion(
   current: string,
@@ -258,10 +263,26 @@ export function decideVersion(
     if (!SEMVER.test(options.forced)) {
       throw new Error(`--version ${options.forced} is not x.y.z semver`);
     }
-    if (compareSemver(options.forced, current) <= 0) {
+    const registry = options.registryLatest;
+    if (registry === undefined || !SEMVER.test(registry)) {
       throw new Error(
-        `forced version ${options.forced} must exceed the current ${current} (never reuse or go backwards)`,
+        `forced version ${options.forced} needs a readable npm registry latest for this package (got ${JSON.stringify(registry)}); npm is the version authority — refusing instead of guessing`,
       );
+    }
+    if (compareSemver(options.forced, registry) <= 0) {
+      throw new Error(
+        `forced version ${options.forced} must exceed the npm registry latest ${registry} (never reuse or go backwards)`,
+      );
+    }
+    if (compareSemver(options.forced, current) === 0) {
+      return {
+        version: options.forced,
+        mode: "forced",
+        consume: [],
+        pending: allFiles,
+        split: false,
+        alreadyStamped: true,
+      };
     }
     return {
       version: options.forced,
@@ -269,6 +290,7 @@ export function decideVersion(
       consume: allFiles,
       pending: [],
       split: false,
+      alreadyStamped: false,
     };
   }
 
@@ -280,6 +302,7 @@ export function decideVersion(
       consume: allFiles,
       pending: [],
       split: false,
+      alreadyStamped: false,
     };
   }
 
@@ -299,6 +322,7 @@ export function decideVersion(
       consume: allFiles,
       pending: [],
       split: false,
+      alreadyStamped: false,
     };
   }
 
@@ -311,6 +335,7 @@ export function decideVersion(
       consume: allFiles,
       pending: [],
       split: false,
+      alreadyStamped: false,
     };
   }
 
@@ -338,6 +363,7 @@ export function decideVersion(
     consume,
     pending: breakingFiles,
     split: breakingFiles.length > 0,
+    alreadyStamped: false,
   };
 }
 

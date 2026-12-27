@@ -479,3 +479,85 @@ describe("publish.yml — the gate order (AC4)", () => {
     expect(run).toMatch(/release-args\.txt/);
   });
 });
+
+describe("publish.yml — the publish order and the built tarball (AC3)", () => {
+  test("the registry precheck runs before the decision step", () => {
+    const job = publishJob(loadWorkflow());
+
+    const precheckIndex = stepIndex(job, /Already stamped|^precheck /);
+    const decisionIndex = stepIndex(
+      job,
+      /Read the release decision|^decision /,
+    );
+
+    expect(precheckIndex).toBeGreaterThanOrEqual(0);
+    expect(decisionIndex).toBeGreaterThanOrEqual(0);
+    // A run whose package.json already exceeds the registry must be classified
+    // BEFORE the decision step reads the release decision — otherwise the CLI
+    // refuses on package.json and the precheck never runs (debug run B4).
+    expect(precheckIndex).toBeLessThan(decisionIndex);
+  });
+
+  test("the decision step is skipped when the precheck says already stamped", () => {
+    const job = publishJob(loadWorkflow());
+    const decision = steps(job).find((step) => step.id === "decision");
+    expect(decision).toBeDefined();
+
+    // Already stamped means publish-only: there is no version decision to
+    // read (no stamp, no changelog), so the decision step must not run at all.
+    expect(decision?.if ?? "").toMatch(/already_stamped/);
+  });
+
+  test("a build step runs before publish and guards the tarball entries", () => {
+    const job = publishJob(loadWorkflow());
+    const built = steps(job).find(
+      (step) =>
+        /^Build/.test(step.name ?? "") && /bun run build/.test(step.run ?? ""),
+    );
+    expect(built).toBeDefined();
+
+    const buildIndex = steps(job).indexOf(built as WorkflowStep);
+    const publishIndex = stepIndex(job, /Publish if version changed/);
+    expect(publishIndex).toBeGreaterThanOrEqual(0);
+    expect(buildIndex).toBeLessThan(publishIndex);
+
+    // The pack integrity guard: a build that silently produced nothing would
+    // ship a 3-file tarball (package.json + README + LICENSE, no dist/) — the
+    // guard refuses the publish unless the entry bundles are in the pack.
+    const guard = steps(job).find((step) => /npm pack/.test(step.run ?? ""));
+    expect(guard).toBeDefined();
+    const guardIndex = steps(job).indexOf(guard as WorkflowStep);
+    expect(guardIndex).toBeGreaterThanOrEqual(buildIndex);
+    expect(guardIndex).toBeLessThan(publishIndex);
+    expect(guard?.run ?? "").toMatch(/dist\/index\.js/);
+  });
+
+  test("a GitHub Release step runs after a successful publish, idempotently", () => {
+    const job = publishJob(loadWorkflow());
+    const release = steps(job).find((step) =>
+      /gh release create|softprops\/action-gh-release/.test(step.run ?? ""),
+    );
+    expect(release).toBeDefined();
+
+    const releaseIndex = steps(job).indexOf(release as WorkflowStep);
+    const publishIndex = stepIndex(job, /Publish if version changed/);
+    expect(releaseIndex).toBeGreaterThan(publishIndex);
+
+    // The release step must be idempotent across reruns and must carry the
+    // dry-run guard the other writing steps carry.
+    const guarded = `${release?.if ?? ""} ${release?.run ?? ""}`;
+    expect(guarded).toMatch(/dry_run/i);
+    expect(guarded).toMatch(/gh release view|--clobber|already exists/i);
+  });
+
+  test("the package.json files list ships the built dist dirs", () => {
+    const pkg = JSON.parse(
+      readFileSync(join(REPO_ROOT, "package.json"), "utf8"),
+    ) as { files?: string[] };
+
+    // The `files` allowlist is the tarball surface: dist/ is what `main` and
+    // the node/import export conditions resolve, dist-bun/ is the bun condition.
+    expect(pkg.files).toContain("dist/");
+    expect(pkg.files).toContain("dist-bun/");
+  });
+});

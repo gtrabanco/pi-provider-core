@@ -17,7 +17,20 @@ name: Publish
 #
 # Validation refuses contradictory inputs with an error that names the
 # correction (forced without a version; a version outside forced; an
-# unknown mode). The already-stamped probe lives in ONE step.
+# unknown mode). The already-stamped probe lives in ONE step and runs BEFORE
+# the decision step: when package.json already exceeds the registry (the
+# previous run stamped and pushed), the decision step is skipped and the run
+# is publish-only. The precheck never lets the CLI refuse on package.json —
+# npm is the version authority.
+#
+# Publish order (unit 17, AC3), in this order:
+#   precheck  the one already-stamped probe (local > registry → publish-only)
+#   decision  the CLI decision pass (a dry probe; writes nothing)
+#   build     `bun run build` + a pack-integrity guard: the tarball listing
+#             must carry the entry bundles every export condition resolves to
+#             (dist/ + dist-bun/ are gitignored, `files` ships them)
+#   publish   `npm publish` + the version tag
+#   release   an idempotent GitHub Release for the published version
 #
 # Gate order (unit 15, AC4): the publish job leans on unit 13's
 # `tests.yml` `Full gate` required check — it runs NO flat full-suite
@@ -80,8 +93,41 @@ jobs:
           git fetch origin main --depth=1
           git show origin/main:skills/pi-parity-sync/references/PROVIDER_REPOS.md > /tmp/PROVIDER_REPOS.md
 
+      - name: Already stamped or nothing to publish
+        id: precheck
+        if: inputs.dry_run != true && inputs.mode != 'republish'
+        env:
+          INPUT_MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+
+          # The ONE already-stamped probe (v1 carried a copy of it in two
+          # steps). It runs BEFORE the decision step: when package.json is
+          # already ahead of the registry the release decision must not be
+          # read at all (the CLI refuses a forced at package.json's own
+          # version — the verdict is publish-only, decided here).
+          LOCAL_VERSION=$(bun -e "console.log(require('./package.json').version)")
+          PACKAGE_NAME=$(bun -e "console.log(require('./package.json').name)")
+          REG_VERSION=$(bunx npm view "$PACKAGE_NAME" version 2>/dev/null || echo "unpublished")
+
+          if [ "$REG_VERSION" != "unpublished" ] \
+            && [ "$(printf '%s\n%s\n' "$REG_VERSION" "$LOCAL_VERSION" | sort -V | tail -1)" = "$LOCAL_VERSION" ] \
+            && [ "$LOCAL_VERSION" != "$REG_VERSION" ]; then
+            echo "package.json ($LOCAL_VERSION) already exceeds the registry ($REG_VERSION) — skipping the stamp, publishing directly."
+            echo "already_stamped=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "$LOCAL_VERSION" = "$REG_VERSION" ]; then
+            echo "::error::package.json ($LOCAL_VERSION) equals the registry version — nothing to publish; pick mode=republish to re-run the publish, or a stamping mode"
+            exit 1
+          fi
+
+          echo "already_stamped=false" >> "$GITHUB_OUTPUT"
+
       - name: Read the release decision
         id: decision
+        if: steps.precheck.outputs.already_stamped != 'true'
         env:
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_VERSION: ${{ inputs.version }}
@@ -186,6 +232,7 @@ jobs:
         env:
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          ALREADY_STAMPED: ${{ steps.precheck.outputs.already_stamped }}
         run: |
           set -euo pipefail
           {
@@ -196,40 +243,16 @@ jobs:
               echo "- dry_run: \`true\` — the decision is shown, nothing was stamped or published"
             fi
             echo
-            echo '```text'
-            cat "${DECISION_LOG}"
-            echo '```'
+            if [ "${ALREADY_STAMPED:-}" = "true" ]; then
+              # The precheck classified an already-stamped package (package.json
+              # ahead of the registry): publish-only, no decision was read.
+              echo "- already stamped: package.json is ahead of the npm registry — publish only, no stamp"
+            else
+              echo '```text'
+              cat "${DECISION_LOG}"
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Already stamped or nothing to publish
-        id: precheck
-        if: inputs.dry_run != true && inputs.mode != 'republish'
-        env:
-          INPUT_MODE: ${{ inputs.mode }}
-        run: |
-          set -euo pipefail
-
-          # The ONE already-stamped probe (v1 carried a copy of it in two
-          # steps): package.json in main may already be ahead of the registry
-          # because a previous run stamped and pushed the release commit.
-          LOCAL_VERSION=$(bun -e "console.log(require('./package.json').version)")
-          PACKAGE_NAME=$(bun -e "console.log(require('./package.json').name)")
-          REG_VERSION=$(bunx npm view "$PACKAGE_NAME" version 2>/dev/null || echo "unpublished")
-
-          if [ "$REG_VERSION" != "unpublished" ] \
-            && [ "$(printf '%s\n%s\n' "$REG_VERSION" "$LOCAL_VERSION" | sort -V | tail -1)" = "$LOCAL_VERSION" ] \
-            && [ "$LOCAL_VERSION" != "$REG_VERSION" ]; then
-            echo "package.json ($LOCAL_VERSION) already exceeds the registry ($REG_VERSION) — skipping the stamp, publishing directly."
-            echo "already_stamped=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if [ "$LOCAL_VERSION" = "$REG_VERSION" ]; then
-            echo "::error::package.json ($LOCAL_VERSION) equals the registry version — nothing to publish; pick mode=republish to re-run the publish, or a stamping mode"
-            exit 1
-          fi
-
-          echo "already_stamped=false" >> "$GITHUB_OUTPUT"
 
       - name: Stamp release (fragments + version)
         id: stamp
@@ -261,6 +284,46 @@ jobs:
           git push origin HEAD:"${GITHUB_REF_NAME}"
           echo "STAMPED_VERSION=${STAMPED_VERSION}" >> "$GITHUB_ENV"
 
+      - name: Build the package before packing
+        id: build
+        if: inputs.dry_run != true
+        run: |
+          set -euo pipefail
+
+          # `dist/` and `dist-bun/` are gitignored and `package.json`'s `files`
+          # allowlist ships them: building here is what makes the publish a
+          # real package instead of a 3-file tarball (package.json +
+          # README + LICENSE, no entry bundle).
+          bun run build
+
+          # Pack-integrity guard: the tarball listing must carry the entry
+          # bundles every export condition resolves to — a build that
+          # silently produced nothing refuses the publish instead of shipping
+          # a package nobody can import.
+          bunx npm pack --dry-run --json > /tmp/pack.json
+          bun -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync("/tmp/pack.json", "utf8"));
+            // npm <12 returns an array of reports, npm >=12 an object keyed
+            // by package name — both shapes are read.
+            const entries = Array.isArray(report) ? report : Object.values(report);
+            const entry = entries[0];
+            const names = new Set((entry?.files ?? []).map((f) => f.path));
+            const required = [
+              "dist/index.js",
+              "dist/core/index.js",
+              "dist/pi/index.js",
+              "dist/pi-roam/index.js",
+              "dist-bun/index.js",
+            ];
+            const missing = required.filter((path) => !names.has(path));
+            if (missing.length > 0) {
+              console.error(`::error::the pack listing is missing ${missing.join(", ")} — refusing to publish a tarball that cannot be imported`);
+              process.exit(1);
+            }
+            console.log(`pack integrity: ${names.size} files, entries present`);
+          '
+
       - name: Publish if version changed
         if: inputs.dry_run != true
         run: |
@@ -281,6 +344,35 @@ jobs:
 
           git tag "v$LOCAL_VERSION"
           git push origin "v$LOCAL_VERSION"
+          echo "PUBLISHED_VERSION=$LOCAL_VERSION" >> "$GITHUB_ENV"
+
+      - name: GitHub Release (idempotent)
+        id: release
+        if: inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          # GitHub releases are the other half of the version authority: a
+          # publish without a release leaves the version unaccounted for.
+          # Idempotent: a re-run finds the release (or the tag) and does
+          # nothing instead of failing.
+          VERSION=${PUBLISHED_VERSION:-$(bun -e "console.log(require('./package.json').version)")}
+          TAG="v$VERSION"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "GitHub Release $TAG already exists — nothing to do."
+            exit 0
+          fi
+
+          gh release create "$TAG" --title "$TAG" --notes "$TAG" || {
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              echo "GitHub Release $TAG already exists — nothing to do."
+              exit 0
+            fi
+            exit 1
+          }
 
       - name: Draft the parity notice artifact
         id: notice
