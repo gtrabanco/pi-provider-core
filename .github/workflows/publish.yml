@@ -67,18 +67,21 @@ on:
         default: false
         type: boolean
 
+# Workflow-level permissions are the deny-all floor: every job declares the
+# narrow set it needs. The publish job gets contents/packages/id-token; the
+# parity-issues job is the ONLY one that can open issues (and the only one
+# that can read FAMILY_TOKEN, held as an environment secret).
 permissions:
-  contents: write
-  packages: write
-  # The poster's tracking issues open in THIS repo with GITHUB_TOKEN; the
-  # job-level default would deny issue creation and 403 the poster.
-  issues: write
-  id-token: write # 👈 Obligatorio para Trusted Publishing sin contraseñas (OIDC)
+  contents: read
 
 jobs:
   publish:
     if: github.repository == 'gtrabanco/pi-provider-core'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # the stamp's release commit and the version tag
+      packages: write # npm publish
+      id-token: write # Trusted Publishing (OIDC) for npm — no token in env
     steps:
       - uses: actions/checkout@v5
 
@@ -417,9 +420,38 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+  # The issues leg is a SEPARATE job on a GitHub environment: FAMILY_TOKEN
+  # lives as an ENVIRONMENT secret of `parity-issues`, so no other job (and
+  # no future job) can read it, and the environment can carry protection
+  # rules (required reviewers / deployment branches). Collaborators get the
+  # token neither in their forks (fork PRs never receive secrets) nor here.
+  #
+  # needs: publish makes the notices wait for a successful publish — and in
+  # mode=republish (the re-check route) the publish job is skipped and
+  # needs is satisfied by skipped jobs, so the notices still run alone.
+  parity-issues:
+    name: Post the parity notices (FAMILY_TOKEN)
+    if: inputs.dry_run != true
+    needs: publish
+    runs-on: ubuntu-latest
+    # Un-gated permissions floor: this job opens/updates issues in the
+    # provider repos (via FAMILY_TOKEN) and tracking issues here
+    # (via GITHUB_TOKEN). Both writes are issue-scoped.
+    permissions:
+      issues: write
+    environment: parity-issues
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Download the parity notice artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: parity-notice
+          path: /tmp
+
       - name: Post the parity notices (FAMILY_TOKEN)
-        id: poster
-        if: inputs.dry_run != true
         env:
           FAMILY_TOKEN: ${{ secrets.FAMILY_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -428,15 +460,17 @@ jobs:
           set -euo pipefail
 
           # The token is a fine-grained PAT with issues:write on the provider
-          # repos (the owner adds it post-merge — see the unit doc's adoption
-          # checklist). Absent, the job fails closed: a release that cannot
-          # notify its consumers is a release that needs a human.
+          # repos, added as the `parity-issues` ENVIRONMENT secret (not a
+          # repository secret): only this job can read it, and the
+          # environment's protection rules gate every run that uses it.
+          # Absent, the job fails closed: a release that cannot notify its
+          # consumers is a release that needs a human.
           if [ -z "${FAMILY_TOKEN:-}" ]; then
-            echo "::error::FAMILY_TOKEN is not configured — add the fine-grained PAT (issues:write on the provider repos) as a repository secret and re-run"
+            echo "::error::FAMILY_TOKEN is not configured — add it as the parity-issues environment secret (fine-grained PAT, issues:write on the provider repos) and re-run"
             exit 1
           fi
 
-          # The artifact is read from the FILE the upload step attached; no
+          # The artifact comes from the publish job via download-artifact; no
           # report text or token ever crosses into this script's source.
           #
           # The universalize tracking issues open in THIS repo

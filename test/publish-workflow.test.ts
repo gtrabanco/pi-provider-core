@@ -111,12 +111,20 @@ function dispatchInputs(workflow: Workflow): Record<string, WorkflowInput> {
   return dispatch?.inputs ?? {};
 }
 
-/** The single job the workflow declares (publish is one job, one runner). */
+/** The main publish job: the decision/stamp/build/publish/release surface. */
 function publishJob(workflow: Workflow): WorkflowJob {
   const jobs = workflow.jobs ?? {};
-  const names = Object.keys(jobs);
-  expect(names.length).toBe(1);
-  return jobs[names[0] as string] as WorkflowJob;
+  const job = jobs["publish"] as WorkflowJob | undefined;
+  expect(job).toBeDefined();
+  return job as WorkflowJob;
+}
+
+/** The parity-issues job: the notices surface (environment-gated). */
+function parityJob(workflow: Workflow): WorkflowJob {
+  const jobs = workflow.jobs ?? {};
+  const job = jobs["parity-issues"] as WorkflowJob | undefined;
+  expect(job).toBeDefined();
+  return job as WorkflowJob;
 }
 
 function steps(job: WorkflowJob): WorkflowStep[] {

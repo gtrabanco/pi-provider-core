@@ -94,10 +94,11 @@ function loadWorkflow(): Workflow {
 /** All steps of every job, tagged with the job id. */
 function allSteps(
   workflow: Workflow,
-): Array<{ job: string; step: WorkflowStep }> {
-  const out: Array<{ job: string; step: WorkflowStep }> = [];
+): Array<{ job: string; step: WorkflowStep; jobIf?: string }> {
+  const out: Array<{ job: string; step: WorkflowStep; jobIf?: string }> = [];
   for (const [job, body] of Object.entries(workflow.jobs ?? {})) {
-    for (const step of body.steps ?? []) out.push({ job, step });
+    for (const step of body.steps ?? [])
+      out.push({ job, step, jobIf: body.if });
   }
   return out;
 }
@@ -702,13 +703,14 @@ describe("publish.yml — the poster step (AC6/AC7)", () => {
   });
 
   test("a failed poster fails the job (no continue-on-error on the poster step)", () => {
-    const steps = allSteps(loadWorkflow());
-    const poster = steps.find(({ step }) =>
+    const all = allSteps(loadWorkflow());
+    const poster = all.find(({ step }) =>
       /post/i.test(`${step.name ?? ""} ${step.id ?? ""}`),
     );
     expect(poster?.step["continue-on-error"] ?? false).toBe(false);
-    // The poster runs only on a real publish (not a dry run).
-    expect(poster?.step.if ?? "").toMatch(/dry_run/);
+    // The poster runs only on a real publish (not a dry run): the dry_run
+    // guard lives on the parity-issues JOB that owns the step.
+    expect(poster?.jobIf ?? "").toMatch(/dry_run/);
   });
 
   test("the notice step selects the surface filter from PROVIDER_REPOS.md", () => {

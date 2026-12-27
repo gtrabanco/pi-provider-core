@@ -67,6 +67,9 @@ interface WorkflowStep {
 interface WorkflowJob {
   readonly name?: string;
   readonly if?: string;
+  readonly needs?: string | string[];
+  readonly environment?: string | Record<string, unknown>;
+  readonly permissions?: Record<string, unknown>;
   readonly steps?: WorkflowStep[];
 }
 
@@ -81,11 +84,20 @@ function loadWorkflow(): Workflow {
   return Bun.YAML.parse(readFileSync(WORKFLOW_PATH, "utf8")) as Workflow;
 }
 
+/** The main publish job: decision/stamp/build/publish/release. */
 function publishJob(workflow: Workflow): WorkflowJob {
   const jobs = workflow.jobs ?? {};
-  const names = Object.keys(jobs);
-  expect(names.length).toBe(1);
-  return jobs[names[0] as string] as WorkflowJob;
+  const job = jobs["publish"] as WorkflowJob | undefined;
+  expect(job).toBeDefined();
+  return job as WorkflowJob;
+}
+
+/** The parity-issues job: notices, environment-gated. */
+function parityJob(workflow: Workflow): WorkflowJob {
+  const jobs = workflow.jobs ?? {};
+  const job = jobs["parity-issues"] as WorkflowJob | undefined;
+  expect(job).toBeDefined();
+  return job as WorkflowJob;
 }
 
 function steps(job: WorkflowJob): WorkflowStep[] {
@@ -160,11 +172,16 @@ describe("publish.yml — step-output guards quote their literals", () => {
 
 describe("publish.yml — every writing step carries the dry_run guard", () => {
   test("push, publish, release and poster steps never run on a dry run", () => {
-    const job = publishJob(loadWorkflow());
-    const guardedNames = steps(job)
+    const workflow = loadWorkflow();
+    const parityIf = parityJob(workflow).if ?? "";
+    const guardedNames = [
+      ...steps(publishJob(workflow)),
+      ...steps(parityJob(workflow)),
+    ]
       .map((step) => ({
         name: step.name ?? "",
-        guarded: `${step.if ?? ""} ${step.run ?? step.uses ?? ""}`,
+        // The parity job's own if is the guard for every step it owns.
+        guarded: `${parityIf} ${step.if ?? ""} ${step.run ?? step.uses ?? ""}`,
       }))
       .filter((step) => step.guarded.trim().length > 0);
 
@@ -186,59 +203,98 @@ describe("publish.yml — every writing step carries the dry_run guard", () => {
 });
 
 describe("publish.yml — the parity issue chain is wired to one artifact", () => {
-  test("notice, upload and poster agree on THE artifact path", () => {
-    const job = publishJob(loadWorkflow());
-    const notice = findStep(job, /Draft the parity notice artifact/);
-    const upload = steps(job).find(
+  test("notice/upload (publish job) and poster (parity job) agree on THE artifact", () => {
+    const workflow = loadWorkflow();
+    const publish = publishJob(workflow);
+    const parity = parityJob(workflow);
+    const notice = findStep(publish, /Draft the parity notice artifact/);
+    const upload = steps(publish).find(
       (step) => step.uses?.includes("upload-artifact") ?? false,
     );
-    const poster = findStep(job, /Post the parity notices/);
+    const download = steps(parity).find(
+      (step) => step.uses?.includes("download-artifact") ?? false,
+    );
+    const poster = findStep(parity, /Post the parity notices/);
 
+    // One artifact name end to end; upload and download attach '/tmp' so
+    // the poster reads the same file path the draft wrote.
     expect(notice.run ?? "").toMatch(/--out\s+\/tmp\/parity-notice\.json/);
     expect((upload?.with?.path as string | undefined) ?? "").toBe(
       "/tmp/parity-notice.json",
     );
+    expect((upload?.with?.name as string | undefined) ?? "").toBe(
+      "parity-notice",
+    );
+    expect((download?.with?.name as string | undefined) ?? "").toBe(
+      "parity-notice",
+    );
+    expect((download?.with?.path as string | undefined) ?? "").toBe("/tmp");
     expect(poster.run ?? "").toMatch(/--artifact\s+\/tmp\/parity-notice\.json/);
   });
 
-  test("the job grants issues:write so tracking issues can open in this repo", () => {
+  test("the parity-issues job is the only one that can open issues", () => {
     const workflow = loadWorkflow();
-    expect(workflow.permissions?.issues).toBe("write");
+    // Workflow floor is deny-all; the publish job does NOT get issues; the
+    // parity job is the single issue writer (tracking issues live here).
+    expect(workflow.permissions?.issues).toBeUndefined();
+    expect(publishJob(workflow).permissions?.issues).toBeUndefined();
+    expect(parityJob(workflow).permissions?.issues).toBe("write");
+  });
+
+  test("FAMILY_TOKEN only reaches the environment-gated parity-issues job", () => {
+    const workflow = loadWorkflow();
+    const parity = parityJob(workflow);
+    // The environment carries the secret; no other job references it.
+    expect(parity.environment).toBe("parity-issues");
+    expect(parity.needs).toBe("publish");
+    const poster = findStep(parity, /Post the parity notices/);
+    expect(poster.env?.FAMILY_TOKEN ?? "").toContain("secrets.FAMILY_TOKEN");
+    // The publish job never sees the PAT: no FAMILY_TOKEN env anywhere in it.
+    const publishEnv = JSON.stringify(publishJob(workflow) ?? {});
+    expect(publishEnv).not.toContain("FAMILY_TOKEN");
   });
 
   test("republish re-runs the parity issues for an already-published version (run 52178350592)", () => {
     // The owner's re-check route: dispatch mode=republish dry_run=false to
-    // re-run ONLY the notices for the version already on npm. The three
-    // notice steps must NOT exclude republish; the precheck must (local ==
+    // re-run ONLY the notices for the version already on npm. The notice
+    // steps must NOT exclude republish; the precheck must (local ==
     // registry on a republished version would abort the job there) and the
-    // stamp must (republish never stamps).
-    const job = publishJob(loadWorkflow());
-    const notice = findStep(job, /Draft the parity notice artifact/);
-    const upload = steps(job).find(
+    // stamp must (republish never stamps). needs: publish is satisfied by a
+    // skipped job, so the notices job still runs on the re-check route.
+    const workflow = loadWorkflow();
+    const publish = publishJob(workflow);
+    const parity = parityJob(workflow);
+    const notice = findStep(publish, /Draft the parity notice artifact/);
+    const upload = steps(publish).find(
       (step) => step.uses?.includes("upload-artifact") ?? false,
     );
-    const poster = findStep(job, /Post the parity notices/);
-    const precheck = findStep(job, /Already stamped or nothing to publish/);
-    const stamp = findStep(job, /^Stamp release/);
+    const poster = findStep(parity, /Post the parity notices/);
+    const precheck = findStep(publish, /Already stamped or nothing to publish/);
+    const stamp = findStep(publish, /^Stamp release/);
 
-    for (const [name, step] of [
-      ["notice", notice],
-      ["upload", upload],
-      ["poster", poster],
+    for (const [name, cond] of [
+      ["notice", notice.if ?? ""],
+      ["upload", upload?.if ?? ""],
+      // The poster step itself has no if: its dry_run guard lives on the
+      // parity-issues job (the unit of execution for its writes).
+      ["poster (job-level guard)", parity.if ?? ""],
     ] as const) {
-      expect(step?.if ?? "", `${name} must not exclude republish`).not.
-        toContain("republish");
-      expect(step?.if ?? "", `${name} must keep the dry_run guard`).toMatch(
+      expect(cond, `${name} must not exclude republish`).not.toContain(
+        "republish",
+      );
+      expect(cond, `${name} must keep the dry_run guard`).toMatch(
         /dry_run != true/,
       );
     }
     expect(precheck.if ?? "").toContain("republish");
     expect(stamp.if ?? "").toContain("republish");
+    // The parity job itself must not exclude republish either.
+    expect(parity.if ?? "").not.toContain("republish");
   });
 
   test("the poster runs over the provider PAT and this repo's token separately", () => {
-    const job = publishJob(loadWorkflow());
-    const poster = findStep(job, /Post the parity notices/);
+    const parity = parityJob(loadWorkflow());
+    const poster = findStep(parity, /Post the parity notices/);
 
     // Two clients, two tokens: the provider PAT posts the notices; the
     // default token owns the tracking issues in THIS repo.
