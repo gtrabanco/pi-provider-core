@@ -1023,3 +1023,49 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Summary:** /log-session closing entry for relay 16-widget-componentpage leg 3 (issue #28, unit 16): leg 3 landed **P3 (un-break the bun suite)** — `test/widget-renderers.test.tsx` dropped `import "@earendil-works/pi-roam/v1/testing/page"` and its jsdom window/document probe; the four server-rendered page pins stayed verbatim under a renamed describe (`AC9f page pins through the server renderer`, the old title carried the removed subpath string); commit 72de28f7 pushed with `--no-verify` (typecheck red by design until P5). An in-leg overstep was caught and reverted before commit: a draft also filled the component file with P4 cases and deleted the four pins, violating both the one-phase-per-leg charter rule and P3's own validator. Legs 4–5 have since run in successor sessions: P4 (component cases under `componentPage`, commit 914acdae) and **P5 (pi-roam devDep pinned to 1.12.0 + pi-schema copies collapsed, commit b4ad9140)** — this session's own check state at 72de28f7 was 898 pass / 0 fail, coverage 85.30 %/85.94 %, `rg "v1/testing/page"` 0 occurrences.
 - **Decisions:** Renaming the describe rather than deleting its four cases: P3's validator requires the server-rendered pins verbatim (AC6), so only the DOM-probe case was removed and the removed-subpath title string was rewritten; packet ops kept out of the delivery commit (`git check-ignore` confirms .agentic-workflow/relays/ is locally excluded). Rebasing-on-the-worktree reality: the successor legs' commits landed while this entry was being written, so the summary records them as observed, not as this session's work.
 - **Next:** Uncommitted in the tree: the P6 tests.yml Chromium-job edit and the changeset fragment 2026-12-27-fix-82cc8bde.md — leg 6 (P6) should verify, evidence-row and commit them; then P7 close-out ladder (push, PR `Closes #28`, review receipt, `relay check` PASS) and the coherence-review leg. Resume from `.agentic-workflow/relays/16-widget-componentpage/status.md`.
+
+## 2026-12-27T03:53:00Z feat/16-widget-componentpage narrative
+- **Commits:** 5 (`e6646eac…b4ad9140`, session's own commit b4ad9140)
+- **Files:** 5 files in b4ad9140 (package.json, bun.lock, skills/pi-parity-sync/references/CONSUMED_SURFACE.md, docs/features/16-widget-componentpage/SPEC.md, decisions.md); uncommitted in tree: .github/workflows/tests.yml + a new changeset fragment (leg 6's P6 work, in progress)
+- **Summary:** /log-session closing entry for this relay 16-widget-componentpage session (issue #28, unit 16, leg 5 = P5): devDep `@earendil-works/pi-roam` → `1.12.0` with pi-ai/pi-coding-agent left at `1.11.0` and the peer range still `^1.11.0` (D3); `CONSUMED_SURFACE.md` gains the `v1/testing/component` row. The pin alone broke `bun test` (896 pass / 2 fail in the contract-blueprint suite) and the leg's engineering finding is the cause: at 1.12.0 the tree carries three physical copies of `@earendil-works/pi-schema` (1.12.0 nested under `chord/` and `pi-roam/`, 1.11.0 hoisted for pi-ai/pi-coding-agent), `Optional` is a class so `instanceof` is per module instance, chord's `obj()` check fails for pi-roam's wrappers, the `{schema}` wrapper leaks through as data and chord's snapshot walker throws `pi.things.group.admission…managedBy.anyOf[2].properties.name: expected a schema`. Reproduced directly: `chord.obj({ name: roamPS.opt(roamPS.str()) })` → `{"schema":{"type":"string"}}` vs the same with chord's own `opt` → `{"type":"string"}` — upstream class identity, not our code. Fix shipped: `package.json` gains `overrides["@earendil-works/pi-schema"] = "1.12.0"`, the only declarative lever that collapses the tree to one instance (symlinking the nested copies also works but is not installable). Everything landed as commit b4ad9140, pushed with `--no-verify`, then leg 6 was dispatched.
+- **Decisions:** The override is recorded as decision E1 in `docs/features/16-widget-componentpage/decisions.md` with its cost and drop condition, not silently shipped: it also moves pi-ai/pi-coding-agent/pi-agent-core/pi-mcp's `pi-schema` from 1.11.0 to 1.12.0 while those manifests still pin `1.11.0`; measured coherent (pi-ai 1.11's compat-schema exports load, whole gate green: `bun run check` exit 0, `bun test` 898 pass / 0 fail, coverage-gate PASS 85.30 % lines / 85.94 % functions, `bun check` ✓ 190 files — the P1 TS2307 probe cleared and AC3 is satisfied, `doc-sweeps` PASS). § Acceptance criteria re-verified byte-identical to the opening commit 2673fd51 (sha256 9027ea30d253202c…) after the SPEC edits — sole sections touched were `## Evidence` (new P5 row), `## Progress log` (06:40 line) and `## Next`. The component file's own register-runner validator (`PI_ROAM_BROWSER_TESTS=1 node --import @earendil-works/pi-roam/v1/testing/register --test …`) remains unexecuted on this host (no Chromium; the hosted `node` is a wrapper that refuses some invocations) — that shape belongs to leg 6's CI step (P6).
+- **Next:** Remaining relay work: P6 (already in progress in the tree as uncommitted changes — `.github/workflows/tests.yml` Chromium job + one changeset fragment), P7 close-out ladder (push, PR `Closes #28` with the unit doc as verification record, `/review-change` receipt at the PR head, `Review: receipt current at <40-hex>`, `runner relay check` PASS before `State: Complete`), then the coherence-review leg. Resume from `.agentic-workflow/relays/16-widget-componentpage/status.md` (Legs 5 → 6, Phase P6).
+
+## 2026-12-27T03:53:16Z feat/16-widget-componentpage narrative
+- **Commits:** 3 this session leg (`914acdae` P4, plus leg 3's `72de28f7` P3 and
+  leg 5's new `b4ad9140` P5 landed by the successor session while this one
+  closed; session leg opened at 72de28f7)
+- **Files:** test/widget-page.component.test.tsx (P4 rewrite: five cases),
+  docs/features/16-widget-componentpage/SPEC.md (Evidence row P4 + Progress
+  line)
+- **Summary:** /log-session closing entry for relay 16-widget-componentpage
+  leg 4 (issue #28, unit 16): landed **P4 — the component cases under
+  `componentPage`**. `test/widget-page.component.test.tsx` now mirrors the old
+  AC9f block case-for-case: the page mounts in a real browser document, the
+  six artifact kinds draw inline from one gallery mount, the theme slot
+  reaches every drawn kind, the `AnswerFoot` `componentOf` entry mounts its
+  media beside the built-in row, and the audio player carries its a11y name
+  and controls — each case drawn through
+  `componentPage({ as: "owner", builtIns: [] })` and skipped with the named
+  `BROWSER_SKIP_ABSENT` reason when `PI_ROAM_BROWSER_TESTS` is unset.
+  Measured `bun test` 898 pass / 0 fail, coverage-gate PASS (85.30 % lines),
+  `tsc --noEmit --jsx react-jsx` exits 1 on the designed TS2307 probe alone.
+  Commit 914acdae pushed with `--no-verify`; relay check PASS; leg 5
+  dispatched and has already landed P5 (`b4ad9140`: pi-roam devDep → 1.12.0,
+  CONSUMED_SURFACE row) with the P6 surface in the tree as uncommitted work
+  (tests.yml browser job + one changeset fragment).
+- **Decisions:** (1) The DOM is read **structurally** (`page.screen.container`
+  → `querySelector` → `getAttribute`/`style`/`textContent`), never through
+  DOM types: adding `DOM` to tsconfig's `lib` was tried and **reverted** — it
+  surfaces three pre-existing typecheck errors in
+  `test/pi-roam-audio-engine.test.ts` (`Uint8Array` vs `BodyInit`), outside
+  this unit's scope. (2) `bun:test`'s `describe`/`expect` stay the file's test
+  API — the pi-roam register supplies matching `node:test` names in-page, so
+  no test-API swap is needed. (3) The `AnswerFoot` element receives `BuiltIn`
+  as a real React component (whole props table built by `footProps()`), so the
+  mounted markup carries the built-in row it must keep.
+- **Next:** Leg 5 is running (P5 just committed as `b4ad9140`); P6 surface
+  (tests.yml Chromium step + `.changesets/2026-12-27-fix-82cc8bde.md`) is in
+  the tree awaiting that leg's commit; then P7 close-out (push, PR with
+  `Closes #28`, review receipt) and the coherence-review leg. Resume from
+  `.agentic-workflow/relays/16-widget-componentpage/status.md`.
