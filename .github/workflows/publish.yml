@@ -70,6 +70,9 @@ on:
 permissions:
   contents: write
   packages: write
+  # The poster's tracking issues open in THIS repo with GITHUB_TOKEN; the
+  # job-level default would deny issue creation and 403 the poster.
+  issues: write
   id-token: write # 👈 Obligatorio para Trusted Publishing sin contraseñas (OIDC)
 
 jobs:
@@ -256,7 +259,7 @@ jobs:
 
       - name: Stamp release (fragments + version)
         id: stamp
-        if: inputs.dry_run != true && inputs.mode != 'republish' && steps.precheck.outputs.already_stamped != true && (steps.decision.outputs.line_moved != 'true' || steps.gate.outputs.pin_gate == 'pass')
+        if: inputs.dry_run != true && inputs.mode != 'republish' && steps.precheck.outputs.already_stamped != 'true' && (steps.decision.outputs.line_moved != 'true' || steps.gate.outputs.pin_gate == 'pass')
         env:
           GATE_PINS: ${{ steps.decision.outputs.line_moved }}
         run: |
