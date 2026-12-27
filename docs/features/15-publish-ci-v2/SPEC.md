@@ -432,6 +432,99 @@ confirms it — the lane asks via the triage's relay-seam = ask.
 | AC7 (P7 gate) | `bun run typecheck`                         | exit 0                 | `No type errors in 197 files`                                                                                            | leg 7       |
 | AC7 (P7 gate) | `bun run tools/doc-sweeps.ts`               | exit 0                 | `doc-sweeps: PASS`                                                                                                       | leg 7       |
 
+## Review
+
+**R1** — 2026-12-27 · R · review-change cycle 1 (attempt 1 of max 3) · HEAD
+91e54c88 (branch `feat/15-publish-ci-v2`; base `main` @ cff90498) · fresh
+context · scope: the whole unit result against `## Acceptance criteria`
+(AC1–AC8) · axes code, verify, security, perf · design/a11y/brand/seo skipped
+(library/SDK, no UI surface) · reviewed work: the branch delta vs `main` (24
+commits, 24 files, +6147/−767) re-measured at this head · findings: **0
+blockers**, 0 corrections owed · Decision: **REVIEW-PASS** (attempt 1 of max
+3).
+
+| id | S# / file:line | axis | severity | impact | class | route |
+| --- | --- | --- | --- | --- | --- | --- |
+| — | no row | — | — | — | — | — |
+
+- **AC1 (P1)** — `test/release-decision-v2.test.ts` (11 rows) is the RED-first
+  contract; its rows still pin the v2 shape over the P2 engine (line-zero
+  pi-align `x.y.0`, `1.12.1` → `1.12.2` on an unmoved line, split, all-breaking
+  refusal, empty-release refusal, discordant/unreadable pi line refusal,
+  forced > pi-align > auto, manual-patch orthogonal). Verified at this head:
+  suite green.
+- **AC2 (P2)** — `scripts/release-changesets.ts` `decideVersion`/`resolvePiLine`
+  take the line from the three family pins and the npm dist-tags probe (no
+  `--pi-align` argument exists in the CLI surface: `rg '--pi-align'` finds
+  none); `stampChangelogAndPackage` consumes the `only` list and returns
+  `{ consumed, pending }`; `scripts/release.ts` reads the npm probe and
+  refuses an unreadable/discordant line. `bun run release -- --mode auto
+  --dry-run` at this head prints `pi line 1.11 (pins + npm)` and `v1.11.0 ->
+  v1.11.1 (auto (split): PATCH +27 fragment(s), 1 pending for the next
+  pi-align)` and writes nothing (`git status` clean after).
+- **AC3 (P3)** — `.github/workflows/publish.yml` parsed: inputs `mode` (choice,
+  default `auto`) + `version` + `dry_run`; no retired input (`version_mode`,
+  `pi_align`, `confirm_pi_align`, `skip_changesets`); every rejection path
+  prints an `::error::` naming the correction (unknown mode, forced without
+  version, version outside forced); the decision is written into
+  `$GITHUB_STEP_SUMMARY`; the already-stamped probe lives in exactly one step
+  (`Already stamped or nothing to publish`, guarded off on dry_run/republish).
+- **AC4 (P4)** — the gate order is in the parsed tree: `Read the release
+  decision` is always a dry probe and emits `line_moved`; `Gate the new pins
+  (test + typecheck)` (`id: gate`) is guarded on `line_moved == 'true'` and
+  runs `bun install` + `bun test` + `bun run typecheck` before the stamp, whose
+  `if:` requires `gate.outputs.pin_gate == 'pass'` when the line moved; the
+  default track carries no flat `bun test` (the only `bun test` in the job is
+  inside the gate step).
+- **AC5 (P5)** — `scripts/api-delta.ts` (+ `bun run api-delta`) reads the
+  unit-13 snapshot or a build dir, diffs the value surface + the `dist/**/*.d.ts`
+  set, prints diffable text or `--json`, exits 1 on a gated removal and 2 on
+  an unreadable input; deterministic (sorted names, no clock, no network, no
+  LLM). Suite 28 rows green; the snapshot-vs-build pair is `api-delta: no
+  delta` (the declaration reader reproduces the 407/407/20/71 names), the
+  1.11.0-vs-today pair is `+137 names, -23 names` with the gated removals.
+- **AC6 (P6)** — `scripts/parity-notice.ts` instantiates `ISSUE_TEMPLATE.md`
+  per host surface from the table `skills/pi-parity-sync/references/PROVIDER_REPOS.md`,
+  refuses any field naming the core or a module path (`assertNeutral` over
+  every field including the universalize rows), opens each body with the
+  `<!-- parity-dedup: … -->` marker, and calls out an empty verification block
+  instead of shipping it blank. `scripts/parity-poster.ts` lists the open
+  `parity-monitor` issues and updates the marker-matched one / creates only
+  when absent, skips `planned` rows with a warning, and builds its client over
+  `fetch` + `FAMILY_TOKEN` from the env (never printed; a non-2xx error echoes
+  no header). The workflow step fails closed when the secret is absent.
+- **AC7 (P7)** — `stampChangelogAndPackage` copies each consumed fragment to
+  `.changesets/delivered/<version>/` before deleting it (a split archives only
+  what it consumed; the pending breaking fragment stays on disk; a
+  zero-fragment forced release writes no archive dir) and `collectFragments`
+  never reads the archive as pending. The item file's `universalize[]` renders
+  its own notice section and the poster opens one tracking issue per item in
+  this repo (`--tracking-repo`, title `pi <version> parity — universalize:
+  <item>`, deduped by title) through a separate client built from
+  `GITHUB_TOKEN` (never `FAMILY_TOKEN`), recorded in `result.tracking` and
+  counted by `resumeReport` as `tracking:<title>` so a failed post fails the
+  run and the next run opens only the missing one.
+- **AC8 (P8)** — the close-out ladder runs in the leg that owns this line
+  (push, PR `Closes #27` with this doc as the verification record,
+  `review-receipt` at the pushed head, `Review:` line, `relay check` PASS).
+
+**V1** — 2026-12-27 · V · FINDING-VERIFY at 91e54c88 · candidates re-checked 0
+(no finding row), the gate re-run at this head instead: `bun run check` exit
+0 — 1015 pass / 0 fail, 3,858 expect(), 69 files; coverage-gate: PASS (lines
+85.09% 13730/16136, functions 86.28% 1157/1341 vs 85.00% gate); no type errors
+in 197 files; `bun run tools/doc-sweeps.ts` exit 0 (`doc-sweeps: PASS`);
+`phase-lint` PASS 8/8 (fingerprint c6998c9f…); `unit-doc 15-publish-ci-v2
+validate` ok:true (0 violations); `relay check` PASS; `bunx prettier --check`
+clean on every changed `.ts`, the workflow and the reference doc (the
+pre-existing docs debt — `docs/LOGS.md`, `docs/ROADMAP.md`, this SPEC,
+`decisions.md`, the pre-spec — is untouched and does not block).
+
+**P1** — 2026-12-27 · P · REVIEW-PASS (attempt 1 of max 3) at HEAD 91e54c88 ·
+no PR yet, so no receipt is emitted; the close-out ladder (push, PR
+`Closes #27`, receipt current at the pushed head, `Review:` line, `relay
+check` PASS, `State: Complete`) is the remaining work. Review budget: 1 of 3
+used, latest result REVIEW-PASS, reviewed work 91e54c88.
+
 ## Progress log
 
 One entry per step taken. Format exactly:
@@ -449,12 +542,14 @@ One entry per step taken. Format exactly:
 - 2026-12-27 — leg 6 = P6: notice format + poster. `scripts/parity-notice.ts` (`bun run parity-notice`): parses `PROVIDER_REPOS.md` (repo | host surface | notes; a `planned` note marks a planned row), derives the surface list from that table, renders one body per host surface from `ISSUE_TEMPLATE.md` — the verification block verbatim, the adopt-now/later/not-applicable/workaround sections, the independent adoption checklist, the wire note and the AI sign-off last — refusing any field that names the core, a module path or `scripts/` (neutral-text rule), opening every body with `<!-- parity-dedup: <repo>:<version>:<surface> -->`, and calling out an empty verification block instead of shipping it blank; builds the `parity-notice.json` artifact (one title/marker/body row per repo). `scripts/parity-poster.ts` (`bun run parity-poster`): lists the open `parity-monitor` issues per repo and UPDATES the marker-matched one / CREATES only when absent, skips planned rows with a warning, records a failed row without stopping the rest, exits 1 while any row is missing (resume-only-missing on the next run), and builds its client over `fetch` + `FAMILY_TOKEN` read from the env (never printed; a non-2xx error carries no token). `publish.yml` gains three steps after publish: `Draft the parity notice artifact` (reads the pi line from the decision, `.github/parity-notice-items.json` if present, renders with the family table fetched from main), `Upload the parity notice artifact`, and `Post the parity notices (FAMILY_TOKEN)` (secret absent → `::error::` + exit 1, artifact read from the FILE, no `${{ }}` expression inside the run body). Process note `.github/PARITY_NOTICES.md` + reference `skills/pi-parity-sync/references/NOTICE_FORMAT.md` + README pointer + SKILL.md Half-2 note. Contract suites `test/parity-notice.test.ts` (31 rows) written RED-first (module-not-found) and `test/parity-poster.test.ts` (10 rows: argv, repo split, REST shape + auth header, non-2xx without the token, runPoster exit codes, planned-only artifact, render edges). Checks: `bun test test/parity-notice.test.ts test/parity-poster.test.ts` → `41 pass / 0 fail`; `bun test` → `1005 pass / 0 fail` (69 files); `bun run coverage-gate` PASS (85.06% / 86.24%); `bun run typecheck` clean (197 files); `bun run tools/doc-sweeps.ts` PASS; demo artifact: 4 rows (3 to post, 1 planned skipped). `FAMILY_TOKEN` is still not a repo secret — the poster fails closed and the owner adds it post-merge (adoption checklist row) → commit 462ab4bd — next: P7 (delivered archive + universalize tracking issue).
 - 2026-12-27 — leg 7 = P7: delivered archive + universalize tracking. `stampChangelogAndPackage` (`scripts/release-changesets.ts`) copies every consumed fragment to `.changesets/delivered/<version>/` before deleting it (a split's pending breaking fragments are never archived; a zero-fragment forced release writes no archive dir) and `collectFragments` never reads the archive as pending — `.changesets/README.md` rewritten to the v2 surface (the stale `--auto`/`--pi-align`/`--breaking` inference text is gone). `scripts/parity-notice.ts`: the item file gains `universalize[]` ({item, detail, gate}); a universalize item renders its own notice section (same neutral-text rule: a core name or path throws) and the artifact carries the list. `scripts/parity-poster.ts`: one tracking issue in THIS repo per universalize item (title `pi <version> parity — universalize: <item>`, deduped by title — update not duplicate) through a separate client built from the default `GITHUB_TOKEN` (the provider PAT never opens issues here), recorded in `result.tracking` and counted by `resumeReport` as `tracking:<title>`, so a failed tracking post fails the run and the next run opens only the missing one; the CLI gains `--tracking-repo` (default `gtrabanco/pi-provider-core`) and the workflow's poster step passes `${github.repository}`. Docs: `NOTICE_FORMAT.md` (universalize rows + artifact schema), `.github/PARITY_NOTICES.md` (tracking issues + the delivered archive). Contract suites extended RED-first: `test/release-changesets.test.ts` +4 archive rows (`30 pass / 3 fail` before), `test/parity-notice.test.ts` +6 universalize/tracking rows (`31 pass / 6 fail` before). Checks: `bun test` → `1015 pass / 0 fail` (69 files); `bun run coverage-gate` PASS (85.09% / 86.28%); `bun run typecheck` clean (197 files); `bun run tools/doc-sweeps.ts` PASS; `phase-lint` PASS 8/8 (fingerprint c6998c9f…); `unit-doc 15-publish-ci-v2 validate` ok; `relay check` PASS → commits 20affbad (code), 91166243 (evidence), 0f10bddc (format) — next: P8 (coherence review + close-out ladder).
 
+- 2026-12-27 — leg 8 (P8) coherence review (first pass, fresh context, attempt 1 of max 3): read the branch delta against `## Acceptance criteria` AC1–AC8, re-verified each criterion against the bytes (suite counts, the parsed `publish.yml` gate order and single already-stamped probe, the workflow's `mode`/`dry_run`/correction-naming validation, the `resolvePiLine` npm-authority read with no `--pi-align` argument, the archive + universalize tracking + resume contract, the notice neutral-text guard and marker dedup), and re-ran the whole gate at this head: `bun run check` exit 0 — 1015 pass / 0 fail, 3,858 expect(), 69 files, coverage-gate PASS (lines 85.09% 13730/16136, functions 86.28% 1157/1341 vs 85.00% gate), no type errors in 197 files; `bun run tools/doc-sweeps.ts` PASS; `phase-lint` PASS 8/8 (fingerprint c6998c9f…); `unit-doc 15-publish-ci-v2 validate` ok:true; `relay check` PASS; `bunx prettier --check` clean on every changed .ts + the workflow + the reference doc (pre-existing docs debt untouched). Finding rows: none — **REVIEW-PASS**, attempt 1 of max 3, reviewed work 91e54c88. Receipts recorded under `## Review` (R1/V1/P1). **No receipt is emitted yet: the PR does not exist** — the close-out ladder is this leg's second half (push the branch, open the PR `Closes #27` with this doc as the verification record, `review-receipt emit --pr <N> --head <sha> --scope-base origin/main`, re-verify current, write the `Review:` line, `relay check` PASS, `State: Complete`) — next: close-out ladder in the same leg.
+
 ## Next
 
-P8: coherence review (fresh context, max 3 attempts total) + close-out
-ladder: push the branch, PR `Closes #27` with this doc as the verification
-record, `/review-change` receipt current at the head, `Review:` line,
-`relay check` PASS, then `State: Complete` in the packet.
+Close-out ladder (AC8): push `feat/15-publish-ci-v2`, open the PR `Closes #27`
+with `docs/features/15-publish-ci-v2/SPEC.md` as the verification record,
+emit the `/review-change` receipt at the pushed head and re-verify it current,
+record the `Review:` line, run `relay check` PASS, then `State: Complete`.
 
 ## References
 
