@@ -207,6 +207,7 @@ tarball ships with built dist/, a GitHub Release exists, and npmjs carries
 
 | AC | command | exit | output | verified-by |
 |---|---|---|---|---|
+| prep | `runner memory probe` | 0 | MEMORY PROBE — degraded · session-ambiguity failed (ambiguous_active_runtime_sessions ×1, sync_target_closed_space ×20) · all other rows ok · "record this in Evidence, keep working" | conductor (lane bootstrap) |
 | (pending) | | | | |
 
 ## Triaged steps
