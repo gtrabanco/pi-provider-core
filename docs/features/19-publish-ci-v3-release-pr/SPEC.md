@@ -353,6 +353,10 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 | P6 (green) | `bun test test/release-notes.test.ts test/publish-chain.test.ts test/publish-workflow.test.ts` at 24613e22e | 0 | 6 pass / 0 fail (release notes: section cut, no tag literal, missing-section throws, real CHANGELOG 1.12.1, workflow `--notes-file` wiring, CLI face) · 35 pass / 0 fail (chain, `CHANGELOG.md` pack row green) · 40 pass / 0 fail | leg 6 (P6) |
 | P6 (AC7) | `bunx npm pack --dry-run --json` at 24613e22e | 0 | listing outside `dist/`: `CHANGELOG.md`, `LICENSE`, `README.md`, `package.json` — the tarball carries the changelog | leg 6 (P6) |
 | P6 (gate) | `bun test` + `bun run coverage-gate` + `bun check --incremental --jsx react-jsx` at 24613e22e | 1 | suite 1122 pass / 0 fail (75 files) · coverage-gate PASS (85.96% lines / 87.31% functions) · typecheck: 2 pre-existing diagnostics in `test/publish-workflow.test.ts` (the P1 row's `PublishRouteAction` discriminant narrowing, unchanged since 9f5a7eec8, not touched this leg) | leg 6 (P6) |
+| P7 (review r1) | independent review (fresh context) of `6a53ab4ff..940ae897d` | — | REVIEW-FAIL — B1 the Release PR step passed `--body-file` (release-pr.ts short-circuited before its branch half; the workflow force-pushed bare), C1/C2 `gh pr list --state open` was blind to the `--draft` PR the create path opened, W1/W2 the new `push: branches: [main]` trigger + a refusing precheck turned every ordinary push to main red, W3 no stray-commit guard on the release branch | leg 7 (P7) |
+| P7 (review r2) | independent review of the corrections at 8becf8b4d | — | REVIEW-FAIL — F1 the final `Upload the parity notice artifact` step carried no silent-noop guard (a no-op push still failed on `if-no-files-found: error`), F2 the stamp step narrowed to `route == 'release-pr'` dropped the legitimate `route == 'stamp'` states (unpublished / local < registry), N2 the `--body-file` path still swallowed the origin/main mismatch | leg 7 (P7) |
+| P7 (review r3) | independent review of the corrections at 56e61be38 | — | REVIEW-PASS — F1/F2/N2 confirmed fixed against bytes and behaviour (route matrix re-driven: silent-noop / publish-only / release-pr / stamp all resolve, the stray-commit guard refuses with exit 1 and pushes nothing), no new defect; residual N3 (the sibling `parity-issues` job ran on the no-op route) closed in b06b521bd | leg 7 (P7) |
+| P7 (gate, final) | `bun run check` at b06b521bd | 0 | exit 0 — 1129 pass / 0 fail (75 files), coverage-gate PASS, typecheck clean over 207 files; `bunx prettier --check` clean on the three P7 files | leg 7 (P7) |
 | P7 (gate, AC8) | `bun run check` at e5e76a384 | 0 | exit 0 — suite 1122 pass / 0 fail (75 files), coverage-gate PASS (85.96% lines / 87.31% functions), typecheck clean over 207 files (the 2 `PublishRouteAction` diagnostics resolved in e5e76a384 by narrowing via `toEqual` instead of property access) | leg 7 (P7) |
 | P7 (scope) | `git diff --name-only 6a53ab4ff..HEAD -- src/` + `.changesets/*.md` pending fragments + `ls .changesets/delivered/1.12.0/*.md | wc -l` | 0 | 0 `src/` paths · 0 pending changeset fragments (`.changesets/README.md` + `delivered/1.12.0/` only) · 29 delivered fragments on disk | leg 7 (P7) |
 | P5 (typecheck red, pre-existing) | `bunx tsc --noEmit --jsx react-jsx` | 2 | 3 diagnostics, all pre-existing in the P1/P2 RED-row files (`test/publish-workflow.test.ts` discriminant narrowing on `PublishRouteAction`, `test/release-notes.test.ts` importing the P6 module that does not exist yet) — identical before P5 (stash-verified) | leg 5 (P5) |
@@ -397,13 +401,35 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 
 2026-12-28 — leg 7 / P7 — full gate green. The 2 typecheck diagnostics left in `test/publish-workflow.test.ts` (P1 row reading `.note`/`.message` off the un-narrowed `PublishRouteAction`) fixed in e5e76a384 by asserting the whole discriminated result with `toEqual` (`action` + `note`/`message` matchers) instead of property access — same assertions, narrowed types, no expectation relaxed. `bun run check` → exit 0 (1122 pass / 0 fail across 75 files; coverage-gate PASS 85.96% / 87.31%; typecheck clean 207 files). Scope pins: zero `src/` diffs, no changeset fragment owed (CI-only), `git push origin HEAD` / `git push origin main` → 0 matches, `.changesets/delivered/1.12.0` = 29 files. Committed e5e76a384. Next: coherence-review leg + close-out ladder (push, PR `Closes #38`, `/review-change` receipt, `Review:` line, relay check PASS).
 
+## Review
+
+- **R1** — 2026-12-28 · review-change attempt 1 · head 940ae897d · independent
+  fresh-context reviewer over `6a53ab4ff..940ae897d` against the frozen
+  `## Acceptance criteria` · axes code, security, verify, workflow-shell ·
+  verdict REVIEW-FAIL: B1 (the Release PR step passed `--body-file`, so
+  `scripts/release-pr.ts` short-circuited before its branch half and the
+  workflow force-pushed bare), C1/C2 (`gh pr list --state open` blind to the
+  `--draft` PR the create path opened), W1/W2 (`push: branches: [main]` plus a
+  refusing precheck turned a no-fragment push into a red run), W3 (no
+  stray-commit guard on `release/v<next>`) · corrections in 8becf8b4d.
+- **R2** — 2026-12-28 · attempt 2 · head 8becf8b4d · scope: the corrections ·
+  verdict REVIEW-FAIL: F1 (the tail `Upload the parity notice artifact` step
+  had no silent-noop guard), F2 (the stamp step narrowed to
+  `route == 'release-pr'`, dropping the `route == 'stamp'` states), N2 (the
+  `--body-file` path still swallowed the origin/main mismatch) · corrections
+  in 56e61be38.
+- **R3** — 2026-12-28 · attempt 3 (final of 3) · head 56e61be38 · scope: the
+  attempt-2 corrections · verdict REVIEW-PASS: F1/F2/N2 confirmed fixed
+  against bytes and behaviour (all four precheck routes re-driven, the
+  stray-commit guard refuses with exit 1 and pushes nothing), no new defect;
+  residual N3 (the sibling `parity-issues` job ran on the no-op route) closed
+  in b06b521bd · reviewed work: `6a53ab4ff..b06b521bd`.
+
 ## Next
 
-P7 close-out ladder (pending): the coherence-review leg reviews the whole
-relay result, pushes the branch, opens the PR with `Closes #38` and the unit
-doc as verification record, posts the `/review-change` receipt at the PR head
-and records `Review: receipt current at <40-hex> · pr <url>` before
-`State: Complete`.
+Close-out ladder complete: the branch is pushed, PR #39 is open with
+`Closes #38` and this unit doc as the verification record, and the
+`/review-change` receipt is posted at the head (`b06b521bd`).
 
 ## References
 
