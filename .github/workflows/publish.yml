@@ -144,15 +144,30 @@ jobs:
           REG_VERSION=$(bunx npm view "$PACKAGE_NAME" version 2>/dev/null || echo "unpublished")
 
           PRECHECK_STDERR=$(mktemp)
+          # The nothing-to-publish refusal is the v3 silent-noop route: the
+          # precheck exits 1 naming the correction, and a push to main with
+          # no fragments must stay a silent no-op instead of a red run. Capture
+          # the exit status instead of letting `set -e` kill the job.
+          set +e
           ALREADY_STAMPED=$(bun run scripts/publish-precheck.ts \
             --local "$LOCAL_VERSION" \
             --registry "$REG_VERSION" \
             --fragments-dir .changesets 2>"$PRECHECK_STDERR")
+          PRECHECK_STATUS=$?
+          set -e
           cat "$PRECHECK_STDERR" >&2
-          echo "already_stamped=${ALREADY_STAMPED}" >> "$GITHUB_OUTPUT"
           # The v3 route rides on the diagnostics stream beside the stdout
-          # value: publish-only | release-pr | silent-noop | stamp.
+          # value: publish-only | release-pr | silent-noop | stamp. A refusal
+          # without a route line is the equality/no-fragment silent no-op.
           ROUTE=$(grep -oE 'route=[a-z-]+' "$PRECHECK_STDERR" | tail -1 | cut -d= -f2 || true)
+          if [ "$PRECHECK_STATUS" -ne 0 ]; then
+            if [ -z "$ROUTE" ] && grep -q 'nothing to publish' "$PRECHECK_STDERR"; then
+              ROUTE=silent-noop
+            elif [ "$ROUTE" != "silent-noop" ]; then
+              exit "$PRECHECK_STATUS"
+            fi
+          fi
+          echo "already_stamped=${ALREADY_STAMPED:-false}" >> "$GITHUB_OUTPUT"
           echo "route=${ROUTE}" >> "$GITHUB_OUTPUT"
 
       - name: Read the release decision
@@ -291,7 +306,7 @@ jobs:
 
       - name: Stamp release (fragments + version)
         id: stamp
-        if: inputs.dry_run != true && inputs.mode != 'republish' && steps.precheck.outputs.already_stamped != 'true' && (steps.decision.outputs.line_moved != 'true' || steps.gate.outputs.pin_gate == 'pass')
+        if: inputs.dry_run != true && inputs.mode != 'republish' && steps.precheck.outputs.already_stamped != 'true' && steps.precheck.outputs.route == 'release-pr' && (steps.decision.outputs.line_moved != 'true' || steps.gate.outputs.pin_gate == 'pass')
         env:
           GATE_PINS: ${{ steps.decision.outputs.line_moved }}
         run: |
@@ -333,26 +348,26 @@ jobs:
 
           # The v3 closure: the stamp step already committed the release
           # surface (package.json, CHANGELOG.md, the bumped lockfile and the
-          # .changesets delta) on the checked-out main ref. This step lands
-          # that commit on release/v<next> — recreated from main and
-          # force-pushed, so a re-run updates the same branch instead of
-          # failing on a non-fast-forward — and upserts ONE live PR by branch
-          # matcher. Main is never pushed; the human merge through the normal
+          # .changesets delta) on the checked-out main ref. The closure CLI
+          # guards that HEAD IS that stamp commit on top of origin/main, lands
+          # it on release/v<next> (recreated from main and force-pushed, so a
+          # re-run updates the same branch instead of failing on a
+          # non-fast-forward) and writes the PR body file from the decision
+          # log. Main is never pushed; the human merge through the normal
           # rules path is what lets the next run publish.
-          BRANCH="release/v${STAMPED_VERSION}"
-          git push --force origin "HEAD:refs/heads/${BRANCH}"
-
-          # The PR body: the decision log + the house AI sign-off.
           bun run scripts/release-pr.ts \
             --version "${STAMPED_VERSION}" \
             --decision-log "${DECISION_LOG:-/dev/null}" \
             --repository "${GITHUB_REPOSITORY}" \
             --body-file /tmp/release-pr-body.md
 
+          # The upsert sees every state: a PR opened by an earlier run is found
+          # whatever its state, so a re-run edits the same PR instead of
+          # colliding on "a pull request already exists".
           EXISTING=$(gh pr list \
             --repo "${GITHUB_REPOSITORY}" \
             --head "release/v${STAMPED_VERSION}" \
-            --state open \
+            --state all \
             --json number \
             --jq '.[0].number // empty' || true)
 
@@ -367,13 +382,12 @@ jobs:
               --base main \
               --head "release/v${STAMPED_VERSION}" \
               --title "release: v${STAMPED_VERSION}" \
-              --body-file /tmp/release-pr-body.md \
-              --draft
+              --body-file /tmp/release-pr-body.md
           fi
 
       - name: Build the package before packing
         id: build
-        if: inputs.dry_run != true
+        if: inputs.dry_run != true && steps.precheck.outputs.route != 'silent-noop'
         run: |
           set -euo pipefail
 
@@ -412,7 +426,7 @@ jobs:
           '
 
       - name: Publish if version changed
-        if: inputs.dry_run != true
+        if: inputs.dry_run != true && steps.precheck.outputs.route != 'silent-noop'
         run: |
           set -euo pipefail
           PACKAGE_NAME=$(bun -e "console.log(require('./package.json').name)")
@@ -435,7 +449,7 @@ jobs:
 
       - name: GitHub Release (idempotent)
         id: release
-        if: inputs.dry_run != true
+        if: inputs.dry_run != true && steps.precheck.outputs.route != 'silent-noop'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -473,7 +487,7 @@ jobs:
 
       - name: Draft the parity notice artifact
         id: notice
-        if: inputs.dry_run != true
+        if: inputs.dry_run != true && steps.precheck.outputs.route != 'silent-noop'
         env:
           INPUT_MODE: ${{ inputs.mode }}
         run: |

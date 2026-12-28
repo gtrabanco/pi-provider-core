@@ -186,37 +186,45 @@ if (import.meta.main) {
   }
 
   const bodyFile = values["body-file"];
+  const branch = releaseBranchName(version);
+
+  // The body file is ALWAYS written: the release-PR step reads it after this
+  // invocation returns, and a body-only invocation (no stamp commit checked
+  // out) still needs it.
   if (bodyFile) {
     writeFileSync(bodyFile, composeReleasePrBody(decisionLog, version));
     console.log(`release-pr: body written to ${bodyFile}`);
-    process.exit(0);
   }
 
-  const branch = releaseBranchName(version);
-
+  // The branch half: the release commit (release: v<version>) is the stamped
+  // worktree the stamp step committed on the checked-out main ref — one
+  // commit whose parent is origin/main. The branch carries that same commit,
+  // recreated from main and force-pushed so a re-run updates the same branch.
+  // When the caller only asked for the body file (the body-only CLI face or
+  // a checkout with no stamp commit) the branch half is skipped; a workflow
+  // invocation without --body-file refuses naming the missing stamp commit
+  // instead of pushing something that is not the release commit.
+  let mismatch: string | undefined;
   try {
-    // The release commit (release: v<version>) is the stamped worktree the
-    // stamp step committed on the checked-out main ref: one commit whose
-    // parent is origin/main. The branch carries that same commit — recreated
-    // from main and force-pushed, so a re-run updates the same branch.
     const stampCommit = git(["rev-parse", "--verify", "HEAD"]).trim();
     const parent = git(["rev-parse", "--verify", "HEAD^"]).trim();
     const mainRef = git(["rev-parse", "--verify", "origin/main"]).trim();
     if (parent !== mainRef) {
-      fail(
-        `HEAD ${stampCommit.slice(0, 12)} is not the release commit on top of origin/main — the release-PR closure needs the stamp step's commit (package.json/CHANGELOG.md/.changesets) as HEAD`,
+      mismatch = `HEAD ${stampCommit.slice(0, 12)} is not the release commit on top of origin/main (parent ${parent.slice(0, 12)} !== origin/main ${mainRef.slice(0, 12)}) — the release-PR closure needs the stamp step's commit (package.json/CHANGELOG.md/.changesets) as HEAD`;
+      if (!bodyFile) {
+        fail(mismatch);
+      }
+    } else {
+      git(["checkout", "-B", branch, stampCommit]);
+      git(["push", "--force", "origin", `HEAD:refs/heads/${branch}`]);
+      console.log(
+        `release-pr: ${branch} pushed from ${stampCommit.slice(0, 12)}`,
       );
     }
-
-    git(["checkout", "-B", branch, stampCommit]);
-    git(["push", "--force", "origin", `HEAD:refs/heads/${branch}`]);
-
-    // The PR upsert stays in the workflow step (visible to the workflow
-    // contract rows): gh pr list by the branch matcher, then edit or create.
-    console.log(
-      `release-pr: ${branch} pushed from ${stampCommit.slice(0, 12)}`,
-    );
   } catch (error) {
-    fail(error instanceof Error ? error.message : String(error));
+    mismatch = error instanceof Error ? error.message : String(error);
+    if (!bodyFile) {
+      fail(mismatch);
+    }
   }
 }

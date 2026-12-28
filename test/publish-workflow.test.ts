@@ -794,3 +794,98 @@ describe("release-pr.ts — the release-PR closure helpers (AC1/AC2)", () => {
     expect(missingLog.stderr.toString()).toContain("--decision-log");
   });
 });
+
+/**
+ * The review-round contract rows (REVIEW-FAIL repairs).
+ *
+ * Error taxonomy added:
+ *   dead-branch-half | the release-PR step writes the body file and exits
+ *                      before the branch half (origin/main guard, branch
+ *                      recreate, force-push) ever runs — the force-push the
+ *                      workflow pins is a bare `git push --force` of whatever
+ *                      HEAD is
+ *   draft-blind-upsert | the PR upsert queries `--state open` while the
+ *                      create path opens a DRAFT — the second run finds no
+ *                      PR and `gh pr create` dies on "already exists"
+ *   red-noop-run      | `push: branches: [main]` + a precheck that refuses
+ *                      the equality/no-fragment state turns every ordinary
+ *                      push to main into a red Publish run instead of the
+ *                      summary note AC3 requires
+ */
+describe("publish.yml v3 — review-round contract rows (AC2/AC3)", () => {
+  test("the Release PR step actually runs the branch half of release-pr.ts", () => {
+    const job = publishJob(loadWorkflow());
+    const releasePrStep = steps(job).find((step) => step.id === "release-pr");
+    expect(releasePrStep).toBeDefined();
+    const run = releasePrStep?.run ?? "";
+
+    // The closure CLI is invoked WITH --body-file and ALSO performs the
+    // branch half: the flag no longer short-circuits (HEAD must be the stamp
+    // commit on top of origin/main, the release branch is recreated and
+    // force-pushed by the CLI, never by a bare `git push --force` in the
+    // workflow).
+    const invocations = run.match(
+      /bun run scripts\/release-pr\.ts[\s\S]*?(?=\n\n|$)/g,
+    );
+    expect(invocations).not.toBeNull();
+    for (const invocation of invocations as string[]) {
+      expect(invocation).toContain("--body-file /tmp/release-pr-body.md");
+    }
+    // The branch half does the force-push and guards that HEAD is the stamp
+    // commit on top of origin/main — the workflow never force-pushes bare.
+    expect(run).toMatch(/--decision-log/);
+    expect(run).toMatch(/--repository/);
+    expect(run).not.toMatch(/git push --force origin "HEAD:refs\/heads/);
+    expect(run).not.toMatch(/git push origin HEAD:/);
+  });
+
+  test("the PR upsert sees the PR it created — no --draft create, no --state open blind spot", () => {
+    const job = publishJob(loadWorkflow());
+    const run = steps(job).find((step) => step.id === "release-pr")?.run ?? "";
+
+    // A draft PR is invisible to `gh pr list --state open`; create a real PR
+    // (no --draft) and query every state so a re-run updates the same PR.
+    expect(run).not.toMatch(/--draft\b/);
+    expect(run).toMatch(/--state\s+all/);
+  });
+
+  test("a push to main with no fragments is a silent no-op, not a red run", () => {
+    const job = publishJob(loadWorkflow());
+    const precheck = steps(job).find((step) => step.id === "precheck");
+    expect(precheck).toBeDefined();
+    const run = precheck?.run ?? "";
+
+    // The precheck's nothing-to-publish refusal is the silent-noop route:
+    // the step must survive it (no bare set -e death) and hand the route on.
+    expect(run).toMatch(/silent-noop|route/);
+    expect(run).toMatch(
+      /if\s+!?\s*bun run scripts\/publish-precheck\.ts|status|\|\|\s*true/,
+    );
+
+    // The summary renders the no-op note and nothing downstream runs:
+    // the stamp guard must not fire for the silent-noop route.
+    const stamp = steps(job).find((step) =>
+      /Stamp release/.test(step.name ?? ""),
+    );
+    expect(stamp?.if ?? "").not.toMatch(/route\s*!=\s*'silent-noop'/);
+    expect(stamp?.if ?? "").toMatch(
+      /route\s*==\s*'release-pr'|route\s*!=\s*'publish-only'/,
+    );
+  });
+
+  test("the push trigger on main does not publish from a no-op push", () => {
+    const job = publishJob(loadWorkflow());
+    const precheckStep = steps(job).find((step) => step.id === "precheck");
+    const run = precheckStep?.run ?? "";
+
+    // The precheck step must record the route as a step output so the
+    // downstream guards can branch on it (the equality/no-fragment route is
+    // the silent no-op and never reaches the stamp/publish closure).
+    expect(run).toMatch(/route=/);
+    expect(run).toMatch(/GITHUB_OUTPUT/);
+
+    const build = steps(job).find((step) => /^Build/.test(step.name ?? ""));
+    const guarded = `${build?.if ?? ""}`;
+    expect(guarded).toMatch(/route/);
+  });
+});
