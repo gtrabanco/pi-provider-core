@@ -36,7 +36,8 @@
  * flag names). No network, no forge, no checkout.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
@@ -686,5 +687,106 @@ describe("publish.yml v3 — the release-PR routes (AC1/AC2/AC3)", () => {
     }
     expect(run).toMatch(/::error::/);
     expect(run).toMatch(/belongs to mode=forced/);
+  });
+});
+
+describe("release-pr.ts — the release-PR closure helpers (AC1/AC2)", () => {
+  test("the precheck route decision maps every route to its action", async () => {
+    const mod = await import("../scripts/release-pr.ts");
+
+    expect(mod.classifyPublishRoute("publish-only")).toEqual({
+      action: "publish",
+    });
+    expect(mod.classifyPublishRoute("release-pr")).toEqual({
+      action: "release-pr",
+    });
+    expect(mod.classifyPublishRoute("stamp")).toEqual({ action: "publish" });
+    // equality without fragments: a summary note, nothing created
+    const noop = mod.classifyPublishRoute("silent-noop");
+    expect(noop.action).toBe("noop");
+    expect(noop.note).toMatch(/no-op/i);
+    // an unknown route refuses naming the expected set
+    const unknown = mod.classifyPublishRoute("wat");
+    expect(unknown.action).toBe("refuse");
+    expect(unknown.message).toContain("publish-only");
+  });
+
+  test("the release branch is named for the stamped version", async () => {
+    const mod = await import("../scripts/release-pr.ts");
+    expect(mod.releaseBranchName("1.13.0")).toBe("release/v1.13.0");
+  });
+
+  test("the PR body carries the decision log verbatim and the AI sign-off", async () => {
+    const mod = await import("../scripts/release-pr.ts");
+    const body = mod.composeReleasePrBody(
+      "release: v1.12.1 -> v1.13.0 (auto: PATCH +1 fragment(s))",
+      "1.13.0",
+    );
+
+    expect(body).toContain("release: v1.12.1 -> v1.13.0");
+    expect(body).toContain("### Decision log");
+    expect(body).toContain("## Release v1.13.0");
+    // the decision log is fenced so markdown can never swallow it
+    expect(body).toMatch(/```text\n[\s\S]*```/);
+    // house rule: every public forge text carries the AI sign-off line
+    expect(body).toMatch(/Automated writed using a AI/i);
+  });
+
+  test("the closure CLI writes the PR body file from the saved decision log", () => {
+    const dir = mkdtempSync(join(tmpdir(), "release-pr-body-"));
+    try {
+      const logFile = join(dir, "decision.log");
+      const bodyFile = join(dir, "body.md");
+      writeFileSync(
+        logFile,
+        "release: v1.12.1 -> v1.13.0 (auto: PATCH +1 fragment(s))\n",
+      );
+
+      const run = Bun.spawnSync([
+        "bun",
+        "run",
+        "scripts/release-pr.ts",
+        "--version",
+        "1.13.0",
+        "--decision-log",
+        logFile,
+        "--repository",
+        "gtrabanco/pi-provider-core",
+        "--body-file",
+        bodyFile,
+      ]);
+      expect(run.exitCode).toBe(0);
+
+      const body = readFileSync(bodyFile, "utf8");
+      expect(body).toContain("release: v1.12.1 -> v1.13.0");
+      expect(body).toMatch(/Automated writed using a AI/i);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("the closure CLI refuses a malformed or missing decision log", () => {
+    const run = (args: string[]) =>
+      Bun.spawnSync(["bun", "run", "scripts/release-pr.ts", ...args]);
+
+    const badVersion = run([
+      "--version",
+      "1.12",
+      "--decision-log",
+      "/dev/null",
+    ]);
+    expect(badVersion.exitCode).toBe(1);
+    expect(badVersion.stderr.toString()).toContain("::error::");
+
+    const missingLog = run([
+      "--version",
+      "1.13.0",
+      "--decision-log",
+      "/tmp/definitely-absent-decision-log.txt",
+      "--repository",
+      "gtrabanco/pi-provider-core",
+    ]);
+    expect(missingLog.exitCode).toBe(1);
+    expect(missingLog.stderr.toString()).toContain("--decision-log");
   });
 });

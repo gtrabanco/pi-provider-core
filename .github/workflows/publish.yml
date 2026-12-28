@@ -27,7 +27,8 @@ name: Publish
 #
 # Publish order (unit 17, AC3), in this order:
 #   precheck  the one already-stamped probe (local > registry → publish-only;
-#             local == registry with pending fragments → stamp)
+#             local == registry with pending fragments → stamp on the release
+#             branch; equality without fragments → silent no-op)
 #   decision  the CLI decision pass (a dry probe; writes nothing)
 #   build     `bun run build` + a pack-integrity guard: the tarball listing
 #             must carry the entry bundles every export condition resolves to
@@ -35,6 +36,17 @@ name: Publish
 #   publish   `npm publish` + the version tag
 #   release   an idempotent GitHub Release for the published version
 #
+# Publish-CI v3 (unit 19, issue #38) — the stamp never pushes main. The main
+# ruleset 30661379 refuses direct pushes (GH013) and the Actions app cannot
+# be a bypass actor on a personal repo (422), so the version is proposed in a
+# PR instead: when the precheck route is `release-pr` (local == registry with
+# pending fragments) the run stamps on `release/v<next>` and upserts ONE live
+# PR whose body is the decision log; the human merges it through the normal
+# rules path and the NEXT run publishes because package.json now exceeds the
+# registry (`publish-only`). The precheck emits the route on its diagnostics
+# line and this file branches on it; the five dispatch modes, dry_run, the
+# parity notices and the tag push are untouched.
+# #
 # Gate order (unit 15, AC4): the publish job leans on unit 13's
 # `tests.yml` `Full gate` required check — it runs NO flat full-suite
 # re-test of its own. The one exception is the pi-align track: when the
@@ -46,6 +58,8 @@ name: Publish
 # A --dry-run decision still runs through the CLI first for human review:
 # the summary carries it and nothing else happens.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       mode:
@@ -89,7 +103,8 @@ jobs:
     if: github.repository == 'gtrabanco/pi-provider-core' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
-      contents: write # the stamp's release commit and the version tag
+      contents: write # the release branch + version tag
+      pull-requests: write # the release PR upsert (gh pr create/edit)
       packages: write # npm publish
       id-token: write # Trusted Publishing (OIDC) for npm — no token in env
     steps:
@@ -128,11 +143,17 @@ jobs:
           PACKAGE_NAME=$(bun -e "console.log(require('./package.json').name)")
           REG_VERSION=$(bunx npm view "$PACKAGE_NAME" version 2>/dev/null || echo "unpublished")
 
+          PRECHECK_STDERR=$(mktemp)
           ALREADY_STAMPED=$(bun run scripts/publish-precheck.ts \
             --local "$LOCAL_VERSION" \
             --registry "$REG_VERSION" \
-            --fragments-dir .changesets)
+            --fragments-dir .changesets 2>"$PRECHECK_STDERR")
+          cat "$PRECHECK_STDERR" >&2
           echo "already_stamped=${ALREADY_STAMPED}" >> "$GITHUB_OUTPUT"
+          # The v3 route rides on the diagnostics stream beside the stdout
+          # value: publish-only | release-pr | silent-noop | stamp.
+          ROUTE=$(grep -oE 'route=[a-z-]+' "$PRECHECK_STDERR" | tail -1 | cut -d= -f2 || true)
+          echo "route=${ROUTE}" >> "$GITHUB_OUTPUT"
 
       - name: Read the release decision
         id: decision
@@ -242,6 +263,7 @@ jobs:
           INPUT_MODE: ${{ inputs.mode }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
           ALREADY_STAMPED: ${{ steps.precheck.outputs.already_stamped }}
+          PRECHECK_ROUTE: ${{ steps.precheck.outputs.route }}
         run: |
           set -euo pipefail
           {
@@ -256,6 +278,10 @@ jobs:
               # The precheck classified an already-stamped package (package.json
               # ahead of the registry): publish-only, no decision was read.
               echo "- already stamped: package.json is ahead of the npm registry — publish only, no stamp"
+            elif [ "${PRECHECK_ROUTE:-}" = "silent-noop" ]; then
+              # v3 route: equality without pending fragments — a silent no-op
+              # rendered in the summary, nothing stamped, no PR, no publish.
+              echo "- no-op: package.json equals the npm registry and no pending fragments await a stamp — nothing to release"
             else
               echo '```text'
               cat "${DECISION_LOG}"
@@ -272,26 +298,78 @@ jobs:
           set -euo pipefail
           mapfile -t argv < /tmp/release-args.txt
           # The decision step ran a dry probe; the real stamp replays the
-          # saved arguments once, after the pin gate passed.
+          # saved arguments once, after the pin gate passed. The stamp writes
+          # package.json, CHANGELOG.md, the delivered archive and removes the
+          # consumed fragments from the worktree — it never commits or pushes:
+          # the release-PR closure below carries the stamped worktree on
+          # release/v<next> (publish-CI v3, main-push retired).
           bun run release -- "${argv[@]}"
 
           STAMPED_VERSION=$(bun -e "console.log(require('./package.json').version)")
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Stage the stamped surface — package.json, CHANGELOG.md, the
+          # bumped lockfile the pin gate rewrote, and the .changesets delta
+          # (consumed fragments removed, delivered archive added) — as one
+          # release commit on release/v<next>. No push yet; the closure step
+          # below force-pushes the branch and upserts the PR.
           git add package.json CHANGELOG.md
-          # The pin gate rewrote the family devDeps and the lockfile: both
-          # land in this same release commit.
           if [ -f bun.lock ]; then git add bun.lock; fi
           if [ -f bun.lockb ]; then git add bun.lockb; fi
-          # release.ts already removed the consumed fragments from disk
-          # (release-changesets.ts) and archived their copy under
-          # .changesets/delivered/<version>/ — the deletions AND the archive
-          # land in this same release commit.
           git add -- .changesets
           git commit -m "release: v${STAMPED_VERSION}"
-          git push origin HEAD:"${GITHUB_REF_NAME}"
+
           echo "STAMPED_VERSION=${STAMPED_VERSION}" >> "$GITHUB_ENV"
+          echo "stamped_version=${STAMPED_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Release PR (release/v<next>, one live PR per version)
+        id: release-pr
+        if: inputs.dry_run != true && steps.stamp.outputs.stamped_version != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          # The v3 closure: the stamp step already committed the release
+          # surface (package.json, CHANGELOG.md, the bumped lockfile and the
+          # .changesets delta) on the checked-out main ref. This step lands
+          # that commit on release/v<next> — recreated from main and
+          # force-pushed, so a re-run updates the same branch instead of
+          # failing on a non-fast-forward — and upserts ONE live PR by branch
+          # matcher. Main is never pushed; the human merge through the normal
+          # rules path is what lets the next run publish.
+          BRANCH="release/v${STAMPED_VERSION}"
+          git push --force origin "HEAD:refs/heads/${BRANCH}"
+
+          # The PR body: the decision log + the house AI sign-off.
+          bun run scripts/release-pr.ts \
+            --version "${STAMPED_VERSION}" \
+            --decision-log "${DECISION_LOG:-/dev/null}" \
+            --repository "${GITHUB_REPOSITORY}" \
+            --body-file /tmp/release-pr-body.md
+
+          EXISTING=$(gh pr list \
+            --repo "${GITHUB_REPOSITORY}" \
+            --head "release/v${STAMPED_VERSION}" \
+            --state open \
+            --json number \
+            --jq '.[0].number // empty' || true)
+
+          if [ -n "$EXISTING" ]; then
+            gh pr edit "$EXISTING" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --title "release: v${STAMPED_VERSION}" \
+              --body-file /tmp/release-pr-body.md
+          else
+            gh pr create \
+              --repo "${GITHUB_REPOSITORY}" \
+              --base main \
+              --head "release/v${STAMPED_VERSION}" \
+              --title "release: v${STAMPED_VERSION}" \
+              --body-file /tmp/release-pr-body.md \
+              --draft
+          fi
 
       - name: Build the package before packing
         id: build
