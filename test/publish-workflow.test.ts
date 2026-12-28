@@ -703,12 +703,16 @@ describe("release-pr.ts — the release-PR closure helpers (AC1/AC2)", () => {
     expect(mod.classifyPublishRoute("stamp")).toEqual({ action: "publish" });
     // equality without fragments: a summary note, nothing created
     const noop = mod.classifyPublishRoute("silent-noop");
-    expect(noop.action).toBe("noop");
-    expect(noop.note).toMatch(/no-op/i);
+    expect(noop).toEqual({
+      action: "noop",
+      note: expect.stringMatching(/no-op/i),
+    });
     // an unknown route refuses naming the expected set
     const unknown = mod.classifyPublishRoute("wat");
-    expect(unknown.action).toBe("refuse");
-    expect(unknown.message).toContain("publish-only");
+    expect(unknown).toEqual({
+      action: "refuse",
+      message: expect.stringContaining("publish-only"),
+    });
   });
 
   test("the release branch is named for the stamped version", async () => {
