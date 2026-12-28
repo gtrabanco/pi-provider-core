@@ -569,3 +569,122 @@ describe("publish.yml — the publish order and the built tarball (AC3)", () => 
     expect(pkg.files).toContain("dist-bun/");
   });
 });
+
+/**
+ * publish-CI v3 (unit 19, issue #38) — the release-PR routes.
+ *
+ * v2 pushed the stamp commit to main. The main ruleset (30661379) refuses
+ * that (GH013) and the Actions app cannot be a bypass actor on a personal
+ * repo (422), so v3 proposes the version in a PR instead: the stamp lands
+ * on `release/v<next>`, the human merges it, and the next run publishes
+ * because `package.json` now exceeds the registry. The five dispatch modes
+ * and `dry_run` stay exactly as they are.
+ *
+ * Error taxonomy added by v3:
+ *   main-push        | the stamp still executes a push to a main ref (the
+ *                      GH013 deadlock comes back)
+ *   split-version    | the release branch does not carry the version bump,
+ *                      so the merged tree never exceeds the registry
+ *   pr-storm         | more than one live release PR per version, or no
+ *                      force-push so the branch cannot be recreated
+ *   silent-noop      | local == registry without fragments is not a silent
+ *                      no-op in the job summary
+ */
+describe("publish.yml v3 — the release-PR routes (AC1/AC2/AC3)", () => {
+  test("the stamp never executes a push to a main ref (main-push forbidden class)", () => {
+    const job = publishJob(loadWorkflow());
+    const scripts = steps(job)
+      .filter((step) => typeof step.run === "string")
+      .map((step) => ({
+        name: step.name ?? "",
+        run: step.run as string,
+      }));
+
+    for (const step of scripts) {
+      // No `git push origin HEAD:<ref>` and no `git push origin main`.
+      expect(step.run).not.toMatch(/git push origin HEAD:/);
+      expect(step.run).not.toMatch(/git push origin main\b/);
+      // The stamping step lands on the release branch, never on the
+      // checked-out main ref.
+      if (/Stamp release/.test(step.name)) {
+        expect(step.run).not.toMatch(/git push origin main/);
+      }
+    }
+
+    // Reverse pin: the v2 stamp push (the GH013 deadlock) is gone.
+    const text = loadWorkflowText();
+    expect(text).not.toContain('git push origin HEAD:"${GITHUB_REF_NAME}"');
+  });
+
+  test("the release-PR closure upserts ONE live branch from main, force-pushing", () => {
+    const job = publishJob(loadWorkflow());
+    const scripts = runSteps(job)
+      .map((step) => step.run)
+      .join("\n");
+
+    // The release branch is named from the stamped version.
+    expect(scripts).toMatch(/release\/v\$\{?[A-Za-z_]*VERSION/i);
+    // Recreated from main and force-pushed so a re-run updates the same
+    // branch instead of failing on a non-fast-forward.
+    expect(scripts).toMatch(/release\/v/);
+    expect(scripts).toMatch(/--force|--force-with-lease|\s-f\s/);
+    // The PR is upserted by branch matcher (one live PR per version).
+    expect(scripts).toMatch(/gh pr (create|edit|list|view)/);
+    expect(scripts).toMatch(/--head\s+"?release\/v|--head\s+release\/v/);
+  });
+
+  test("the release-PR body is the decision log plus the AI sign-off", () => {
+    const job = publishJob(loadWorkflow());
+    const scripts = runSteps(job)
+      .map((step) => step.run)
+      .join("\n");
+
+    // The body carries the decision log the decision step captured.
+    expect(scripts).toMatch(/--body-file|--body\s/);
+    expect(scripts).toMatch(/DECISION_LOG|decision\.log/i);
+    // House rule: every public forge text carries the AI sign-off.
+    expect(scripts).toMatch(/AI|automated/i);
+  });
+
+  test("local == registry without fragments is a silent no-op in the summary", () => {
+    const job = publishJob(loadWorkflow());
+    const scripts = runSteps(job)
+      .map((step) => step.run)
+      .join("\n");
+
+    // The no-op route prints its note into the job summary and stops —
+    // no stamp, no PR, no publish.
+    expect(scripts).toMatch(/no-op|noop|nothing to publish/i);
+    expect(scripts).toMatch(/GITHUB_STEP_SUMMARY/);
+  });
+
+  test("the publish-only route (local > registry) never opens a release PR", () => {
+    const job = publishJob(loadWorkflow());
+    const stepsList = steps(job);
+    const decision = stepsList.find((step) => step.id === "decision");
+    expect(decision).toBeDefined();
+
+    // The decision/stamp/stamp-branch closure runs only when the precheck
+    // says NOT already-stamped — the publish-only route skips the whole
+    // stamping block (no version decision, no release PR).
+    const stamp = stepsList.find((step) =>
+      /Stamp release/.test(step.name ?? ""),
+    );
+    expect(stamp).toBeDefined();
+    expect(stamp?.if ?? "").toMatch(/already_stamped != 'true'/);
+  });
+
+  test("the dispatch mode matrix is untouched: all five modes still validate", () => {
+    const job = publishJob(loadWorkflow());
+    const decision = steps(job).find((step) => step.id === "decision");
+    const run = decision?.run ?? "";
+
+    // Every mode stays reachable and the validation still names the
+    // correction (forced needs a version; a version belongs to forced).
+    for (const mode of MODES) {
+      expect(run).toContain(mode);
+    }
+    expect(run).toMatch(/::error::/);
+    expect(run).toMatch(/belongs to mode=forced/);
+  });
+});
