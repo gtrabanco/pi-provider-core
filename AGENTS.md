@@ -58,6 +58,54 @@ Every PR that changes the released surface (`src/`) leaves exactly ONE
 changeset fragment under `.changesets/` and never touches `package.json`
 version. `bun run release` consumes fragments and stamps `CHANGELOG.md`.
 
+## README discipline (public API documentation)
+
+`README.md` is the package's public API reference. It has a machine twin:
+`test/public-surface.snapshot.json` (the sorted export names per published
+namespace). **Both move in the same commit, always.**
+
+**Trigger — when the README must be edited.** Any diff that changes a
+published name or a documented contract:
+
+- an `export` added, renamed or removed from `src/index.ts`,
+  `src/core/index.ts`, `src/pi/index.ts`, `src/pi-roam/index.ts` or any module
+  those re-export, or a change to `package.json#exports`;
+- a documented signature, option, default or return shape of an exported
+  symbol, even without a rename;
+- a new/renamed env family, sidecar file, capability id, command name or
+  slash-command surface;
+- a new seam a provider package must call (the recipe section above it).
+
+The README edit lands in the same commit as the `src/` change. A PR that
+updates the snapshot without updating the README is incomplete.
+
+**Version citation — mandatory on every changed row.** Cite the release that
+ships the change, read from `package.json` after `bun run release` stamps it
+(never a pi version, never "next"):
+
+| change           | how the README row reads                                                                           |
+| :--------------- | :------------------------------------------------------------------------------------------------- |
+| added            | `**Since x.y.z**` — while unreleased, `**Since: pending**`, replaced in the release PR             |
+| renamed          | old name moves to Removed with the new name cited, plus `**Since x.y.z**` on the new row           |
+| behavior/default | `**Changed in x.y.z**` on the affected row, one line saying what a consumer must do                |
+| deprecated       | row is KEPT, prefixed `**Deprecated in x.y.z**` with its replacement; never deleted while it ships |
+| removed          | row moves to the Removed table with `**Removed in x.y.z**` and a migration note                    |
+
+Removal and rename are breaking: they take a `breaking` changeset fragment
+(`bun run changeset --type breaking`), never a silent snapshot update.
+
+**The gate.** `test/readme-api-surface.test.ts` fails when a public export is
+not backticked in the README, so an addition cannot ship undocumented:
+
+```bash
+PI_CORE_UPDATE_SNAPSHOT=1 bun test test/public-surface.test.ts  # deliberate snapshot refresh
+bun run check                                                    # suite + typecheck
+bun fmt                                                          # before committing
+```
+
+Review the snapshot diff by hand: a removed name is a breaking change, an
+added name needs its README row **Since** citation.
+
 ## Environment namespaces (no breaking changes, ever)
 
 - The core reads every env family through `src/core/profile.ts`
