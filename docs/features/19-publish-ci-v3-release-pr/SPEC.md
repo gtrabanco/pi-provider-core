@@ -345,6 +345,8 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 > Evidence is verified, not claimed — a reviewer re-runs it.
 
 | AC | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
+| P3 (green) | `bun test test/publish-chain.test.ts` at f2f4d57e6 | 1 | 31 pass / 4 fail (35 tests) — the three v3 route rows green (classifier route face, CLI `route=` on stderr with the bare `true|false` stdout, silent-noop refused not emitted); the 4 remaining failures are P5/P6 RED rows (archive 1.12.0, README rule, writer append-only marking, CHANGELOG.md in `files`) | leg 3 (P3) |
+| P3 (gate) | `bun run check` at f2f4d57e6 | 1 | suite 1103 pass / 9 fail (the 4 P1 workflow rows + 4 P2 chain rows + release-notes load error) · coverage-gate PASS · typecheck clean — the pre-existing quoted-guard CLI rows stay green, no new failure | leg 3 (P3) |
 | P2 (gate) | `bun run check` at 709c59d90 | 1 | suite 1101 pass / 11 fail (4 P1 + 6 P2 chain rows + release-notes load) · coverage-gate PASS · typecheck clean — every failure is a deliberate RED row | leg 2 (P2) |
 | P2 (RED) | `bun test test/publish-chain.test.ts test/release-notes.test.ts` at 709c59d90 | 1 | 29 pass / 6 fail (35 tests, 136 expect) + release-notes suite load error (module `scripts/release-notes.ts` absent): route face missing, archive `1.12.0` absent, README rule absent, writer not append-only-marked, `CHANGELOG.md` not in `files`, notes extractor absent | leg 2 (P2) |
 |---|---|---|---|---|
@@ -375,11 +377,18 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
   pass / 4 fail full suite). Committed 9f5a7eec8. Next phase: P2.
 
 2026-12-28 14:10 — leg 2 / P2 — RED-first CLI-face rows: new test/release-notes.test.ts (section extractor + workflow `--notes-file` wiring) and the v3 describe block in test/publish-chain.test.ts (precheck route face, delivered archive presence + append-only rule, CHANGELOG.md pack row); 6 new rows + suite load fail as designed → 709c59d90 — next: P3
+
+2026-12-28 — leg 3 / P3 — the precheck gains the machine-readable route face: `classifyPublishState` returns `{ verdict, route }` (publish-only / release-pr / silent-noop / stamp), the CLI keeps its exact `true|false` stdout and emits `route=<r>` on the diagnostics stream (refusals still exit 1 with `::error::`). The five pre-existing verdict rows in `test/publish-chain.test.ts` now pin the route each verdict maps to (the assertion they already made, extended — the quoted-guard and `already_stamped` stdout rows stay untouched and green). `bun test test/publish-chain.test.ts` → 31 pass / 4 fail (the 4 remaining failures are P5/P6 RED rows); full gate 1103 pass / 9 fail. Committed f2f4d57e6. Next phase: P4.
 ## Next
 
-P3 — the precheck gains the machine-readable route face (the v3 rows in
-`test/publish-chain.test.ts` go green; the pre-existing quoted-guard rows
-stay untouched).
+P4 — the release-PR step in publish.yml: the stamp closure upserts the
+release branch from main (force-push, one live PR per version, the
+`release/v<next>` naming) running the stamp CLI in auto mode and posting
+the forge PR with the decision-log body + AI sign-off; the publish-only
+route keeps its build/publish/tag/notes order without the `main-push`
+class (the 4 v3 rows in `test/publish-workflow.test.ts` go green; the
+reverse pin `rg -n "git push origin HEAD" .github/workflows/publish.yml`
+prints 0 matches).
 
 ## References
 
