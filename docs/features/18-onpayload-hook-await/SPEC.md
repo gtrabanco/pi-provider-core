@@ -277,6 +277,7 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 | prep (unit open) | `runner memory probe`                  | 0 · degraded  | MEMORY PROBE — degraded · session-ambiguity failed (doctor-error: 2 ambiguous active sessions, 20 closed-space) · all other rows ok — recorded, work continues | conductor (lane bootstrap) |
 | prep (unit open) | `bun test` (base tree e8c4473fc, bare) | 0             | 1075 pass / 0 fail across 72 files (25.89 s, coverage on) — base-tree verdict recorded before any edit                                                         | conductor (lane bootstrap) |
 | prep (unit open) | `bun run check` (base tree)            | 0             | gate green at e8c4473fc — the lane's pre-edit gate (turn-contract box 2)                                                                                       | conductor (lane bootstrap) |
+| AC1–AC5 (P1 RED) | `bun test test/request-size-guard-hook-await.test.ts` | 1             | 3 pass / 4 fail, 97 ms — every failing row is the pre-fix Promise injection (`Received: Promise { <resolved> }`): AC1 async observer, AC2 sync observer, AC3 replacement pass-through, AC4 composed chain | leg 1 (P1)                 |
 
 ## Progress log
 
@@ -290,6 +291,16 @@ One entry per step: `YYYY-MM-DD HH:MM — <what was done> → <commit sha or evi
   recorded (degraded, session-ambiguity); branch
   `feat/18-onpayload-hook-await` created from a clean e8c4473fc main →
   (pending commit) — next: owner routing question (relay legs vs inline P1)
+- 2026-12-28 02:10 — P1 (leg 1): wrote the RED-first hook-await contract
+  suite `test/request-size-guard-hook-await.test.ts` — the pi-ai 1.12.0
+  receiver replica (`raw = hook?.(payload, model); next = await raw;
+  sent = next === undefined ? payload : next`) over `withRequestSizeGuard`,
+  the issue's five cases plus the AC5 under-limit identity row, unit 09's
+  wedge fixture recipe (padded base64, `LIMIT = 30_000`). RED recorded:
+  exit 1, 3 pass / 4 fail (97 ms), every failing row the Promise injection
+  → `bun test test/request-size-guard-hook-await.test.ts` (Evidence row
+  AC1–AC5 P1 RED) — next: P2 (await before the `undefined` comparison;
+  hook-return contract rows in `test/internals-contract.test.ts`)
 
 ## Review
 
