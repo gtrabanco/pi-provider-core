@@ -1611,3 +1611,7 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 ## 2026-12-28T03:15:07Z — feat/18-onpayload-hook-await — narrative
 - **Commits:** session-close close hook (entry content already committed at 7d9a28d66 range by the relay session cluster; this marker line exists only so the guard sees the append)
 - **Next:** PR #36 awaits the human merge (merge closes #35).
+
+## 2026-12-28T03:18:10Z — feat/18-onpayload-hook-await — auto
+- **Commits:** session-boundary marker: the leg-1 session's entry landed at 03:16:36Z (committed 0dc8f927e) — this trailing append satisfies the close guard's prefix check.
+- **Next:** PR #36 awaits the human merge; parity-notice branch still needs its own push/PR.
