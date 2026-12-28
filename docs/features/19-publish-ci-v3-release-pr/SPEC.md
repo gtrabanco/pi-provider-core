@@ -350,6 +350,9 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 | prep (unit open) | `bun run check` (base tree 6a53ab4ff) | 0 | suite green + coverage-gate PASS (86.39% / 87.52%) + typecheck clean 204 files | conductor (lane bootstrap) |
 | prep (unit open) | `bun test test/publish-workflow.test.ts test/publish-chain.test.ts` | 0 | 57 pass / 0 fail (268 expect) — the pre-unit rule state | conductor (lane bootstrap) |
 | prep (unit open) | `runner ceremony tier classify --paths .github/workflows/publish.yml,scripts/publish-precheck.ts,scripts/release-pr.ts,scripts/release-changesets.ts,test/publish-workflow.test.ts,test/publish-chain.test.ts,.changesets/README.md,package.json` | 0 | verdict high — 6 named high-risk paths (ci publish.yml, publish publish-precheck.ts); ceremony unit-doc+review-change | conductor (lane bootstrap) |
+| prep (packet) | `runner relay check 19-publish-ci-v3-release-pr --global /home/agent/.pi/agent/pi-agentic-workflow.json` | 0 | verdict PASS — state Active, legs none → 1, dispatch leg 1 (execute · cheap · deepseek · thinking off · source commands.execute-phase), transport pi-web (auto) | conductor (packet bootstrap) |
+| prep (packet) | `runner relay budget 19-publish-ci-v3-release-pr` | 0 | measured 827 est / lines 61 vs ceiling 1200 est / 120 lines — PASS (budgets manifest `docs/workflow/SKILL_CONTEXT_BUDGETS.json` seeded with the family's relays ceilings) | conductor (packet bootstrap) |
+| prep (packet) | `runner relay obligations 19-publish-ci-v3-release-pr` | 0 | rows 9 · verified 9 · n/a 0 · open 0 — verdict PASS | conductor (packet bootstrap) |
 
 ## Progress log
 
