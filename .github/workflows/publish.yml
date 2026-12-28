@@ -107,6 +107,10 @@ jobs:
       pull-requests: write # the release PR upsert (gh pr create/edit)
       packages: write # npm publish
       id-token: write # Trusted Publishing (OIDC) for npm — no token in env
+    outputs:
+      # The v3 route the precheck read; the parity-issues job uses it to stay
+      # a silent no-op on an equality push with nothing to release (AC3).
+      route: ${{ steps.precheck.outputs.route }}
     steps:
       - uses: actions/checkout@v5
 
@@ -538,7 +542,7 @@ jobs:
   # needs is satisfied by skipped jobs, so the notices still run alone.
   parity-issues:
     name: Post the parity notices (FAMILY_TOKEN)
-    if: github.repository == 'gtrabanco/pi-provider-core' && github.ref == 'refs/heads/main' && inputs.dry_run != true
+    if: github.repository == 'gtrabanco/pi-provider-core' && github.ref == 'refs/heads/main' && inputs.dry_run != true && needs.publish.outputs.route != 'silent-noop'
     needs: publish
     runs-on: ubuntu-latest
     # Un-gated permissions floor: this job opens/updates issues in the

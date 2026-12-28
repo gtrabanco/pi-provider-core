@@ -202,13 +202,8 @@ if (import.meta.main) {
   // worktree the stamp step committed on the checked-out main ref — one
   // commit whose parent is origin/main. The branch carries that same commit,
   // recreated from main and force-pushed so a re-run updates the same branch.
-  // When the caller only asked for the body file (the body-only CLI face or
-  // a checkout with no stamp commit) the branch half is skipped; a workflow
-  // invocation without --body-file refuses naming the missing stamp commit
-  // instead of pushing something that is not the release commit.
-  // The branch half is mandatory: the workflow invocation and a body-only
-  // invocation run the same guard, so a checkout that is not the stamp commit
-  // refuses loudly instead of preparing a PR body for a branch never pushed.
+  // The guard is mandatory: a checkout that is not the stamp commit refuses
+  // loudly instead of preparing a PR body for a branch never pushed.
   // `--body-only` is the explicit opt-out for the CLI's body-composition face.
   let mismatch: string | undefined;
   try {

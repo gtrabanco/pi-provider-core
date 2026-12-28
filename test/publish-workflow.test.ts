@@ -925,3 +925,25 @@ describe("publish.yml v3 — the stamp route and the no-op tail (review round 2)
     }
   });
 });
+
+describe("publish.yml v3 — the parity job stays silent on a no-op push (review round 3)", () => {
+  test("the parity-issues job skips the silent-noop route", () => {
+    const workflow = loadWorkflow();
+    const parity = workflow.jobs?.["parity-issues"];
+    expect(parity).toBeDefined();
+    const guarded = `${parity?.if ?? ""}`;
+
+    // A no-op push uploads no parity artifact; the sibling job must not run
+    // and fail on the missing download.
+    expect(guarded).toMatch(
+      /needs\.publish\.outputs\.route\s*!=\s*'silent-noop'/,
+    );
+    const outputs = (
+      workflow.jobs?.["publish"] as
+        { outputs?: Record<string, unknown> } | undefined
+    )?.outputs;
+    expect(JSON.stringify(outputs ?? {})).toMatch(
+      /steps\.precheck\.outputs\.route/,
+    );
+  });
+});
