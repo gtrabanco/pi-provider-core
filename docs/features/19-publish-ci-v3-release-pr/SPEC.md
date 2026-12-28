@@ -425,11 +425,15 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
   residual N3 (the sibling `parity-issues` job ran on the no-op route) closed
   in b06b521bd · reviewed work: `6a53ab4ff..b06b521bd`.
 
+## Review line
+
+Review: receipt current at 52f2dec52b21dec7ac0544360f9fc5a13b74647c · pr https://github.com/gtrabanco/pi-provider-core/pull/39
+
 ## Next
 
 Close-out ladder complete: the branch is pushed, PR #39 is open with
 `Closes #38` and this unit doc as the verification record, and the
-`/review-change` receipt is posted at the head (`b06b521bd`).
+`/review-change` receipt is posted at the head (`52f2dec52`).
 
 ## References
 
