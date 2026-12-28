@@ -15,6 +15,11 @@ archived under `.changesets/delivered/<version>/` by the stamp itself — the
 delivered record stays with the release it shipped (and `collectFragments`
 never reads the archive as pending).
 
+The delivered archive is **append-only**: no housekeeping commit, stamp or
+script ever deletes or rewrites a delivered version tree. Versions accumulate
+under `.changesets/delivered/<version>/` forever; `1.12.0` lives there even
+though it was once deleted by housekeeping and restored from git history.
+
 Create one:
 
     bun run changeset --type fix --issue 123 --text "One sentence for the changelog."

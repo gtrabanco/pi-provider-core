@@ -36,7 +36,8 @@
  * flag names). No network, no forge, no checkout.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
@@ -567,5 +568,382 @@ describe("publish.yml — the publish order and the built tarball (AC3)", () => 
     // the node/import export conditions resolve, dist-bun/ is the bun condition.
     expect(pkg.files).toContain("dist/");
     expect(pkg.files).toContain("dist-bun/");
+  });
+});
+
+/**
+ * publish-CI v3 (unit 19, issue #38) — the release-PR routes.
+ *
+ * v2 pushed the stamp commit to main. The main ruleset (30661379) refuses
+ * that (GH013) and the Actions app cannot be a bypass actor on a personal
+ * repo (422), so v3 proposes the version in a PR instead: the stamp lands
+ * on `release/v<next>`, the human merges it, and the next run publishes
+ * because `package.json` now exceeds the registry. The five dispatch modes
+ * and `dry_run` stay exactly as they are.
+ *
+ * Error taxonomy added by v3:
+ *   main-push        | the stamp still executes a push to a main ref (the
+ *                      GH013 deadlock comes back)
+ *   split-version    | the release branch does not carry the version bump,
+ *                      so the merged tree never exceeds the registry
+ *   pr-storm         | more than one live release PR per version, or no
+ *                      force-push so the branch cannot be recreated
+ *   silent-noop      | local == registry without fragments is not a silent
+ *                      no-op in the job summary
+ */
+describe("publish.yml v3 — the release-PR routes (AC1/AC2/AC3)", () => {
+  test("the stamp never executes a push to a main ref (main-push forbidden class)", () => {
+    const job = publishJob(loadWorkflow());
+    const scripts = steps(job)
+      .filter((step) => typeof step.run === "string")
+      .map((step) => ({
+        name: step.name ?? "",
+        run: step.run as string,
+      }));
+
+    for (const step of scripts) {
+      // No `git push origin HEAD:<ref>` and no `git push origin main`.
+      expect(step.run).not.toMatch(/git push origin HEAD:/);
+      expect(step.run).not.toMatch(/git push origin main\b/);
+      // The stamping step lands on the release branch, never on the
+      // checked-out main ref.
+      if (/Stamp release/.test(step.name)) {
+        expect(step.run).not.toMatch(/git push origin main/);
+      }
+    }
+
+    // Reverse pin: the v2 stamp push (the GH013 deadlock) is gone.
+    const text = loadWorkflowText();
+    expect(text).not.toContain('git push origin HEAD:"${GITHUB_REF_NAME}"');
+  });
+
+  test("the release-PR closure upserts ONE live branch from main, force-pushing", () => {
+    const job = publishJob(loadWorkflow());
+    const scripts = runSteps(job)
+      .map((step) => step.run)
+      .join("\n");
+
+    // The release branch is named from the stamped version.
+    expect(scripts).toMatch(/release\/v\$\{?[A-Za-z_]*VERSION/i);
+    // Recreated from main and force-pushed so a re-run updates the same
+    // branch instead of failing on a non-fast-forward.
+    expect(scripts).toMatch(/release\/v/);
+    expect(scripts).toMatch(/--force|--force-with-lease|\s-f\s/);
+    // The PR is upserted by branch matcher (one live PR per version).
+    expect(scripts).toMatch(/gh pr (create|edit|list|view)/);
+    expect(scripts).toMatch(/--head\s+"?release\/v|--head\s+release\/v/);
+  });
+
+  test("the release-PR body is the decision log plus the AI sign-off", () => {
+    const job = publishJob(loadWorkflow());
+    const scripts = runSteps(job)
+      .map((step) => step.run)
+      .join("\n");
+
+    // The body carries the decision log the decision step captured.
+    expect(scripts).toMatch(/--body-file|--body\s/);
+    expect(scripts).toMatch(/DECISION_LOG|decision\.log/i);
+    // House rule: every public forge text carries the AI sign-off.
+    expect(scripts).toMatch(/AI|automated/i);
+  });
+
+  test("local == registry without fragments is a silent no-op in the summary", () => {
+    const job = publishJob(loadWorkflow());
+    const scripts = runSteps(job)
+      .map((step) => step.run)
+      .join("\n");
+
+    // The no-op route prints its note into the job summary and stops —
+    // no stamp, no PR, no publish.
+    expect(scripts).toMatch(/no-op|noop|nothing to publish/i);
+    expect(scripts).toMatch(/GITHUB_STEP_SUMMARY/);
+  });
+
+  test("the publish-only route (local > registry) never opens a release PR", () => {
+    const job = publishJob(loadWorkflow());
+    const stepsList = steps(job);
+    const decision = stepsList.find((step) => step.id === "decision");
+    expect(decision).toBeDefined();
+
+    // The decision/stamp/stamp-branch closure runs only when the precheck
+    // says NOT already-stamped — the publish-only route skips the whole
+    // stamping block (no version decision, no release PR).
+    const stamp = stepsList.find((step) =>
+      /Stamp release/.test(step.name ?? ""),
+    );
+    expect(stamp).toBeDefined();
+    expect(stamp?.if ?? "").toMatch(/already_stamped != 'true'/);
+  });
+
+  test("the dispatch mode matrix is untouched: all five modes still validate", () => {
+    const job = publishJob(loadWorkflow());
+    const decision = steps(job).find((step) => step.id === "decision");
+    const run = decision?.run ?? "";
+
+    // Every mode stays reachable and the validation still names the
+    // correction (forced needs a version; a version belongs to forced).
+    for (const mode of MODES) {
+      expect(run).toContain(mode);
+    }
+    expect(run).toMatch(/::error::/);
+    expect(run).toMatch(/belongs to mode=forced/);
+  });
+});
+
+describe("release-pr.ts — the release-PR closure helpers (AC1/AC2)", () => {
+  test("the precheck route decision maps every route to its action", async () => {
+    const mod = await import("../scripts/release-pr.ts");
+
+    expect(mod.classifyPublishRoute("publish-only")).toEqual({
+      action: "publish",
+    });
+    expect(mod.classifyPublishRoute("release-pr")).toEqual({
+      action: "release-pr",
+    });
+    expect(mod.classifyPublishRoute("stamp")).toEqual({ action: "publish" });
+    // equality without fragments: a summary note, nothing created
+    const noop = mod.classifyPublishRoute("silent-noop");
+    expect(noop).toEqual({
+      action: "noop",
+      note: expect.stringMatching(/no-op/i),
+    });
+    // an unknown route refuses naming the expected set
+    const unknown = mod.classifyPublishRoute("wat");
+    expect(unknown).toEqual({
+      action: "refuse",
+      message: expect.stringContaining("publish-only"),
+    });
+  });
+
+  test("the release branch is named for the stamped version", async () => {
+    const mod = await import("../scripts/release-pr.ts");
+    expect(mod.releaseBranchName("1.13.0")).toBe("release/v1.13.0");
+  });
+
+  test("the PR body carries the decision log verbatim and the AI sign-off", async () => {
+    const mod = await import("../scripts/release-pr.ts");
+    const body = mod.composeReleasePrBody(
+      "release: v1.12.1 -> v1.13.0 (auto: PATCH +1 fragment(s))",
+      "1.13.0",
+    );
+
+    expect(body).toContain("release: v1.12.1 -> v1.13.0");
+    expect(body).toContain("### Decision log");
+    expect(body).toContain("## Release v1.13.0");
+    // the decision log is fenced so markdown can never swallow it
+    expect(body).toMatch(/```text\n[\s\S]*```/);
+    // house rule: every public forge text carries the AI sign-off line
+    expect(body).toMatch(/Automated writed using a AI/i);
+  });
+
+  test("the closure CLI writes the PR body file from the saved decision log", () => {
+    const dir = mkdtempSync(join(tmpdir(), "release-pr-body-"));
+    try {
+      const logFile = join(dir, "decision.log");
+      const bodyFile = join(dir, "body.md");
+      writeFileSync(
+        logFile,
+        "release: v1.12.1 -> v1.13.0 (auto: PATCH +1 fragment(s))\n",
+      );
+
+      const run = Bun.spawnSync([
+        "bun",
+        "run",
+        "scripts/release-pr.ts",
+        "--version",
+        "1.13.0",
+        "--decision-log",
+        logFile,
+        "--repository",
+        "gtrabanco/pi-provider-core",
+        "--body-file",
+        bodyFile,
+        "--body-only",
+      ]);
+      expect(run.exitCode).toBe(0);
+
+      const body = readFileSync(bodyFile, "utf8");
+      expect(body).toContain("release: v1.12.1 -> v1.13.0");
+      expect(body).toMatch(/Automated writed using a AI/i);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("the closure CLI refuses a malformed or missing decision log", () => {
+    const run = (args: string[]) =>
+      Bun.spawnSync(["bun", "run", "scripts/release-pr.ts", ...args]);
+
+    const badVersion = run([
+      "--version",
+      "1.12",
+      "--decision-log",
+      "/dev/null",
+    ]);
+    expect(badVersion.exitCode).toBe(1);
+    expect(badVersion.stderr.toString()).toContain("::error::");
+
+    const missingLog = run([
+      "--version",
+      "1.13.0",
+      "--decision-log",
+      "/tmp/definitely-absent-decision-log.txt",
+      "--repository",
+      "gtrabanco/pi-provider-core",
+    ]);
+    expect(missingLog.exitCode).toBe(1);
+    expect(missingLog.stderr.toString()).toContain("--decision-log");
+  });
+});
+
+/**
+ * The review-round contract rows (REVIEW-FAIL repairs).
+ *
+ * Error taxonomy added:
+ *   dead-branch-half | the release-PR step writes the body file and exits
+ *                      before the branch half (origin/main guard, branch
+ *                      recreate, force-push) ever runs — the force-push the
+ *                      workflow pins is a bare `git push --force` of whatever
+ *                      HEAD is
+ *   draft-blind-upsert | the PR upsert queries `--state open` while the
+ *                      create path opens a DRAFT — the second run finds no
+ *                      PR and `gh pr create` dies on "already exists"
+ *   red-noop-run      | `push: branches: [main]` + a precheck that refuses
+ *                      the equality/no-fragment state turns every ordinary
+ *                      push to main into a red Publish run instead of the
+ *                      summary note AC3 requires
+ */
+describe("publish.yml v3 — review-round contract rows (AC2/AC3)", () => {
+  test("the Release PR step actually runs the branch half of release-pr.ts", () => {
+    const job = publishJob(loadWorkflow());
+    const releasePrStep = steps(job).find((step) => step.id === "release-pr");
+    expect(releasePrStep).toBeDefined();
+    const run = releasePrStep?.run ?? "";
+
+    // The closure CLI is invoked WITH --body-file and ALSO performs the
+    // branch half: the flag no longer short-circuits (HEAD must be the stamp
+    // commit on top of origin/main, the release branch is recreated and
+    // force-pushed by the CLI, never by a bare `git push --force` in the
+    // workflow).
+    const invocations = run.match(
+      /bun run scripts\/release-pr\.ts[\s\S]*?(?=\n\n|$)/g,
+    );
+    expect(invocations).not.toBeNull();
+    for (const invocation of invocations as string[]) {
+      expect(invocation).toContain("--body-file /tmp/release-pr-body.md");
+    }
+    // The branch half does the force-push and guards that HEAD is the stamp
+    // commit on top of origin/main — the workflow never force-pushes bare.
+    expect(run).toMatch(/--decision-log/);
+    expect(run).toMatch(/--repository/);
+    expect(run).not.toMatch(/git push --force origin "HEAD:refs\/heads/);
+    expect(run).not.toMatch(/git push origin HEAD:/);
+  });
+
+  test("the PR upsert sees the PR it created — no --draft create, no --state open blind spot", () => {
+    const job = publishJob(loadWorkflow());
+    const run = steps(job).find((step) => step.id === "release-pr")?.run ?? "";
+
+    // A draft PR is invisible to `gh pr list --state open`; create a real PR
+    // (no --draft) and query every state so a re-run updates the same PR.
+    expect(run).not.toMatch(/--draft\b/);
+    expect(run).toMatch(/--state\s+all/);
+  });
+
+  test("a push to main with no fragments is a silent no-op, not a red run", () => {
+    const job = publishJob(loadWorkflow());
+    const precheck = steps(job).find((step) => step.id === "precheck");
+    expect(precheck).toBeDefined();
+    const run = precheck?.run ?? "";
+
+    // The precheck's nothing-to-publish refusal is the silent-noop route:
+    // the step must survive it (no bare set -e death) and hand the route on.
+    expect(run).toMatch(/silent-noop|route/);
+    expect(run).toMatch(
+      /if\s+!?\s*bun run scripts\/publish-precheck\.ts|status|\|\|\s*true/,
+    );
+
+    // The summary renders the no-op note and nothing downstream runs:
+    // the stamp guard must not fire for the silent-noop route.
+    const stamp = steps(job).find((step) =>
+      /Stamp release/.test(step.name ?? ""),
+    );
+    expect(stamp?.if ?? "").not.toMatch(/route\s*!=\s*'silent-noop'/);
+    expect(stamp?.if ?? "").toMatch(
+      /route\s*==\s*'release-pr'|route\s*!=\s*'publish-only'/,
+    );
+  });
+
+  test("the push trigger on main does not publish from a no-op push", () => {
+    const job = publishJob(loadWorkflow());
+    const precheckStep = steps(job).find((step) => step.id === "precheck");
+    const run = precheckStep?.run ?? "";
+
+    // The precheck step must record the route as a step output so the
+    // downstream guards can branch on it (the equality/no-fragment route is
+    // the silent no-op and never reaches the stamp/publish closure).
+    expect(run).toMatch(/route=/);
+    expect(run).toMatch(/GITHUB_OUTPUT/);
+
+    const build = steps(job).find((step) => /^Build/.test(step.name ?? ""));
+    const guarded = `${build?.if ?? ""}`;
+    expect(guarded).toMatch(/route/);
+  });
+});
+
+describe("publish.yml v3 — the stamp route and the no-op tail (review round 2)", () => {
+  test("the stamp step covers the stamp route (first publish, local < registry)", () => {
+    const job = publishJob(loadWorkflow());
+    const stamp = steps(job).find((step) =>
+      /Stamp release/.test(step.name ?? ""),
+    );
+    expect(stamp).toBeDefined();
+    const guarded = stamp?.if ?? "";
+
+    // `stamp` is a real precheck route (unpublished / local < registry): the
+    // stamp step must run for it, not only for the release-pr route.
+    expect(guarded).toMatch(/route\s*==\s*'stamp'/);
+  });
+
+  test("every post-publish step is guarded against the silent-noop route", () => {
+    const job = publishJob(loadWorkflow());
+    const list = steps(job);
+    const notice = list.findIndex((step) =>
+      /Draft the parity notice artifact/.test(step.name ?? ""),
+    );
+    expect(notice).toBeGreaterThanOrEqual(0);
+
+    // From the builder onward, the no-op route must not run any writing step
+    // or artifact upload: a push to main with no fragments is a silent no-op
+    // (AC3), never a red run on a missing /tmp/parity-notice.json.
+    const tail = list.slice(notice);
+    for (const step of tail) {
+      const name = step.name ?? step.uses ?? "";
+      if (/Upload|Build|Publish|GitHub Release|Draft/.test(name)) {
+        expect(step.if ?? "").toMatch(/silent-noop/);
+      }
+    }
+  });
+});
+
+describe("publish.yml v3 — the parity job stays silent on a no-op push (review round 3)", () => {
+  test("the parity-issues job skips the silent-noop route", () => {
+    const workflow = loadWorkflow();
+    const parity = workflow.jobs?.["parity-issues"];
+    expect(parity).toBeDefined();
+    const guarded = `${parity?.if ?? ""}`;
+
+    // A no-op push uploads no parity artifact; the sibling job must not run
+    // and fail on the missing download.
+    expect(guarded).toMatch(
+      /needs\.publish\.outputs\.route\s*!=\s*'silent-noop'/,
+    );
+    const outputs = (
+      workflow.jobs?.["publish"] as
+        { outputs?: Record<string, unknown> } | undefined
+    )?.outputs;
+    expect(JSON.stringify(outputs ?? {})).toMatch(
+      /steps\.precheck\.outputs\.route/,
+    );
   });
 });

@@ -54,8 +54,9 @@ export const CHANGESETS_DIR = ".changesets";
 /**
  * Where the stamp archives the consumed fragments' final copy, under the
  * released version: `<root>/.changesets/delivered/<version>/`. The delivered
- * notices stay with the release they shipped, and `collectFragments` never
- * reads them as pending.
+ * record stays with the release they shipped, and `collectFragments` never
+ * reads them as pending. The tree is append-only: no writer in this module
+ * ever deletes an archived version.
  */
 export const DELIVERED_DIR = "delivered";
 
@@ -544,6 +545,9 @@ export function stampChangelogAndPackage(
 
   // Archive the consumed fragments' final copy under the released version
   // before deleting them: the delivered record stays with the release.
+  // The archive is append-only — this writer only adds files to the
+  // version's own dir and never removes a delivered version tree (a
+  // re-stamp of an already-delivered version leaves it intact).
   if (selected.length > 0) {
     const archiveDir = join(root, CHANGESETS_DIR, DELIVERED_DIR, version);
     mkdirSync(archiveDir, { recursive: true });

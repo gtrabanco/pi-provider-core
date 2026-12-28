@@ -1,0 +1,6 @@
+---
+type: feature
+issue: 12
+---
+
+`./pi-roam` incorpora la detección del widget de ficheros inline (AC9a) en `src/pi-roam/file-kinds.ts` y `src/pi-roam/files-in.ts`: `FILE_KINDS`/`EXTENSION_KINDS` resuelven la extensión de un path en ocho clases (image, audio, video, pdf, text, document, archive, unknown) con `fileKindOf`/`kindOfPath`/`extensionOf`/`mimeOfKind`, y dos respuestas de seguridad viven en el registro para que ningún renderer pueda separarse de ellas — `svg`/`html` son texto y nunca se dibujan inline (`isInlineRenderable`), y una extensión que la tabla no conoce es `unknown`, nunca adivinada. `filesIn` recorre el flujo de tokens de la respuesta (imagen y code span, en orden, un registro por path, el alt del token de imagen nombra el fichero) y descarta lo que ningún renderer podría abrir: orígenes remotos, esquemas `data:`/`javascript:`, caracteres de control y paths que no decodifican; un code span con espacios solo es path si empieza por `/`. Ningún dato de proveedor en los módulos y el parser de markdown se resuelve dentro de la llamada, así que importar `./pi-roam` en un árbol sin host sigue resolviendo nada (la suite `test/widget-file-kinds.test.ts` + `test/widget-files-in.test.ts`, 21 pines, fija el registro, las reglas de seguridad y la libertad de host).
