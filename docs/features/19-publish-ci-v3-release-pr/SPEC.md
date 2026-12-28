@@ -427,7 +427,7 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 
 ## Review line
 
-Review: receipt current at 0081c8f94b10e5040d874b7a8f7dcf059df038df · pr https://github.com/gtrabanco/pi-provider-core/pull/39
+Review: receipt current at 379cbe8f804fbe9403d94550d86def17a40864e2 · pr https://github.com/gtrabanco/pi-provider-core/pull/39
 
 ## Next
 
