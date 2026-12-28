@@ -604,11 +604,13 @@ export function withRequestSizeGuard(
         // A chained hook (cache-anomaly, http-attempts, a caller's debug hook)
         // returns `undefined` when it only observes: the payload the guard
         // decided to send is then the one pi-ai must receive, never the
-        // original. Forward a real return value, fall back to `working`.
-        const hooked = (userOnPayload as (p: unknown, m: unknown) => unknown)(
-          working,
-          model,
-        );
+        // original. Await first so an async observer resolves to its real
+        // return value instead of a Promise that pi-ai would send as the
+        // payload (the hook contract awaits and replaces only on
+        // `!== undefined`).
+        const hooked = await (
+          userOnPayload as (p: unknown, m: unknown) => unknown
+        )(working, model);
         return hooked === undefined ? working : hooked;
       }
       return working;

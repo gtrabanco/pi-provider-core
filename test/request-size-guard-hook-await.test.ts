@@ -82,19 +82,16 @@ type Hook = (payload: unknown, model: unknown) => unknown;
 
 /**
  * `const nextParams = await options?.onPayload?.(params, model); if
- * (nextParams !== undefined) params = nextParams;` with the hook's return
- * recorded raw, so a Promise reaching the receiver is visible as one.
+ * (nextParams !== undefined) params = nextParams;` — the pi-ai 1.12.0
+ * receiver, verbatim: the hook's return is awaited and replaces the payload
+ * only when it is `!== undefined`.
  */
 async function receive(
   hook: Hook | undefined,
   payload: unknown,
-): Promise<{ sent: unknown; raw: unknown }> {
-  const raw = hook?.(payload, { id: "glm5.3" });
-  const nextParams = await raw;
-  return {
-    sent: nextParams === undefined ? payload : nextParams,
-    raw,
-  };
+): Promise<{ sent: unknown }> {
+  const nextParams = await hook?.(payload, { id: "glm5.3" });
+  return { sent: nextParams === undefined ? payload : nextParams };
 }
 
 /** Guards a stub api and returns the payload the receiver would send. */
@@ -102,7 +99,7 @@ async function shipGuarded(
   payload: unknown,
   hook: Hook | undefined,
   options: { maxBytes?: number } = {},
-): Promise<{ sent: unknown; raw: unknown; installed?: Hook }> {
+): Promise<{ sent: unknown; installed?: Hook }> {
   let installed: Hook | undefined;
   const api = {
     stream: (_m: unknown, _c: unknown, o: { onPayload?: Hook }) => {
@@ -156,14 +153,13 @@ describe("AC1 — async observing hook ships the guard's pruned payload", () => 
     const payload = wedgePayload();
     expect(bytesOf(payload)).toBeGreaterThan(LIMIT);
     let observed = 0;
-    const { sent, raw } = await shipGuarded(payload, async () => {
+    const { sent } = await shipGuarded(payload, async () => {
       observed += 1;
       await Promise.resolve();
       return undefined;
     });
 
     expect(observed).toBe(1);
-    expect(raw).not.toBeInstanceOf(Promise);
     assertPruned(sent, payload);
   });
 });
@@ -172,13 +168,12 @@ describe("AC2 — sync observing hook ships the guard's pruned payload", () => {
   test("a sync observer returning undefined leaves the pruned payload on the wire", async () => {
     const payload = wedgePayload();
     let observed = 0;
-    const { sent, raw } = await shipGuarded(payload, () => {
+    const { sent } = await shipGuarded(payload, () => {
       observed += 1;
       return undefined;
     });
 
     expect(observed).toBe(1);
-    expect(raw).not.toBeInstanceOf(Promise);
     assertPruned(sent, payload);
   });
 });
@@ -225,8 +220,7 @@ describe("AC3 — replacement hooks are respected verbatim", () => {
     // The guard measures the payload it ships, decides, then hands the hook's
     // replacement through untouched — the receiver is the one that decides what
     // to send, and it must see the hook's object, not the guard's pruning.
-    const { sent, raw } = await shipGuarded(payload, () => replacement);
-    expect(raw).not.toBeInstanceOf(Promise);
+    const { sent } = await shipGuarded(payload, () => replacement);
     expect(sent).toBe(replacement);
   });
 });
@@ -285,9 +279,9 @@ describe("AC4 — the composed chain delivers the pruned payload to pi-ai", () =
     }
     await stream.result();
 
-    const { sent, raw } = await receive(installed, payload);
+    const { sent } = await receive(installed, payload);
     expect(observed).toBe(1);
-    expect(raw).not.toBeInstanceOf(Promise);
+    expect(sent).not.toBeInstanceOf(Promise);
     assertPruned(sent, payload);
   });
 });

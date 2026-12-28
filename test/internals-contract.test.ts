@@ -36,7 +36,9 @@ import { createBoundedJsonlSink } from "../src/core/jsonl-sink.ts";
 import {
   isRequestSizeLimitMessage,
   requestSizeLimitMarkerText,
+  withRequestSizeGuard,
 } from "../src/core/request-size-guard.ts";
+import type { ProviderStreams } from "@earendil-works/pi-ai";
 import { classifyErrorMessage } from "../src/core/debug-report.ts";
 import { readFileSync } from "node:fs";
 
@@ -214,6 +216,74 @@ describe("size-limit recognition contract", () => {
     ).toBe("invalid_request");
     expect(classifyErrorMessage("socket hang up")).toBe("transport");
     expect(classifyErrorMessage("something else entirely")).toBe("other");
+  });
+});
+
+describe("hook-return contract", () => {
+  type Hook = (p: unknown, m: unknown) => unknown;
+
+  /**
+   * pi-ai's receiver: `const next = await options?.onPayload?.(params, model)`,
+   * substituting `params` only when `next !== undefined`. */
+  async function shippedThroughGuard(
+    payload: unknown,
+    hook: Hook,
+  ): Promise<unknown> {
+    let installed: Hook | undefined;
+    const api = {
+      stream: (_m: unknown, _c: unknown, o: { onPayload?: Hook }) => {
+        installed = o?.onPayload;
+        return Promise.resolve();
+      },
+      streamSimple: (_m: unknown, _c: unknown, o: { onPayload?: Hook }) => {
+        installed = o?.onPayload;
+        return Promise.resolve();
+      },
+    } as unknown as ProviderStreams;
+    const guarded = withRequestSizeGuard(api, {
+      maxBytes: 1_000_000,
+      sessionId: "hook-return-contract",
+      spillDir: "/tmp/hook-return-contract-spill",
+    });
+    await (
+      guarded.streamSimple as unknown as (
+        m: unknown,
+        c: unknown,
+        o: unknown,
+      ) => Promise<unknown>
+    )({ id: "glm5.3" }, {}, { apiKey: "sk-test", onPayload: hook });
+    const next = await installed!(payload, { id: "glm5.3" });
+    return next === undefined ? payload : next;
+  }
+
+  test("the guard awaits a chained hook before the undefined comparison", async () => {
+    const payload = { model: "glm5.3", messages: [] };
+    // An async observer resolves to undefined: the guard must return its own
+    // working payload, never the hook's Promise.
+    const sent = await shippedThroughGuard(payload, async () => {
+      await Promise.resolve();
+      return undefined;
+    });
+    expect(sent).toBe(payload);
+    expect(sent).not.toBeInstanceOf(Promise);
+  });
+
+  test("a sync observer returning undefined leaves the guard's payload in place", async () => {
+    const payload = { model: "glm5.3", messages: [] };
+    const sent = await shippedThroughGuard(payload, () => undefined);
+    expect(sent).toBe(payload);
+  });
+
+  test("a replacement is forwarded verbatim (sync and async)", async () => {
+    const payload = { model: "glm5.3", messages: [] };
+    const syncReplacement = { model: "glm5.3", messages: [{ role: "user" }] };
+    const asyncReplacement = { model: "glm5.3", messages: [{ role: "user" }] };
+    expect(await shippedThroughGuard(payload, () => syncReplacement)).toBe(
+      syncReplacement,
+    );
+    expect(
+      await shippedThroughGuard(payload, async () => asyncReplacement),
+    ).toBe(asyncReplacement);
   });
 });
 

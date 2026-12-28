@@ -239,12 +239,12 @@ type becomes `Promise<unknown>` through async — it already declared itself
 
 | obligation-id | authority-source | affected-use-case-or-invariant                                                                                             | phase          | task              | implementation-owner | validator                                                                                            | required-evidence                      | status  |
 | ------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------- | -------------- | ----------------- | -------------------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------- | ------- |
-| AC1           | AC1              | async observing hook: pi-ai replica receiver ships the guard's pruned payload (pre-fix: a Promise reaches the receiver)    | P2 (RED in P1) | hook-await suite  | execute-phase        | `bun test test/request-size-guard-hook-await.test.ts` — exit 0, ≤1 async-observer fail pre-fix (RED) | suite output (RED row, then GREEN row) | planned |
-| AC2           | AC2              | sync observing hook: replica receiver ships the pruned payload (regression guard for chain-order changes)                  | P2 (RED in P1) | hook-await suite  | execute-phase        | `bun test test/request-size-guard-hook-await.test.ts` — exit 0                                       | suite output                           | planned |
-| AC3           | AC3              | replacement hooks (sync + async) respected verbatim when returning a payload                                               | P2 (RED in P1) | hook-await suite  | execute-phase        | `bun test test/request-size-guard-hook-await.test.ts` — exit 0                                       | suite output                           | planned |
-| AC4           | AC4              | composed chain (sanitizer → guard → cache-anomaly) delivers the pruned payload to the pi-ai replica; no Promise reaches it | P2 (RED in P1) | hook-await suite  | execute-phase        | `bun test test/request-size-guard-hook-await.test.ts` — exit 0                                       | suite output                           | planned |
-| AC5           | AC5              | under-limit pass-through is byte- and reference-identical with an observing hook installed                                 | P2 (RED in P1) | hook-await suite  | execute-phase        | `bun test test/request-size-guard-hook-await.test.ts` — exit 0                                       | suite output                           | planned |
-| AC6           | AC6              | hook-return contract rows in test/internals-contract.test.ts stay green — recognition class unchanged                      | P2             | contract rows     | execute-phase        | `bun test test/internals-contract.test.ts` — exit 0                                                  | suite output                           | planned |
+| AC1           | AC1              | async observing hook: pi-ai replica receiver ships the guard's pruned payload (pre-fix: a Promise reaches the receiver)    | P2 (RED in P1) | hook-await suite  | execute-phase        | `bun test test/request-size-guard-hook-await.test.ts` — exit 0, ≤1 async-observer fail pre-fix (RED) | suite output (RED row, then GREEN row) | verified |
+| AC2           | AC2              | sync observing hook: replica receiver ships the pruned payload (regression guard for chain-order changes)                  | P2 (RED in P1) | hook-await suite  | execute-phase        | `bun test test/request-size-guard-hook-await.test.ts` — exit 0                                       | suite output                           | verified |
+| AC3           | AC3              | replacement hooks (sync + async) respected verbatim when returning a payload                                               | P2 (RED in P1) | hook-await suite  | execute-phase        | `bun test test/request-size-guard-hook-await.test.ts` — exit 0                                       | suite output                           | verified |
+| AC4           | AC4              | composed chain (sanitizer → guard → cache-anomaly) delivers the pruned payload to the pi-ai replica; no Promise reaches it | P2 (RED in P1) | hook-await suite  | execute-phase        | `bun test test/request-size-guard-hook-await.test.ts` — exit 0                                       | suite output                           | verified |
+| AC5           | AC5              | under-limit pass-through is byte- and reference-identical with an observing hook installed                                 | P2 (RED in P1) | hook-await suite  | execute-phase        | `bun test test/request-size-guard-hook-await.test.ts` — exit 0                                       | suite output                           | verified |
+| AC6           | AC6              | hook-return contract rows in test/internals-contract.test.ts stay green — recognition class unchanged                      | P2             | contract rows     | execute-phase        | `bun test test/internals-contract.test.ts` — exit 0                                                  | suite output                           | verified |
 | AC7           | AC7              | test economy: padded fixtures, no network, suite under the ~5 s budget, ≤ test-budget ladder ceiling                       | P3             | regression settle | execute-phase        | `bun run check` — exits 0                                                                            | gate output                            | planned |
 
 ## Triaged steps
@@ -278,6 +278,10 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 | prep (unit open) | `bun test` (base tree e8c4473fc, bare) | 0             | 1075 pass / 0 fail across 72 files (25.89 s, coverage on) — base-tree verdict recorded before any edit                                                         | conductor (lane bootstrap) |
 | prep (unit open) | `bun run check` (base tree)            | 0             | gate green at e8c4473fc — the lane's pre-edit gate (turn-contract box 2)                                                                                       | conductor (lane bootstrap) |
 | AC1–AC5 (P1 RED) | `bun test test/request-size-guard-hook-await.test.ts` | 1             | 3 pass / 4 fail, 97 ms — every failing row is the pre-fix Promise injection (`Received: Promise { <resolved> }`): AC1 async observer, AC2 sync observer, AC3 replacement pass-through, AC4 composed chain | leg 1 (P1)                 |
+| AC1–AC5 (P2 GREEN) | `bun test test/request-size-guard-hook-await.test.ts` | 0 | 7 pass / 0 fail — the guard awaits the chained hook before the `undefined` comparison; the replica receiver gets a settled payload on every row | leg 2 (P2) |
+| AC6 (P2)         | `bun test test/internals-contract.test.ts` | 0             | 19 pass / 0 fail — 3 new hook-return contract rows (async observer returns `working`, sync observer identity, replacement verbatim sync+async); recognition rows unchanged | leg 2 (P2) |
+| AC1–AC7 (P2 gate) | `bun run check` | 0             | 1085 pass / 0 fail across 73 files (33.14 s); coverage-gate PASS (lines 86.67% / funcs 87.63%); typecheck clean over 202 files | leg 2 (P2) |
+| fmt (P2)         | `prettier --check src/core/request-size-guard.ts test/internals-contract.test.ts test/request-size-guard-hook-await.test.ts` | 0 | All matched files use Prettier code style (the repo-wide pre-existing 20 offenders unchanged, none of the unit's files) | leg 2 (P2) |
 
 ## Progress log
 
@@ -301,6 +305,20 @@ One entry per step: `YYYY-MM-DD HH:MM — <what was done> → <commit sha or evi
   → `bun test test/request-size-guard-hook-await.test.ts` (Evidence row
   AC1–AC5 P1 RED) — next: P2 (await before the `undefined` comparison;
   hook-return contract rows in `test/internals-contract.test.ts`)
+- 2026-12-28 05:40 — P2 (leg 2): GREEN. `withRequestSizeGuard`'s chained hook
+  block now `await`s the user hook before the `undefined` comparison
+  (`const hooked = await (userOnPayload as …)(working, model)`), the issue's
+  prescribed shape — a pre-fix async observer made the guard return a
+  `Promise` that pi-ai sent as the payload. Corrected the P1 suite's replica
+  assertions: the measurable contract is what the receiver *sends* (`sent`),
+  never the raw hook return, because the guard's wrapper is async and `raw`
+  is a Promise by construction (the P1 draft asserted `raw` was not a
+  Promise — a false-pin that could not go GREEN). Added 3 hook-return
+  contract rows to `test/internals-contract.test.ts`. `bun run check` → exit
+  0 (1085 pass / 0 fail, 73 files, 33.14 s), coverage-gate PASS, typecheck
+  clean, unit files prettier-clean. Every AC evidence row landed →
+  `bun run check` (Evidence AC1–AC7 P2 gate) — next: P3 (regression settle +
+  PATCH changeset fragment + docs/LOGS.md session entry)
 
 ## Review
 
