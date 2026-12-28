@@ -298,7 +298,7 @@ owed; task size understood · contained risk (named) · resumable from diff.
 
 | obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
 |---|---|---|---|---|---|---|---|---|
-| O1 | S2/AC2 | the stamp never executes a push to a main ref (`main-push` forbidden class) | P1 (RED) / P4 | route tests + release-PR step | execute-phase | `rg -n 'git push origin HEAD' .github/workflows/publish.yml` → 0 + workflow suite exit 0 | RED row + green rows | planned |
+| O1 | S2/AC2 | the stamp never executes a push to a main ref (`main-push` forbidden class) | P1 (RED) / P4 | route tests + release-PR step | execute-phase | `rg -n 'git push origin HEAD' .github/workflows/publish.yml` → 0 + workflow suite exit 0 | RED row + green rows | verified |
 | O2 | S2/AC2 | one live release PR per version: branch recreated from main, force-pushed, forge PR upsert by branch matcher, decision-log body | P1 (RED) / P4 | release-PR step | execute-phase | workflow suite PR rows exit 0 | suite output | verified |
 | O3 | S1/AC1 | publish-only route stays: precheck true → decision/build/publish/tag/notes/notices on main, zero stamp | P1 (RED) / P4 | route tests | execute-phase | workflow suite publish-only rows exit 0 | suite output | verified |
 | O4 | S1/AC3 | equality without fragments = silent no-op; local < registry / unpublished refuse naming the correction | P1 (RED) / P3 | precheck route face | execute-phase | publish-chain suite rows exit 0 | suite output | verified |
@@ -345,6 +345,9 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 > Evidence is verified, not claimed — a reviewer re-runs it.
 
 | AC | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
+| P4 (green) | `bun test test/publish-workflow.test.ts` at 6a7faa7f0 | 0 | 40 pass / 0 fail (40 tests, 215+ expect) — the four v3 rows green (main-push retirement, release-branch force-push + one-live-PR upsert, decision-log body + AI sign-off, equality silent no-op in the summary) plus the closure helpers rows (`classifyPublishRoute`, `releaseBranchName`, `composeReleasePrBody`, body-file CLI, malformed/missing decision-log refusals) | leg 4 (P4) |
+| P4 (reverse pin) | `rg -n 'git push origin HEAD' .github/workflows/publish.yml` + `rg -n 'git push origin main' .github/workflows/publish.yml` | 1 | 0 matches each (rg exit 1) — the v2 stamp push to a main ref is gone; the only branch pushes left are `HEAD:refs/heads/release/v<next>` (force) and the tag `v$LOCAL_VERSION` | leg 4 (P4) |
+| P4 (gate) | `bun run check` at 6a7faa7f0 | 1 | suite 1112 pass / 5 fail (the 4 P5/P6 chain rows + the release-notes suite load error — every failure is a deliberate P5/P6 RED row) · `bun run typecheck` clean · `bun fmt --check` still red on 6 files owned by earlier legs (4 docs + test/release-notes.test.ts), the P4 files are fmt-clean | leg 4 (P4) |
 | P3 (green) | `bun test test/publish-chain.test.ts` at f2f4d57e6 | 1 | 31 pass / 4 fail (35 tests) — the three v3 route rows green (classifier route face, CLI `route=` on stderr with the bare `true|false` stdout, silent-noop refused not emitted); the 4 remaining failures are P5/P6 RED rows (archive 1.12.0, README rule, writer append-only marking, CHANGELOG.md in `files`) | leg 3 (P3) |
 | P3 (gate) | `bun run check` at f2f4d57e6 | 1 | suite 1103 pass / 9 fail (the 4 P1 workflow rows + 4 P2 chain rows + release-notes load error) · coverage-gate PASS · typecheck clean — the pre-existing quoted-guard CLI rows stay green, no new failure | leg 3 (P3) |
 | P2 (gate) | `bun run check` at 709c59d90 | 1 | suite 1101 pass / 11 fail (4 P1 + 6 P2 chain rows + release-notes load) · coverage-gate PASS · typecheck clean — every failure is a deliberate RED row | leg 2 (P2) |
@@ -379,16 +382,14 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 2026-12-28 14:10 — leg 2 / P2 — RED-first CLI-face rows: new test/release-notes.test.ts (section extractor + workflow `--notes-file` wiring) and the v3 describe block in test/publish-chain.test.ts (precheck route face, delivered archive presence + append-only rule, CHANGELOG.md pack row); 6 new rows + suite load fail as designed → 709c59d90 — next: P3
 
 2026-12-28 — leg 3 / P3 — the precheck gains the machine-readable route face: `classifyPublishState` returns `{ verdict, route }` (publish-only / release-pr / silent-noop / stamp), the CLI keeps its exact `true|false` stdout and emits `route=<r>` on the diagnostics stream (refusals still exit 1 with `::error::`). The five pre-existing verdict rows in `test/publish-chain.test.ts` now pin the route each verdict maps to (the assertion they already made, extended — the quoted-guard and `already_stamped` stdout rows stay untouched and green). `bun test test/publish-chain.test.ts` → 31 pass / 4 fail (the 4 remaining failures are P5/P6 RED rows); full gate 1103 pass / 9 fail. Committed f2f4d57e6. Next phase: P4.
+2026-12-28 — leg 4 / P4 — the publish workflow's v3 release-PR closure. `publish.yml` gains the `push` trigger on main, the precheck step captures the v3 route (`route=` on the diagnostics stream, emitted as the `route` output) and a silent-noop branch in the summary; the stamp step still replays the saved decision arguments and commits the stamped surface, but pushes nothing to main (`git push origin HEAD:"${GITHUB_REF_NAME}"` retired — the `main-push` forbidden class); a new `Release PR` step force-pushes `HEAD:refs/heads/release/v<next>` and upserts ONE live PR by branch matcher (`gh pr list --head release/v<next>` → edit, else create with `--body-file`), the body composed by `scripts/release-pr.ts` (`composeReleasePrBody` = decision log fenced + AI sign-off; `classifyPublishRoute` maps every precheck route to publish / release-pr / noop / refuse). Checks: `bun test test/publish-workflow.test.ts` → 40 pass / 0 fail; the reverse pins `git push origin HEAD` and `git push origin main` → 0 matches; `bun run check` → 1112 pass / 5 fail (4 P5/P6 chain rows + release-notes load error, all deliberate RED). Committed 6a7faa7f0. Next phase: P5.
+
 ## Next
 
-P4 — the release-PR step in publish.yml: the stamp closure upserts the
-release branch from main (force-push, one live PR per version, the
-`release/v<next>` naming) running the stamp CLI in auto mode and posting
-the forge PR with the decision-log body + AI sign-off; the publish-only
-route keeps its build/publish/tag/notes order without the `main-push`
-class (the 4 v3 rows in `test/publish-workflow.test.ts` go green; the
-reverse pin `rg -n "git push origin HEAD" .github/workflows/publish.yml`
-prints 0 matches).
+P5 — durable record: restore `.changesets/delivered/1.12.0/` (29 fragments
+from d818c946d), document the append-only rule in `.changesets/README.md`,
+and make `scripts/release-changesets.ts` refuse to delete archived versions
+(the 4 remaining archive/pack rows in `test/publish-chain.test.ts`).
 
 ## References
 
