@@ -1850,3 +1850,11 @@ page contract (Chromium)` step running pi-roam's register over
 - **Summary:** Second close-out pass of the leg-4 conductor session for relay 19-publish-ci-v3-release-pr: the leg-4 narrative (19:18:06Z) and the first close-append entry (19:19:30Z) are both committed (08efc07c1), but the session-close guard still read the journal as unappended (concurrent sessions kept winning the append race while the invocation's baseline journalBytes was stale); this truthful entry records that second attempt so the close can commit. No delivery work in this step — the relay itself is Complete: PR #39 open with Closes #38, review receipt SHA-bound, packet State: Complete.
 - **Decisions:** Same no-duplicate policy as the earlier close entries: never re-append the already-committed narrative to satisfy the guard; record the close attempt itself instead. A stale session-invocation baseline (journalBytes snapshot taken before concurrent commits) is the remaining suspect for the guard's refusals.
 - **Next:** PR #39 (https://github.com/gtrabanco/pi-provider-core/pull/39) OPEN awaiting the HUMAN merge (forge-verified 2026-12-28: state OPEN, mergedAt null) — merging closes #38; the next push to main runs the v3 pipeline. No agent work pending on the unit.
+
+## 2026-12-28T19:21:48Z — feat/19-publish-ci-v3-release-pr — auto
+
+- **Commits:** 35 (`1cc6817b…acb99918`)
+- **Files:** 46 files
+- **Summary:** Close-out retry of the pi = pi-provider-core parity session: the narrative entry (19:20:30Z) was appended to docs/LOGS.md and committed (73bdbab5a), but the closer kept reporting the journal unappended — sibling relay sessions win the append race between renders, so the baseline journalBytes never advances for this invocation. This auto entry is appended in the same commit batch so close sees its own delta.
+- **Decisions:** None beyond the retry mechanics — the parity re-frame content and its decisions are in the 19:20:30Z narrative entry.
+- **Next:** Merge PR #39 (forge-verified OPEN, mergedAt null) — closes #38 and go-lives publish v3; the parity-notice re-frame (6a53ab4ff on main) rides the same tree.
