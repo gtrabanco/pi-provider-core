@@ -298,7 +298,7 @@ owed; task size understood · contained risk (named) · resumable from diff.
 
 | obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
 |---|---|---|---|---|---|---|---|---|
-| O1 | S2/AC2 | the stamp never executes a push to a main ref (`main-push` forbidden class) | P1 (RED) / P4 | route tests + release-PR step | execute-phase | `rg -n 'git push origin HEAD' .github/workflows/publish.yml` → 0 + workflow suite exit 0 | RED row + green rows | pending — P1 RED rows committed 9f5a7eec8 (4 new v3 rows fail: `main-push` reverse pin, branch force-push/PR upsert, decision-log body + sign-off, equality no-op); the release-PR step and the green rows land in P4 |
+| O1 | S2/AC2 | the stamp never executes a push to a main ref (`main-push` forbidden class) | P1 (RED) / P4 | route tests + release-PR step | execute-phase | `rg -n 'git push origin HEAD' .github/workflows/publish.yml` → 0 + workflow suite exit 0 | RED row + green rows | planned |
 | O2 | S2/AC2 | one live release PR per version: branch recreated from main, force-pushed, forge PR upsert by branch matcher, decision-log body | P1 (RED) / P4 | release-PR step | execute-phase | workflow suite PR rows exit 0 | suite output | verified |
 | O3 | S1/AC1 | publish-only route stays: precheck true → decision/build/publish/tag/notes/notices on main, zero stamp | P1 (RED) / P4 | route tests | execute-phase | workflow suite publish-only rows exit 0 | suite output | verified |
 | O4 | S1/AC3 | equality without fragments = silent no-op; local < registry / unpublished refuse naming the correction | P1 (RED) / P3 | precheck route face | execute-phase | publish-chain suite rows exit 0 | suite output | verified |
@@ -345,6 +345,8 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 > Evidence is verified, not claimed — a reviewer re-runs it.
 
 | AC | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
+| P2 (gate) | `bun run check` at 709c59d90 | 1 | suite 1101 pass / 11 fail (4 P1 + 6 P2 chain rows + release-notes load) · coverage-gate PASS · typecheck clean — every failure is a deliberate RED row | leg 2 (P2) |
+| P2 (RED) | `bun test test/publish-chain.test.ts test/release-notes.test.ts` at 709c59d90 | 1 | 29 pass / 6 fail (35 tests, 136 expect) + release-notes suite load error (module `scripts/release-notes.ts` absent): route face missing, archive `1.12.0` absent, README rule absent, writer not append-only-marked, `CHANGELOG.md` not in `files`, notes extractor absent | leg 2 (P2) |
 |---|---|---|---|---|
 | prep (unit open) | `runner memory probe` | 0 · degraded | MEMORY PROBE — degraded · session-ambiguity failed (doctor-error: 1 ambiguous session, 20 closed-space) · all other rows ok — recorded, work continues | conductor (lane bootstrap) |
 | prep (unit open) | `bun run check` (base tree 6a53ab4ff) | 0 | suite green + coverage-gate PASS (86.39% / 87.52%) + typecheck clean 204 files | conductor (lane bootstrap) |
@@ -372,10 +374,12 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
   dispatch-mode matrix regression. RED recorded (31 pass / 4 fail; 1100
   pass / 4 fail full suite). Committed 9f5a7eec8. Next phase: P2.
 
+2026-12-28 14:10 — leg 2 / P2 — RED-first CLI-face rows: new test/release-notes.test.ts (section extractor + workflow `--notes-file` wiring) and the v3 describe block in test/publish-chain.test.ts (precheck route face, delivered archive presence + append-only rule, CHANGELOG.md pack row); 6 new rows + suite load fail as designed → 709c59d90 — next: P3
 ## Next
 
-P2 — RED-first CLI-face rows (precheck route face, archive append-only,
-release-notes extractor, CHANGELOG.md pack row).
+P3 — the precheck gains the machine-readable route face (the v3 rows in
+`test/publish-chain.test.ts` go green; the pre-existing quoted-guard rows
+stay untouched).
 
 ## References
 
