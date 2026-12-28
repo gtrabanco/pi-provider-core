@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 MAJOR and MINOR follow the pi release line this package is verified against;
 PATCH is this package's own cadence.
 
+## [1.12.1] - 2026-12-28
+
+### Fixed
+
+- Publish run 52216067764: the precheck treated package.json == registry as 'nothing to publish' and aborted every stamping dispatch — pending fragments make the equality state a stamp (the decision step consumes them), an empty equal surface aborts naming mode=republish, and local > registry keeps the publish-only shortcut.
+- withRequestSizeGuard awaits the chained onPayload hook before the undefined check, so an observing hook no longer ships a Promise or loses the pruned payload. (#35)
+
 ## [1.12.0] - 2026-12-27
 
 ### Added
