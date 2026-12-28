@@ -1,0 +1,6 @@
+---
+type: feature
+issue: 12
+---
+
+`./pi-roam` incorpora el servicio de uso (AC6) en `src/pi-roam/usage.ts`: `fetchUsageReport({ apiKey, window, baseUrl?, path?, timeoutMs?, fetchImpl?, attribution? })` lee `GET <baseUrl><path>?start_date&end_date&limit=1` con Bearer y nunca lanza (un 429 conserva `retryAfterSeconds`, un cuerpo de error no-JSON conserva el status, un fallo de transporte viaja como `detail`); `usageWindow(days, now?)` acota a 1–90 días inclusivos UTC terminando hoy; `usageSnapshotOf(report, days, at)` pliega el reporte en el snapshot que la kind guarda (`UsageSnapshot`: totales, sección de créditos omitida si la cuenta no se factura en créditos, filas por modelo de mayor crédito primero, tope `BY_MODEL_MAX`), y `usageSnapshotFailure(status, days, at)` responde el snapshot de una lectura que no aterrizó; `quotaRows(table)` normaliza la tabla de cuotas que el proveedor inyecta. En el borde core, `src/core/usage.ts` pierde `MODEL_QUOTAS` y toda fila de proveedor: `buildStaticUsageMessage(quotas, now?)` renderiza la tabla inyectada y `registerUsageCommand` la toma de `options.quotas`. La suite `test/usage-provider-freedom.test.ts` (14 pines) sostiene la libertad de proveedor por rg sobre `src/core/usage.ts` y el namespace host-free.
