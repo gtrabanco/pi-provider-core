@@ -410,28 +410,41 @@ describe("publish.yml — the equality state is a stamping run, not a no-op (run
       pendingFragments: pending,
     });
 
+  // P3: the classifier carries the v3 route beside each verdict — the
+  // verdict rows keep their assertion, now pinned to the route they map to.
   test("equal versions WITH pending fragments classify as stamp — the CI consumes them", () => {
-    expect(classify("1.12.0", "1.12.0", 1)).toEqual({ verdict: "stamp" });
+    expect(classify("1.12.0", "1.12.0", 1)).toEqual({
+      verdict: "stamp",
+      route: "release-pr",
+    });
   });
 
   test("equal versions WITHOUT pending fragments classify as nothing-to-publish", () => {
     expect(classify("1.12.0", "1.12.0", 0)).toEqual({
       verdict: "nothing-to-publish",
+      route: "silent-noop",
     });
   });
 
   test("local above registry stays already-stamped: publish only, no stamp", () => {
     expect(classify("1.12.1", "1.12.0", 0)).toEqual({
       verdict: "already-stamped",
+      route: "publish-only",
     });
   });
 
   test("an unpublished registry is always stampable (first publish)", () => {
-    expect(classify("1.0.0", "unpublished", 0)).toEqual({ verdict: "stamp" });
+    expect(classify("1.0.0", "unpublished", 0)).toEqual({
+      verdict: "stamp",
+      route: "stamp",
+    });
   });
 
   test("local below registry proceeds to the decision — the release CLI owns that refusal", () => {
-    expect(classify("1.11.0", "1.12.0", 0)).toEqual({ verdict: "stamp" });
+    expect(classify("1.11.0", "1.12.0", 0)).toEqual({
+      verdict: "stamp",
+      route: "stamp",
+    });
   });
 
   test("the precheck step delegates the triage to the module and still emits already_stamped", () => {
@@ -546,9 +559,7 @@ describe("publish chain — the v3 routes, the durable archive and the tarball (
     readonly route: RouteVerdict["route"];
   }
 
-  const precheck = Bun.file(
-    join(REPO_ROOT, "scripts", "publish-precheck.ts"),
-  );
+  const precheck = Bun.file(join(REPO_ROOT, "scripts", "publish-precheck.ts"));
 
   test("the classifier exposes the v3 route beside its verdict (no I/O)", () => {
     const classify = classifyPublishState as unknown as (state: {

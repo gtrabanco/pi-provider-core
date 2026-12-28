@@ -18,6 +18,15 @@
  *   local <  registry            stamp — the release CLI owns that refusal
  *   registry "unpublished"       stamp (first publish)
  *
+ * The same call carries the v3 route on the diagnostics stream
+ * (`route=publish-only|release-pr|silent-noop|stamp`) so the workflow can
+ * branch without changing the stdout face:
+ *
+ *   publish-only  local > registry — publish, never touch main
+ *   release-pr    equality with pending fragments — stamp on release/v<next>
+ *   silent-noop   equality without fragments — summary note, nothing created
+ *   stamp         first publish or local < registry — the release CLI decides
+ *
  * As a module: `classifyPublishState` is pure and injectable (tests).
  * As a CLI (the yml enables `set -euo pipefail`, so a throw exits non-zero):
  *
@@ -27,7 +36,8 @@
  *
  * Stdout carries exactly `true` or `false` — the value of the precheck's
  * `already_stamped` GITHUB_OUTPUT key, read by the decision/stamp guards as
- * a quoted string. Every refusal prints `::error::` and exits 1.
+ * a quoted string. Stderr carries the diagnostics line ending in
+ * `route=<route>`. Every refusal prints `::error::` and exits 1.
  */
 import { parseArgs } from "node:util";
 import { readdirSync } from "node:fs";
@@ -48,6 +58,14 @@ export interface PublishState {
 
 export type PublishVerdict = "stamp" | "already-stamped" | "nothing-to-publish";
 
+/**
+ * The v3 route the workflow branches on, derived from the same verdict:
+ * `publish-only` (local > registry), `release-pr` (equality with pending
+ * fragments), `silent-noop` (equality without), `stamp` (first publish).
+ */
+export type PublishRoute =
+  "publish-only" | "release-pr" | "silent-noop" | "stamp";
+
 /** Numeric triplet compare; equal digits fall through to length-equality 0. */
 export function compareTriplet(a: string, b: string): number {
   const pa = a.split(".").map(Number);
@@ -67,19 +85,20 @@ export function compareTriplet(a: string, b: string): number {
  */
 export function classifyPublishState(state: PublishState): {
   verdict: PublishVerdict;
+  route: PublishRoute;
 } {
   const { localVersion, registryVersion, pendingFragments } = state;
   const unpublished = registryVersion === "unpublished";
 
   if (!unpublished && localVersion === registryVersion) {
     return pendingFragments > 0
-      ? { verdict: "stamp" }
-      : { verdict: "nothing-to-publish" };
+      ? { verdict: "stamp", route: "release-pr" }
+      : { verdict: "nothing-to-publish", route: "silent-noop" };
   }
   if (!unpublished && compareTriplet(localVersion, registryVersion) > 0) {
-    return { verdict: "already-stamped" };
+    return { verdict: "already-stamped", route: "publish-only" };
   }
-  return { verdict: "stamp" };
+  return { verdict: "stamp", route: "stamp" };
 }
 
 /** Count the pending fragments exactly as `collectFragments` reads them. */
@@ -143,7 +162,7 @@ if (import.meta.main) {
 
     // Diagnostics ride on stderr; stdout is the machine face only.
     console.error(
-      `precheck: package.json ${local}, registry ${unpublished ? "unpublished" : registry}, ${pendingFragments} pending fragment(s) — ${verdict.verdict}`,
+      `precheck: package.json ${local}, registry ${unpublished ? "unpublished" : registry}, ${pendingFragments} pending fragment(s) — ${verdict.verdict} route=${verdict.route}`,
     );
     console.log(verdict.verdict === "already-stamped" ? "true" : "false");
   } catch (error) {
