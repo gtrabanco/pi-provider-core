@@ -453,7 +453,17 @@ jobs:
             exit 0
           fi
 
-          gh release create "$TAG" --title "$TAG" --notes "$TAG" || {
+          # The release body is the shipped version's CHANGELOG section
+          # (Added / Fixed / Broken / Performance), never the tag literal:
+          # the extractor refuses naming the missing section instead of
+          # falling back to "$TAG".
+          NOTES_FILE=/tmp/release-notes.md
+          if ! bun run scripts/release-notes.ts --version "$VERSION" --changelog CHANGELOG.md > "$NOTES_FILE"; then
+            echo "::error::no CHANGELOG section for $VERSION — refusing to release $TAG with tag-literal notes"
+            exit 1
+          fi
+
+          gh release create "$TAG" --title "$TAG" --notes-file "$NOTES_FILE" || {
             if gh release view "$TAG" >/dev/null 2>&1; then
               echo "GitHub Release $TAG already exists — nothing to do."
               exit 0

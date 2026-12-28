@@ -47,7 +47,8 @@
   "files": [
     "dist/",
     "dist-bun/",
-    "README.md"
+    "README.md",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "bun run scripts/build.ts",
