@@ -306,7 +306,7 @@ jobs:
 
       - name: Stamp release (fragments + version)
         id: stamp
-        if: inputs.dry_run != true && inputs.mode != 'republish' && steps.precheck.outputs.already_stamped != 'true' && steps.precheck.outputs.route == 'release-pr' && (steps.decision.outputs.line_moved != 'true' || steps.gate.outputs.pin_gate == 'pass')
+        if: inputs.dry_run != true && inputs.mode != 'republish' && steps.precheck.outputs.already_stamped != 'true' && (steps.precheck.outputs.route == 'release-pr' || steps.precheck.outputs.route == 'stamp') && (steps.decision.outputs.line_moved != 'true' || steps.gate.outputs.pin_gate == 'pass')
         env:
           GATE_PINS: ${{ steps.decision.outputs.line_moved }}
         run: |
@@ -519,7 +519,7 @@ jobs:
           echo "notice_artifact=/tmp/parity-notice.json" >> "$GITHUB_OUTPUT"
 
       - name: Upload the parity notice artifact
-        if: inputs.dry_run != true
+        if: inputs.dry_run != true && steps.precheck.outputs.route != 'silent-noop'
         uses: actions/upload-artifact@v4
         with:
           name: parity-notice

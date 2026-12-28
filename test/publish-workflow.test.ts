@@ -758,6 +758,7 @@ describe("release-pr.ts — the release-PR closure helpers (AC1/AC2)", () => {
         "gtrabanco/pi-provider-core",
         "--body-file",
         bodyFile,
+        "--body-only",
       ]);
       expect(run.exitCode).toBe(0);
 
@@ -887,5 +888,40 @@ describe("publish.yml v3 — review-round contract rows (AC2/AC3)", () => {
     const build = steps(job).find((step) => /^Build/.test(step.name ?? ""));
     const guarded = `${build?.if ?? ""}`;
     expect(guarded).toMatch(/route/);
+  });
+});
+
+describe("publish.yml v3 — the stamp route and the no-op tail (review round 2)", () => {
+  test("the stamp step covers the stamp route (first publish, local < registry)", () => {
+    const job = publishJob(loadWorkflow());
+    const stamp = steps(job).find((step) =>
+      /Stamp release/.test(step.name ?? ""),
+    );
+    expect(stamp).toBeDefined();
+    const guarded = stamp?.if ?? "";
+
+    // `stamp` is a real precheck route (unpublished / local < registry): the
+    // stamp step must run for it, not only for the release-pr route.
+    expect(guarded).toMatch(/route\s*==\s*'stamp'/);
+  });
+
+  test("every post-publish step is guarded against the silent-noop route", () => {
+    const job = publishJob(loadWorkflow());
+    const list = steps(job);
+    const notice = list.findIndex((step) =>
+      /Draft the parity notice artifact/.test(step.name ?? ""),
+    );
+    expect(notice).toBeGreaterThanOrEqual(0);
+
+    // From the builder onward, the no-op route must not run any writing step
+    // or artifact upload: a push to main with no fragments is a silent no-op
+    // (AC3), never a red run on a missing /tmp/parity-notice.json.
+    const tail = list.slice(notice);
+    for (const step of tail) {
+      const name = step.name ?? step.uses ?? "";
+      if (/Upload|Build|Publish|GitHub Release|Draft/.test(name)) {
+        expect(step.if ?? "").toMatch(/silent-noop/);
+      }
+    }
   });
 });

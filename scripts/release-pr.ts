@@ -163,6 +163,7 @@ if (import.meta.main) {
       "decision-log": { type: "string" },
       repository: { type: "string" },
       "body-file": { type: "string" },
+      "body-only": { type: "boolean" },
     },
     strict: true,
   });
@@ -186,6 +187,7 @@ if (import.meta.main) {
   }
 
   const bodyFile = values["body-file"];
+  const bodyOnly = values["body-only"] === true;
   const branch = releaseBranchName(version);
 
   // The body file is ALWAYS written: the release-PR step reads it after this
@@ -204,6 +206,10 @@ if (import.meta.main) {
   // a checkout with no stamp commit) the branch half is skipped; a workflow
   // invocation without --body-file refuses naming the missing stamp commit
   // instead of pushing something that is not the release commit.
+  // The branch half is mandatory: the workflow invocation and a body-only
+  // invocation run the same guard, so a checkout that is not the stamp commit
+  // refuses loudly instead of preparing a PR body for a branch never pushed.
+  // `--body-only` is the explicit opt-out for the CLI's body-composition face.
   let mismatch: string | undefined;
   try {
     const stampCommit = git(["rev-parse", "--verify", "HEAD"]).trim();
@@ -211,9 +217,6 @@ if (import.meta.main) {
     const mainRef = git(["rev-parse", "--verify", "origin/main"]).trim();
     if (parent !== mainRef) {
       mismatch = `HEAD ${stampCommit.slice(0, 12)} is not the release commit on top of origin/main (parent ${parent.slice(0, 12)} !== origin/main ${mainRef.slice(0, 12)}) — the release-PR closure needs the stamp step's commit (package.json/CHANGELOG.md/.changesets) as HEAD`;
-      if (!bodyFile) {
-        fail(mismatch);
-      }
     } else {
       git(["checkout", "-B", branch, stampCommit]);
       git(["push", "--force", "origin", `HEAD:refs/heads/${branch}`]);
@@ -223,8 +226,9 @@ if (import.meta.main) {
     }
   } catch (error) {
     mismatch = error instanceof Error ? error.message : String(error);
-    if (!bodyFile) {
-      fail(mismatch);
-    }
+  }
+
+  if (mismatch && !bodyOnly) {
+    fail(mismatch);
   }
 }
