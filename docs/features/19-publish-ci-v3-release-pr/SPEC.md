@@ -298,7 +298,7 @@ owed; task size understood · contained risk (named) · resumable from diff.
 
 | obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
 |---|---|---|---|---|---|---|---|---|
-| O1 | S2/AC2 | the stamp never executes a push to a main ref (`main-push` forbidden class) | P1 (RED) / P4 | route tests + release-PR step | execute-phase | `rg -n 'git push origin HEAD' .github/workflows/publish.yml` → 0 + workflow suite exit 0 | RED row + green rows | verified |
+| O1 | S2/AC2 | the stamp never executes a push to a main ref (`main-push` forbidden class) | P1 (RED) / P4 | route tests + release-PR step | execute-phase | `rg -n 'git push origin HEAD' .github/workflows/publish.yml` → 0 + workflow suite exit 0 | RED row + green rows | pending — P1 RED rows committed 9f5a7eec8 (4 new v3 rows fail: `main-push` reverse pin, branch force-push/PR upsert, decision-log body + sign-off, equality no-op); the release-PR step and the green rows land in P4 |
 | O2 | S2/AC2 | one live release PR per version: branch recreated from main, force-pushed, forge PR upsert by branch matcher, decision-log body | P1 (RED) / P4 | release-PR step | execute-phase | workflow suite PR rows exit 0 | suite output | verified |
 | O3 | S1/AC1 | publish-only route stays: precheck true → decision/build/publish/tag/notes/notices on main, zero stamp | P1 (RED) / P4 | route tests | execute-phase | workflow suite publish-only rows exit 0 | suite output | verified |
 | O4 | S1/AC3 | equality without fragments = silent no-op; local < registry / unpublished refuse naming the correction | P1 (RED) / P3 | precheck route face | execute-phase | publish-chain suite rows exit 0 | suite output | verified |
@@ -353,6 +353,8 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 | prep (packet) | `runner relay check 19-publish-ci-v3-release-pr --global /home/agent/.pi/agent/pi-agentic-workflow.json` | 0 | verdict PASS — state Active, legs none → 1, dispatch leg 1 (execute · cheap · deepseek · thinking off · source commands.execute-phase), transport pi-web (auto) | conductor (packet bootstrap) |
 | prep (packet) | `runner relay budget 19-publish-ci-v3-release-pr` | 0 | measured 827 est / lines 61 vs ceiling 1200 est / 120 lines — PASS (budgets manifest `docs/workflow/SKILL_CONTEXT_BUDGETS.json` seeded with the family's relays ceilings) | conductor (packet bootstrap) |
 | prep (packet) | `runner relay obligations 19-publish-ci-v3-release-pr` | 0 | rows 9 · verified 9 · n/a 0 · open 0 — verdict PASS | conductor (packet bootstrap) |
+| P1 (RED) | `bun test test/publish-workflow.test.ts` at 9f5a7eec8 | 1 | 31 pass / 4 fail (35 tests, 175 expect) — the four new v3 rows fail against the v2 workflow: `main-push` reverse pin, release-branch force-push/pr upsert, decision-log body + AI sign-off, equality silent no-op; the five pre-existing v2 blocks stay green | leg 1 (P1) |
+| P1 (gate) | `bun run check` at 9f5a7eec8 | 1 | suite 1100 pass / 4 fail (the P1 RED rows) · coverage-gate PASS (86.39% / 87.52%) · typecheck clean — the only failures are the deliberate RED rows | leg 1 (P1) |
 
 ## Progress log
 
@@ -360,11 +362,20 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
   unit doc created + provenance stamped; relay-seam answered by the owner's
   explicit chat instruction (relay legs; `relay.seam` config `relays`
   agrees) — next: triage paste, then seeding the packet at Phase P1.
+- 2026-12-28 — leg 1 / P1: six RED-first contract rows appended to
+  `test/publish-workflow.test.ts` (new describe block "publish.yml v3 —
+  the release-PR routes (AC1/AC2/AC3)"): the `main-push` forbidden class
+  with the reverse pin on the v2 `git push origin HEAD:"${GITHUB_REF_NAME}"`,
+  the release-branch force-push upsert of one live PR (`release/v<next>`),
+  the decision-log body plus the AI sign-off line, the equality no-op
+  summary note, the publish-only route never opening a PR, and the
+  dispatch-mode matrix regression. RED recorded (31 pass / 4 fail; 1100
+  pass / 4 fail full suite). Committed 9f5a7eec8. Next phase: P2.
 
 ## Next
 
-Triage paste, then the relay packet bootstrap (State: Active — the owner's
-pre-answer), then dispatch leg 1 = P1.
+P2 — RED-first CLI-face rows (precheck route face, archive append-only,
+release-notes extractor, CHANGELOG.md pack row).
 
 ## References
 
