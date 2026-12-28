@@ -28,6 +28,14 @@
  *                         a stamping run STARTS at local == registry with
  *                         fragments on disk, so the abort deadlocks every
  *                         stamping mode (run 52216067764)
+ *   opaque-route        | the precheck's stdout face stays a bare boolean so
+ *                         the workflow cannot name the v3 route (release PR,
+ *                         publish-only, silent no-op) from machine output
+ *   archive-delete      | a stamp or script deletes a version from the
+ *                         append-only delivered archive
+ *   tag-only-notes      | (see test/release-notes.test.ts)
+ *   pack-omit           | the npm tarball's `files` allowlist omits a shipped
+ *                         record (CHANGELOG.md)
  *
  * The workflow is parsed as YAML with Bun's own parser; the parity checks
  * read the scripts directly and drive `postNotices` against a stubbed
@@ -43,6 +51,7 @@ import {
   type GithubClient as ChainGithubClient,
 } from "../scripts/parity-poster.ts";
 import { classifyPublishState } from "../scripts/publish-precheck.ts";
+import { DELIVERED_DIR } from "../scripts/release-changesets.ts";
 import {
   buildNoticeArtifact,
   parseProviderRepos,
@@ -523,6 +532,168 @@ describe("publish.yml — the equality state is a stamping run, not a no-op (run
       rmSync(filesDir, { recursive: true, force: true });
       rmSync(emptyDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("publish chain — the v3 routes, the durable archive and the tarball (AC1/AC3/AC5/AC7)", () => {
+  interface RouteVerdict {
+    readonly alreadyStamped: "true" | "false";
+    readonly route: "publish-only" | "release-pr" | "silent-noop" | "stamp";
+  }
+
+  interface RouteClassification {
+    readonly verdict: string;
+    readonly route: RouteVerdict["route"];
+  }
+
+  const precheck = Bun.file(
+    join(REPO_ROOT, "scripts", "publish-precheck.ts"),
+  );
+
+  test("the classifier exposes the v3 route beside its verdict (no I/O)", () => {
+    const classify = classifyPublishState as unknown as (state: {
+      localVersion: string;
+      registryVersion: string;
+      pendingFragments: number;
+    }) => RouteClassification;
+
+    // local > registry → publish-only, already stamped; equality with
+    // fragments → release-pr; equality without → silent-noop; lower or
+    // unpublished → stamp (the release CLI owns that refusal).
+    const publishedAbove = classify({
+      localVersion: "1.12.1",
+      registryVersion: "1.12.0",
+      pendingFragments: 0,
+    });
+    expect(publishedAbove.verdict).toBe("already-stamped");
+    expect(publishedAbove.route).toBe("publish-only");
+
+    const equalityWithFragments = classify({
+      localVersion: "1.12.0",
+      registryVersion: "1.12.0",
+      pendingFragments: 2,
+    });
+    expect(equalityWithFragments.verdict).toBe("stamp");
+    expect(equalityWithFragments.route).toBe("release-pr");
+
+    const equalitySilent = classify({
+      localVersion: "1.12.0",
+      registryVersion: "1.12.0",
+      pendingFragments: 0,
+    });
+    expect(equalitySilent.verdict).toBe("nothing-to-publish");
+    expect(equalitySilent.route).toBe("silent-noop");
+
+    const unpublished = classify({
+      localVersion: "1.0.0",
+      registryVersion: "unpublished",
+      pendingFragments: 0,
+    });
+    expect(unpublished.verdict).toBe("stamp");
+    expect(unpublished.route).toBe("stamp");
+  });
+
+  test("the CLI keeps its exact true|false stdout face AND emits the route on stderr", () => {
+    const filesDir = mkdtempSync(join(tmpdir(), "precheck-route-files-"));
+    const emptyDir = mkdtempSync(join(tmpdir(), "precheck-route-empty-"));
+    try {
+      writeFileSync(
+        join(filesDir, "2026-12-28-fix-a.md"),
+        "---\ntype: fix\nissue: 38\n---\n\nOne sentence.\n",
+      );
+
+      const stamped = Bun.spawnSync([
+        "bun",
+        "run",
+        "scripts/publish-precheck.ts",
+        "--local",
+        "1.12.1",
+        "--registry",
+        "1.12.0",
+        "--fragments-dir",
+        emptyDir,
+      ]);
+      expect(stamped.exitCode).toBe(0);
+      // The stdout face is still exactly the already_stamped key value.
+      expect(stamped.stdout.toString()).toBe("true\n");
+      // The machine-readable route rides on the diagnostics stream.
+      expect(stamped.stderr.toString()).toMatch(/route=publish-only/);
+
+      const releasePr = Bun.spawnSync([
+        "bun",
+        "run",
+        "scripts/publish-precheck.ts",
+        "--local",
+        "1.12.0",
+        "--registry",
+        "1.12.0",
+        "--fragments-dir",
+        filesDir,
+      ]);
+      expect(releasePr.exitCode).toBe(0);
+      expect(releasePr.stdout.toString()).toBe("false\n");
+      expect(releasePr.stderr.toString()).toMatch(/route=release-pr/);
+      // The named-correction refusal keeps its own face (nothing-to-publish
+      // is the silent-noop route, refused on the CLI).
+      expect(releasePr.stderr.toString()).not.toMatch(/route=silent-noop/);
+    } finally {
+      rmSync(filesDir, { recursive: true, force: true });
+      rmSync(emptyDir, { recursive: true, force: true });
+    }
+
+    // The module source must carry the route face (the workflow reads it).
+    const source = readFileSync(
+      join(REPO_ROOT, "scripts", "publish-precheck.ts"),
+      "utf8",
+    );
+    expect(source).toMatch(/route/);
+  });
+
+  test("the archive root is the delivered dir and the writer never deletes other versions", () => {
+    expect(DELIVERED_DIR).toBe("delivered");
+    const writer = readFileSync(
+      join(REPO_ROOT, "scripts", "release-changesets.ts"),
+      "utf8",
+    );
+
+    // archive-delete: the stamp archives the consumed fragments into the
+    // version's own dir; it must never rm a delivered/<other> tree.
+    expect(writer).not.toMatch(/\bDELIVERED_DIR\b[^\n]*rmSync/);
+    expect(writer).not.toMatch(/rmSync\(\s*archiveDir/);
+    expect(writer).not.toMatch(/rmSync\([^\n]*delivered/);
+  });
+
+  test("the delivered 1.12.0 archive is on disk with its 29 fragments", () => {
+    const dir = join(REPO_ROOT, ".changesets", DELIVERED_DIR, "1.12.0");
+    const entries = [...new Bun.Glob("*.md").scanSync({ cwd: dir })];
+    expect(entries.length).toBe(29);
+  });
+
+  test("the archive README documents the append-only rule", () => {
+    const readme = readFileSync(
+      join(REPO_ROOT, ".changesets", "README.md"),
+      "utf8",
+    );
+    expect(readme).toMatch(/append-only/i);
+    expect(readme).toMatch(/delivered/);
+  });
+
+  test("the stamp refuses to delete an archived version (archive-delete forbidden)", () => {
+    // A script must not remove a delivered version tree even when asked to
+    // re-stamp the same version: the archive grows monotonically.
+    const writer = readFileSync(
+      join(REPO_ROOT, "scripts", "release-changesets.ts"),
+      "utf8",
+    );
+    expect(writer).toMatch(/append-only/i);
+    expect(writer).not.toMatch(/rmSync\([^\n]*\.changesets[^\n]*delivered/);
+  });
+
+  test("the npm tarball's files allowlist carries CHANGELOG.md (pack-omit)", () => {
+    const pkg = JSON.parse(
+      readFileSync(join(REPO_ROOT, "package.json"), "utf8"),
+    ) as { files?: string[] };
+    expect(pkg.files).toContain("CHANGELOG.md");
   });
 });
 
