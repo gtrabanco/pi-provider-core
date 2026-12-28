@@ -30,7 +30,8 @@
  * `github` REST object, and the renderer is a pure function over inputs.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   DEFAULT_SIGN_OFF,
@@ -39,6 +40,7 @@ import {
   noticeMarker,
   parseProviderRepos,
   plannedRepos,
+  collectReleaseNotes,
   renderNotice,
   selectSurfaceRows,
   surfaceLines,
@@ -944,3 +946,155 @@ function createFakeGithub(options: FakeOptions = {}): GithubClient & {
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// core update notices — the delivered fragments of the release become the
+// per-surface "what changed for you" section of the provider notice
+// (2026-12-28 owner decision, ported from feat/parity-notice-core-adoption).
+// ---------------------------------------------------------------------------
+
+describe("core update notices — delivered fragments per host surface", () => {
+  const mkDelivered = (files: Record<string, string>) => {
+    const dir = mkdtempSync(join(tmpdir(), "parity-delivered-"));
+    for (const [name, text] of Object.entries(files))
+      writeFileSync(join(dir, name), text);
+    return dir;
+  };
+
+  const FRAG_SHARED =
+    "---\ntype: feature\n---\n\nShared core feature for every provider.\n";
+  const FRAG_ROAM =
+    "---\ntype: fix\nsurface: pi-roam\n---\n\npi-roam-only fix.\n";
+
+  test("collectReleaseNotes reads delivered fragments with type + surface", () => {
+    const dir = mkDelivered({
+      "2026-12-26-feature-shared.md": FRAG_SHARED,
+      "2026-12-26-fix-roam.md": FRAG_ROAM,
+      "not-a-fragment.txt": "ignored",
+    });
+    const notes = collectReleaseNotes(dir);
+
+    expect(notes.length).toBe(2);
+    expect(notes).toContainEqual({
+      type: "feature",
+      surface: undefined,
+      summary: "Shared core feature for every provider.",
+    });
+    expect(notes).toContainEqual({
+      type: "fix",
+      surface: "pi-roam",
+      summary: "pi-roam-only fix.",
+    });
+  });
+
+  test("a fragment without type: is refused, not silently skipped", () => {
+    const dir = mkDelivered({
+      "broken.md": "---\nissue: 3\n---\n\nno type.\n",
+    });
+    expect(() => collectReleaseNotes(dir)).toThrow(/no type/);
+  });
+
+  test("the notice renders only the fragments that touch its surface", () => {
+    const dir = mkDelivered({
+      "2026-12-26-feature-shared.md": FRAG_SHARED,
+      "2026-12-26-fix-roam.md": FRAG_ROAM,
+    });
+    const notes = collectReleaseNotes(dir);
+
+    const body = renderNotice({
+      ...BASE_INPUT,
+      releaseNotes: notes,
+      surface: "pi coding-agent",
+      repo: "gtrabanco/pi-nan-provider",
+    });
+    expect(body).toContain("### What changed for you");
+    expect(body).toContain("Shared core feature for every provider.");
+    expect(body).not.toContain("pi-roam-only fix.");
+
+    const roamBody = renderNotice({
+      ...BASE_INPUT,
+      releaseNotes: notes,
+      surface: "pi-roam",
+      repo: "gtrabanco/pi-roam-nan-harness",
+    });
+    expect(roamBody).toContain("pi-roam-only fix.");
+  });
+
+  test("a release with no fragments for the surface says so, inventing nothing", () => {
+    const body = renderNotice({
+      ...BASE_INPUT,
+      releaseNotes: [
+        { type: "feature", surface: "pi-roam", summary: "roam only" },
+      ],
+      surface: "pi coding-agent",
+      repo: "gtrabanco/pi-nan-provider",
+    });
+
+    expect(body).toContain(
+      "No changes in this release touch your host surface",
+    );
+  });
+
+  test("grouped by changeset type", () => {
+    const body = renderNotice({
+      ...BASE_INPUT,
+      releaseNotes: [
+        { type: "fix", surface: undefined, summary: "a fix" },
+        { type: "feature", surface: undefined, summary: "a feature" },
+      ],
+      surface: "pi coding-agent",
+      repo: "gtrabanco/pi-nan-provider",
+    });
+
+    expect(body).toContain("**Fixed**");
+    expect(body).toContain("**Added**");
+  });
+
+  test("delivered summaries travel verbatim — the release record is the content", () => {
+    // The fragment summary is the narrative already reviewed in the release
+    // PR; the neutral-path rule guards the drafted fields, not this record.
+    const body = renderNotice({
+      ...BASE_INPUT,
+      releaseNotes: [
+        {
+          type: "fix",
+          surface: undefined,
+          summary: "the guard publishes dist/ output",
+        },
+      ],
+      surface: "pi coding-agent",
+      repo: "gtrabanco/pi-nan-provider",
+    });
+
+    expect(body).toContain("the guard publishes dist/ output");
+  });
+
+  test("the neutral-path rule refuses module paths AND file names", () => {
+    // The stricter rule: a drafted field never names the core's tree — a
+    // module path (dist/) or a TypeScript file name both throw.
+    expect(() =>
+      renderNotice({
+        ...BASE_INPUT,
+        surface: "pi coding-agent",
+        repo: "gtrabanco/pi-nan-provider",
+        adoptNow: [
+          {
+            surface: "the guard in request-size-guard.ts",
+            what: "x",
+            how: "y",
+            measurement: "z",
+          },
+        ],
+      }),
+    ).toThrow(/leaks an internal path/);
+
+    expect(() =>
+      renderNotice({
+        ...BASE_INPUT,
+        surface: "pi coding-agent",
+        repo: "gtrabanco/pi-nan-provider",
+        summary: "main/exports publish dist/ compiled output",
+      }),
+    ).toThrow(/leaks an internal path/);
+  });
+});

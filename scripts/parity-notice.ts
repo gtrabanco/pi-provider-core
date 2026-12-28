@@ -12,8 +12,10 @@
  *
  *   bun run parity-notice --pi 1.12.0 --date 2026-12-27 --input items.json
  *   bun run parity-notice --repos skills/pi-parity-sync/references/PROVIDER_REPOS.md
+ *   bun run parity-notice --core-version 1.12.1 --delivered-dir .changesets/delivered/1.12.1 ...
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 /** The family AI sign-off line (root AGENTS.md). */
 export const DEFAULT_SIGN_OFF = "Automatically written using AI";
@@ -99,15 +101,15 @@ export function plannedRepos(rows: ProviderRepoRow[]): ProviderRepoRow[] {
   return rows.filter((row) => row.planned);
 }
 
-// The neutral-text rule: a provider-facing body never exposes internals.
-// The core package name is allowed since the notice IS the core's release
-// note; any module path (src/, scripts/) or file name is still refused.
-const CORE_LEAK = /src\/|scripts\//i;
+// The neutral-path rule: a provider-facing body never names this repo's
+// internal tree (the core's PACKAGE NAME and npm surface are the notice's
+// subject and are allowed; module paths and file names are not).
+const CORE_LEAK = /(?:^|[\s"`(])(?:src|scripts|dist)[\/\\]|\.[cm]?tsx?\b/i;
 
 function assertNeutral(field: string, value: string): void {
   if (CORE_LEAK.test(value)) {
     throw new Error(
-      `notice ${field} leaks the core (${value.slice(0, 60)}): the notice talks about pi and the repo only — name the pi surface, never the core or a module path`,
+      `notice ${field} leaks an internal path (${value.slice(0, 60)}): name the npm surface only — never a module path or file name`,
     );
   }
 }
@@ -148,6 +150,46 @@ export interface NoticeUniversalizeItem {
   gate: string;
 }
 
+/** One delivered changeset fragment, summarized for the provider notice. */
+export interface CoreReleaseNote {
+  /** The fragment's changeset type (`feature`, `fix`, `perf`, `breaking`…). */
+  type: string;
+  /** The exact host surface the fragment affects; undefined = every surface. */
+  surface: string | undefined;
+  /** The fragment's summary text (first paragraph after the front matter). */
+  summary: string;
+}
+
+/**
+ * Read the delivered-fragment archive of one release and summarize each
+ * fragment: changeset type, optional `surface:` front-matter field and the
+ * body's first paragraph. A fragment without `surface:` affects every
+ * surface; one scoped elsewhere never crosses over.
+ */
+export function collectReleaseNotes(deliveredDir: string): CoreReleaseNote[] {
+  const notes: CoreReleaseNote[] = [];
+  for (const entry of readdirSync(deliveredDir).sort()) {
+    if (!entry.endsWith(".md")) continue;
+    const raw = readFileSync(join(deliveredDir, entry), "utf8");
+    const front = /^---\n([\s\S]*?)\n---/u.exec(raw)?.[1] ?? "";
+    const typeMatch = /^type:\s*(\S+)/mu.exec(front);
+    if (!typeMatch)
+      throw new Error(`core release notes: fragment ${entry} has no type:`);
+    const surface = /^surface:\s*(\S+)/mu.exec(front)?.[1];
+    const body = raw
+      .slice(raw.indexOf("---", 3) + 3)
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0 && !line.startsWith("---"));
+    notes.push({
+      type: String(typeMatch[1]),
+      surface: surface === undefined ? undefined : String(surface),
+      summary: body[0] ?? entry,
+    });
+  }
+  return notes;
+}
+
 export interface NoticeInput {
   /** The core release this notice announces (npm's published version). */
   coreVersion: string;
@@ -161,6 +203,12 @@ export interface NoticeInput {
   notApplicable: readonly NoticeNotApplicable[];
   workaroundsObsolete: readonly NoticeWorkaround[];
   universalize?: readonly NoticeUniversalizeItem[];
+  /**
+   * The delivered fragments of the announced release (from
+   * `collectReleaseNotes`); the notice renders the ones that affect its
+   * host surface. Absent: the notice ships without the change list.
+   */
+  releaseNotes?: readonly CoreReleaseNote[];
   wireBehavior: string;
   signOff?: string;
   registryNote?: string;
@@ -189,6 +237,51 @@ function verificationSection(input: RenderInput): string[] {
   }
   lines.push("```text", block, "```", "");
   return lines;
+}
+
+/**
+ * Render the "what changed for you" section: one grouped list per changeset
+ * type, only the notes that affect this repo's host surface (a note without
+ * `surface:` affects every surface; a note scoped elsewhere never crosses).
+ * The summaries travel verbatim — they are the release record already
+ * reviewed in the release PR, not a drafted field.
+ */
+function releaseNotesSection(
+  notes: readonly CoreReleaseNote[],
+  surface: string,
+): string[] {
+  const applicable = notes.filter(
+    (note) => note.surface === undefined || note.surface === surface,
+  );
+  const out: string[] = ["### What changed for you", ""];
+  if (applicable.length === 0) {
+    out.push(
+      "No changes in this release touch your host surface — adopt at your pace.",
+      "",
+    );
+    return out;
+  }
+  const byType = new Map<string, string[]>();
+  const PLURAL: Record<string, string> = {
+    feature: "Added",
+    fix: "Fixed",
+    perf: "Performance",
+    breaking: "Breaking",
+    refactor: "Changed",
+    docs: "Docs",
+  };
+  for (const note of applicable) {
+    const bucket = PLURAL[note.type] ?? note.type;
+    const list = byType.get(bucket) ?? [];
+    list.push(note.summary);
+    byType.set(bucket, list);
+  }
+  for (const [bucket, items] of byType) {
+    out.push(`**${bucket}**`, "");
+    for (const item of items) out.push(`- ${item}`);
+    out.push("");
+  }
+  return out;
 }
 
 function adoptNowSection(items: readonly NoticeItem[]): string[] {
@@ -255,6 +348,10 @@ export function renderNotice(input: RenderInput): string {
 
   if (input.registryNote !== undefined) out.push(input.registryNote, "");
   out.push(input.summary, "");
+
+  if (input.releaseNotes !== undefined) {
+    out.push(...releaseNotesSection(input.releaseNotes, input.surface));
+  }
 
   out.push("### Adopt now", "");
   out.push(...adoptNowSection(input.adoptNow));
@@ -462,6 +559,7 @@ interface CliOptions {
   reposPath?: string;
   outPath?: string;
   surfaces?: string;
+  deliveredDir?: string;
 }
 
 function parseCliArgs(argv: readonly string[]): CliOptions {
@@ -489,6 +587,9 @@ function parseCliArgs(argv: readonly string[]): CliOptions {
       i += 1;
     } else if (arg === "--surfaces" && next !== undefined) {
       out.surfaces = next;
+      i += 1;
+    } else if (arg === "--delivered-dir" && next !== undefined) {
+      out.deliveredDir = next;
       i += 1;
     }
   }
@@ -567,6 +668,10 @@ if (import.meta.main) {
     coreVersion,
     piLine,
     verifiedAt: date,
+    releaseNotes:
+      options.deliveredDir !== undefined
+        ? collectReleaseNotes(options.deliveredDir)
+        : undefined,
     rows: selectedRows,
   });
 

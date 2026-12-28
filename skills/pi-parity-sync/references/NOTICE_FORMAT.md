@@ -55,6 +55,13 @@ only.
   `scripts/` path or any TypeScript file name in a field throws instead of
   shipping. The core package name is allowed — the notice IS the core's
   release note.
+- With `--delivered-dir .changesets/delivered/<version>` the notice gains a
+  `### What changed for you` section: the release's delivered fragments,
+  grouped by changeset type, only the ones that affect the addressed repo's
+  host surface (a fragment without `surface:` affects every surface). The
+  fragment summaries travel verbatim — they are the release record already
+  reviewed in the release PR. A release with no fragment for the surface says
+  so instead of inventing content.
 - Every body opens with
   `<!-- parity-dedup: <repo>:<core-version>:<host-surface> -->` — the marker the
   poster keys on (keyed to the core version: a re-run of the same release

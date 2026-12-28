@@ -507,6 +507,16 @@ jobs:
           if [ -z "$PI_LINE" ]; then
             PI_LINE=$(bun -e "const v=require('./package.json').version; console.log(v.split('.').slice(0,2).join('.'))")
           fi
+          # The delivered archive of this release turns the notice into
+          # update notes: the fragments that affect each repo's host
+          # surface, grouped by changeset type. The archive lands with the
+          # stamp; a run without it (an older version, no fragments) ships
+          # the notice without the section instead of failing.
+          DELIVERED_DIR=".changesets/delivered/${CORE_VERSION}"
+          DELIVERED_ARGS=()
+          if [ -d "$DELIVERED_DIR" ]; then
+            DELIVERED_ARGS+=(--delivered-dir "$DELIVERED_DIR")
+          fi
           ITEMS=/tmp/parity-notice-items.json
           if [ -f .github/parity-notice-items.json ]; then
             cp .github/parity-notice-items.json "$ITEMS"
@@ -519,6 +529,7 @@ jobs:
             --date "$(date -u +%F)" \
             --repos /tmp/PROVIDER_REPOS.md \
             --input "$ITEMS" \
+            "${DELIVERED_ARGS[@]}" \
             --out /tmp/parity-notice.json
           echo "notice_artifact=/tmp/parity-notice.json" >> "$GITHUB_OUTPUT"
 
