@@ -46,14 +46,14 @@ from CI by owner).
    released; v2 corrects this to line-zero from npm's answer (owner
    decision 1: pi-align targets the pi LINE, x.y.0, with the core's own
    PATCH cadence continuing 1.12.1, 1.12.2).
-2. **npm-as-authority clause (verified).** `check-latest.ts`
+3. **npm-as-authority clause (verified).** `check-latest.ts`
    `npmViewLatest` shells `npm view <name> dist-tags.latest version
-   time.modified` per family package; its report mode prints the
+time.modified` per family package; its report mode prints the
    dist-tags + time.modified receipt the issues embed (parity pattern).
    The v2 decision engine reads the pi line from **devDeps pins + npm
    registry reads**, never from a human-provided `--pi-align` argument in
    CI (P2's npm read + P3's mode matrix).
-3. **Unit 13's gate exists and is consumed as a fact (verified).**
+4. **Unit 13's gate exists and is consumed as a fact (verified).**
    `.github/workflows/tests.yml` (unit 13 P14): label `ci:full` /
    workflow_dispatch `pr` input only, `bun run check` (suite + coverage
    gate 0.85/0.85 + typecheck) + doc-sweeps; the branch-protection step is
@@ -63,7 +63,7 @@ from CI by owner).
    the issue forbids (criterion 5: "sin re-test duplicado"); the publish job
    leans on tests.yml as the required check and runs only its own
    typecheck (+ optional canary-typecheck the issue's P4 notes).
-4. **The fragments backlog is real (verified live).** `.changesets/`
+5. **The fragments backlog is real (verified live).** `.changesets/`
    carries 28 pending fragments (rg-type count: 2 breaking, 14 feature, 7
    fix, 2 perf, 3 editorial). Under v2 auto: npm line 1.11 == devDeps pins
    1.11.0 → pi did not move → **split**: consume 26 non-breaking as PATCH
@@ -74,12 +74,12 @@ from CI by owner).
    returned 404 historically (LOGS 2026-12-25: "unscoped pi-provider-core
    returns 404 — never published"); the scoped registry name must be
    confirmed in P2's npm read step before relying on registry facts.
-5. **The two release suites are green on this tree and unit-13-pinned to
+6. **The two release suites are green on this tree and unit-13-pinned to
    this unit (verified).** `bun test test/publication.test.ts
-   test/release-changesets.test.ts` → 36 pass / 0 fail, 146 expect(),
+test/release-changesets.test.ts` → 36 pass / 0 fail, 146 expect(),
    8.5 s. SPEC 13's Impact/Non-goals rows pin the rewrite: they are NOT
    moved or merged by unit 13 and are rewritten by unit 15 (issue rule 8).
-6. **The Unit 13's public-surface snapshot is the api-delta entry (verified).**
+7. **The Unit 13's public-surface snapshot is the api-delta entry (verified).**
    `test/public-surface.snapshot.json` (unit 13 P11): flat
    per-namespace export-name lists for `./` (407), `./core` (407), `./pi`
    (20), `./pi-roam` (71), re-derived by `test/public-surface.test.ts`
@@ -87,34 +87,34 @@ from CI by owner).
    api-delta entry point... flat name lists so a delta script diffs it
    without parsing semantics". P5's api-delta reads it as the pre-release
    side; the post-side derives from the fresh build.
-7. **The parity poster's dedup pattern exists (verified).**
+8. **The parity poster's dedup pattern exists (verified).**
    `.github/workflows/parity-check.yml` job `issue` (lines 115–185): the
    hidden marker `<!-- parity-dedup: <key> -->`, list-open-by-label +
    update-body / create, registry read via the report artifact file (never
    interpolated into github-script source; injection-safe). P6's poster
    clones this shape (label `parity-monitor` stays; the notice labels and
    the dedup key differ).
-8. **The notice template is defined (verified).**
+9. **The notice template is defined (verified).**
    `skills/pi-parity-sync/references/ISSUE_TEMPLATE.md` (98 lines): neutral,
    self-contained, verified-at-posting version block, symptom-phrased
    workarounds, adoption checklist, wire note, AI sign-off line in the
    conversation language of the repo (family rule; root AGENTS.md). P6's
    notice format instantiates this template per host surface (from
    PROVIER_REPOS.md) with the release's fragments.
-9. **The family table drives the filter (verified).**
-   `skills/pi-parity-sync/references/PROVIDER_REPOS.md`: 4 repos × host
-   surface (pi coding-agent: `pi-nan-provider`, `pi-qdiv0-unlimited` ·
-   pi-roam: `pi-roam-nan-provider`, `pi-roam-qdiv0-provider` planned).
-   The poster reads the table, filters by the release's host surfaces
-   (a release touching only `src/core`+`src/pi` notifies the two pi-surface
-   repos; a release touching `src/pi-roam` adds the two pi-roam repos) —
-   deterministic, not per-repo personalization (owner decision 4).
-10. **No unit 15 collision (verified).** docs/features/ holds 01–09, 12–14;
+10. **The family table drives the filter (verified).**
+    `skills/pi-parity-sync/references/PROVIDER_REPOS.md`: 4 repos × host
+    surface (pi coding-agent: `pi-nan-provider`, `pi-qdiv0-unlimited` ·
+    pi-roam: `pi-roam-nan-provider`, `pi-roam-qdiv0-provider` planned).
+    The poster reads the table, filters by the release's host surfaces
+    (a release touching only `src/core`+`src/pi` notifies the two pi-surface
+    repos; a release touching `src/pi-roam` adds the two pi-roam repos) —
+    deterministic, not per-repo personalization (owner decision 4).
+11. **No unit 15 collision (verified).** docs/features/ holds 01–09, 12–14;
     no 15 folder; `runner unit-route 27` → "unknown unit: 27" → the lane
     creates it via `--from-issue 27`. No open lane occupies
     `scripts/release*.ts`, `publish.yml` (unit 14's not-touched list
     explicitly leaves them to #27), or the release suites.
-11. **The relay route is the issue's own (verified, unit precedents).**
+12. **The relay route is the issue's own (verified, unit precedents).**
     Units 09/12/13 ran relay legs (one phase per leg; unit 13's triage
     block: "relay: bootstrap-needed" with the relay.seam question; decision
     D5 in 13's decisions.md: "the issue body already answers the route
@@ -125,16 +125,16 @@ from CI by owner).
     inline execution) exactly once, in the design step, unless the triage
     block already answers it. `memory probe` answers degraded
     (session-ambiguity) — recorded, work continues.
-12. **bun and the crate chain are current (verified).** bun 1.5.1 (host),
+13. **bun and the crate chain are current (verified).** bun 1.5.1 (host),
     template crate @5.1.0-canary.20261225.2 (the pinned unit-doc version),
     `Bun.YAML.parse` available in-suite for the workflow contract tests
     (unit 13 precedent in `test/tests-workflow.test.ts`).
-13. **FAMILY_TOKEN does not exist yet (verified).** repo secrets are not
+14. **FAMILY_TOKEN does not exist yet (verified).** repo secrets are not
     readable here; the poster step fails closed when the secret is absent
     (exit with a self-explanatory message), the owner adds the fine-grained
     PAT (issues:write on the 4 repos, metadata:read) after first merge —
     recorded in the adoption checklist.
-14. **The issue's 2 numbered rules are actionable here.** Rule 4 ("npm is
+15. **The issue's 2 numbered rules are actionable here.** Rule 4 ("npm is
     the version authority … verification block travels on every issue") is
     a poster input; rule 5 ("issue neutral, may name public core exports,
     never internal paths") binds P6's template instantiations; rule 8 (the

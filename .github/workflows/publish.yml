@@ -391,14 +391,15 @@ jobs:
         run: |
           set -euo pipefail
 
-          # The notice is drafted from the published version and the pi line
-          # the release decision read (npm authority) — never from a human
-          # claim. The item file is the machine face of the PR's drafted
-          # notice; absent, the notice still states the verification block and
-          # the adoption checklist (nothing is invented in CI).
-          PI_VERSION=$(cat /tmp/pi-line.txt 2>/dev/null || true)
-          if [ -z "$PI_VERSION" ]; then
-            PI_VERSION=$(bun -e "const v=require('./package.json').version; console.log(v.split('.').slice(0,2).join('.'))")
+          # The notice is drafted from the core version being published and
+          # the pi line the release decision read (npm authority) — never
+          # from a human claim. The item file is the machine face of the PR's
+          # drafted notice; absent, the notice still states the verification
+          # block and the adoption checklist (nothing is invented in CI).
+          CORE_VERSION=$(bun -e "console.log(require('./package.json').version)")
+          PI_LINE=$(cat /tmp/pi-line.txt 2>/dev/null || true)
+          if [ -z "$PI_LINE" ]; then
+            PI_LINE=$(bun -e "const v=require('./package.json').version; console.log(v.split('.').slice(0,2).join('.'))")
           fi
           ITEMS=/tmp/parity-notice-items.json
           if [ -f .github/parity-notice-items.json ]; then
@@ -407,7 +408,8 @@ jobs:
             echo '{}' > "$ITEMS"
           fi
           bun run parity-notice -- \
-            --pi "${PI_VERSION}.0" \
+            --core-version "${CORE_VERSION}" \
+            --pi-line "${PI_LINE}" \
             --date "$(date -u +%F)" \
             --repos /tmp/PROVIDER_REPOS.md \
             --input "$ITEMS" \

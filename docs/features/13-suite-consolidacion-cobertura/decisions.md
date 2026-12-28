@@ -40,7 +40,7 @@ id | date | type | question | blocks | search-receipt | options | route
   - **Why not inside existing suites**: each entry carries a distinct
     subject + its own RED-first evidence; mixing would blur which phase
     proved which guarantee and break the per-suite taxonomy declaration
-    (rule 7). The *only* merges are the waves P4/P6, exactly as
+    (rule 7). The _only_ merges are the waves P4/P6, exactly as
     catalogued.
   - **Validator**: per-phase validators in the unit doc's Tasks.
 - **D2** — 2026-12-26 · Q · design — The issue's closing criterion 6
@@ -136,4 +136,4 @@ id | date | type | question | blocks | search-receipt | options | route
   (AC9 test-code share, AC9 suite duration, AC10 hook duration) stay recorded
   as gaps, never green. The close-out ladder (push, PR `Closes #25`, receipt
   current at the pushed head, `Review:` line, `relay check` PASS, `State:
-  Complete`) is the remaining work and is not executed in this leg.
+Complete`) is the remaining work and is not executed in this leg.

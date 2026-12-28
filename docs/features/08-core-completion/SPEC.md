@@ -67,16 +67,16 @@ state (per-model clef image limits 32/4, measured 2026-12-22).
    settings surface grows from one adapter to a **parametric menu
    framework**: `src/core/menu-command.ts` (host-agnostic: declarative option
    table `{ value, label, description, apply }` + validation + status render
-   + env-override note + read-modify-write persistence with parse-failure
-   protection) and `src/pi/menu-command.ts` (the `pi.registerCommand` +
-   `getArgumentCompletions` adapter). A provider declares only its name,
-   description and its own options (`nan`: feedbackModel, admission,
-   nanGpuShell, mediaMcp; qdiv0: platform features and guards) — status,
-   usage and completions come from the framework. `registerSettingsCommand`
-   stays exported from `src/pi/index.ts` on top of that framework (its
-   existing suite green, unchanged) and contract tests pin the framework
-   itself RED-first (option table validation, prefix dispatch,
-   completions, read-modify-write, parse-failure protection).
+   - env-override note + read-modify-write persistence with parse-failure
+     protection) and `src/pi/menu-command.ts` (the `pi.registerCommand` +
+     `getArgumentCompletions` adapter). A provider declares only its name,
+     description and its own options (`nan`: feedbackModel, admission,
+     nanGpuShell, mediaMcp; qdiv0: platform features and guards) — status,
+     usage and completions come from the framework. `registerSettingsCommand`
+     stays exported from `src/pi/index.ts` on top of that framework (its
+     existing suite green, unchanged) and contract tests pin the framework
+     itself RED-first (option table validation, prefix dispatch,
+     completions, read-modify-write, parse-failure protection).
 3. **AC3 (Carencia 3, issue Criterio 3, owner-amended 2026-12-24: no vendor
    mark of any kind)** — `rg -n "qdiv0|QDivZero|nan|NaN" src/core -g '*.ts'`
    at unit close matches only the documented seams: `profile.ts`, `index.ts`
@@ -197,7 +197,7 @@ the package repo's own work, not a row here.
   (validator: `bun test test/idle-watchdog.test.ts` passes).
 - P2 — port `idle-watchdog.ts` to `src/core/` parametrized by
   `activeProfile()`, sinks injectable (validator: `bun test
-  test/idle-watchdog.test.ts` passes).
+test/idle-watchdog.test.ts` passes).
 - P3 — contract tests RED-first: `registerSettingsCommand` `./pi` export,
   read-modify-write persistence, parse-failure protection
   (validator: `bun test test/settings-command.test.ts` passes).
@@ -232,13 +232,13 @@ the package repo's own work, not a row here.
   `nan`/`NaN` marks in `src/core` become profile-derived values within the
   documented seams, and the sweep test covers the combined
   `qdiv0|QDivZero|nan|NaN` set (validator: `bun test
-  test/core-vendor-marks.test.ts` passes).
+test/core-vendor-marks.test.ts` passes).
 - P13 — verification after the amendment: combined sweep green, `bun run
-  check` exit 0, one changeset fragment, unit-doc evidence rows and progress
+check` exit 0, one changeset fragment, unit-doc evidence rows and progress
   current (validator: `bun run check` exits 0).
 - P14 — close-out ladder: push the branch, open the PR with `Closes #2`,
   post the review receipt at head, `agentic-workflow relay check
-  08-core-completion` exit 0, then `State: Complete`
+08-core-completion` exit 0, then `State: Complete`
   (validator: `agentic-workflow relay check 08-core-completion` exits 0).
 
 ## Evidence
@@ -247,13 +247,13 @@ One row per acceptance criterion: what was run, exit status/digest, observed out
 
 > Evidence is verified, not claimed — a reviewer re-runs it.
 
-| AC  | What was run                                                                                                                          | Exit / digest                                                                        | Output (≤2 lines)                                                                                                                                                                                                                                                                                                                                                 | Verified-by   |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| AC1 | `bun test test/idle-watchdog.test.ts` then `bun run check` (commit 357d6e44)                                                          | 25 pass / 0 fail · 149 pass / 0 fail · typecheck clean                               | `Ran 25 tests across 1 file`; `Ran 149 tests across 15 files`; `rg -n "qdiv0\|QDivZero" src/core/idle-watchdog.ts` → exit 1                                                                                                                                                                                                                                       | leg 1 (P1+P2) |
-| AC2 | `bun test test/menu-command.test.ts` + `bun test test/settings-command.test.ts` + `bun test test/core-completion-corrections.test.ts` then `bun run check` (commits 46b2231d, 00fbd8e8, correction leg) | 15 pass / 0 fail · 14 pass / 0 fail · 8 pass / 0 fail · 214 pass / 0 fail · typecheck 160 files clean | `src/core/menu-command.ts` (defineMenu option-table validation, prefix dispatch, completions, read-modify-write, parse-failure protection, status render + env-override note, `MenuStore` injection and contained/symlink-checked resolution) and `src/pi/menu-command.ts` (`registerMenuCommand`) exported from `src/core/index.ts` and `src/pi/index.ts`; `registerSettingsCommand` routed over the framework (`runMenu`/`menuCompletions`; its suite green, unchanged) — one RED commit before the module existed (`0 pass / 1 fail: Cannot find module`) | leg 5 (P9–P11), leg 7 (RV-1, F-sec-1) |
-| AC3 | `bun test test/core-vendor-marks.test.ts` + `bun test test/router-identity.test.ts` + `bun test test/profile-identity-sweep.test.ts` then `bun run check` (commits f065f916 + earlier leg 3/4 commits) | 10 pass / 0 fail · 15 pass / 0 fail · 3 pass / 0 fail · 206 pass / 0 fail · typecheck 161 files clean | `rg -n "qdiv0\|QDivZero\|nan\|NaN" src/core -g '*.ts'` → 22 hits, every one a documented seam: `profile.ts` (8 contract examples), `qdiv0-config.ts` imports (4), `./qdiv0-config.ts` export + `index.ts` guards doc, provenance URLs (8), two JavaScript `Number.NaN`/`isNaN` spellings. Every hard identity resolves from `activeProfile()`: router id, decider precedence/pin, spill path, sidecar names (`sidecarFile()`), log tags, GPU CLI bin (`gpuCliBin()`), provider gate (`activeProfile().id`), texts (`activeProfile().name`) | leg 3 (P5+P6), leg 4, leg 5 (P12) |
-| AC4 | `bun test test/router-identity.test.ts` (clef cap block) + `bun test test/core-completion-corrections.test.ts` (capabilities→mode) · header/vocabulary diff vs the package copy (commit 03eadd75) | 3 pass / 0 fail in the clef block; 8 pass / 0 fail in the corrections suite; 214 pass / 0 fail overall | `deciderImageMaxPerRequest` answers 32 for `public:clef-2`, 4 for `subscription:cloudflare/clef-flash`, undefined when undeclared; `parseLiveRow` derives `mode` from the `capabilities` array (`completion` → `chat`, `embedding` → `embedding`, modifiers only → `chat`) behind the "live wins over the committed snapshot" header; qdiv0-config accepts any provider id in `router.decider.provider` while keeping `configFileName()` | leg 3 (P7), leg 7 (F-code-1) |
-| AC5 | `bun run check` (commit f065f916 + 00fbd8e8 + correction leg) + `.changesets/` listing | 214 pass / 0 fail · typecheck 160 files clean | `Ran 214 tests across 21 files`; the branch adds exactly one fragment, `2026-12-25-feature-core-completion.md` (the two earlier leg fragments merged into it); the foreign issue #21 fragment that had slipped in at 03eadd75 is dropped at caef393a, and `git diff --name-status origin/main...HEAD -- .changesets/` → `A .changesets/2026-12-25-feature-core-completion.md` | leg 3 (P8), leg 5 (P13), leg 7, leg 8 (foreign fragment dropped) |
+| AC  | What was run                                                                                                                                                                                            | Exit / digest                                                                                          | Output (≤2 lines)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Verified-by                                                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| AC1 | `bun test test/idle-watchdog.test.ts` then `bun run check` (commit 357d6e44)                                                                                                                            | 25 pass / 0 fail · 149 pass / 0 fail · typecheck clean                                                 | `Ran 25 tests across 1 file`; `Ran 149 tests across 15 files`; `rg -n "qdiv0\|QDivZero" src/core/idle-watchdog.ts` → exit 1                                                                                                                                                                                                                                                                                                                                                                                                                                  | leg 1 (P1+P2)                                                    |
+| AC2 | `bun test test/menu-command.test.ts` + `bun test test/settings-command.test.ts` + `bun test test/core-completion-corrections.test.ts` then `bun run check` (commits 46b2231d, 00fbd8e8, correction leg) | 15 pass / 0 fail · 14 pass / 0 fail · 8 pass / 0 fail · 214 pass / 0 fail · typecheck 160 files clean  | `src/core/menu-command.ts` (defineMenu option-table validation, prefix dispatch, completions, read-modify-write, parse-failure protection, status render + env-override note, `MenuStore` injection and contained/symlink-checked resolution) and `src/pi/menu-command.ts` (`registerMenuCommand`) exported from `src/core/index.ts` and `src/pi/index.ts`; `registerSettingsCommand` routed over the framework (`runMenu`/`menuCompletions`; its suite green, unchanged) — one RED commit before the module existed (`0 pass / 1 fail: Cannot find module`) | leg 5 (P9–P11), leg 7 (RV-1, F-sec-1)                            |
+| AC3 | `bun test test/core-vendor-marks.test.ts` + `bun test test/router-identity.test.ts` + `bun test test/profile-identity-sweep.test.ts` then `bun run check` (commits f065f916 + earlier leg 3/4 commits)  | 10 pass / 0 fail · 15 pass / 0 fail · 3 pass / 0 fail · 206 pass / 0 fail · typecheck 161 files clean  | `rg -n "qdiv0\|QDivZero\|nan\|NaN" src/core -g '*.ts'` → 22 hits, every one a documented seam: `profile.ts` (8 contract examples), `qdiv0-config.ts` imports (4), `./qdiv0-config.ts` export + `index.ts` guards doc, provenance URLs (8), two JavaScript `Number.NaN`/`isNaN` spellings. Every hard identity resolves from `activeProfile()`: router id, decider precedence/pin, spill path, sidecar names (`sidecarFile()`), log tags, GPU CLI bin (`gpuCliBin()`), provider gate (`activeProfile().id`), texts (`activeProfile().name`)                   | leg 3 (P5+P6), leg 4, leg 5 (P12)                                |
+| AC4 | `bun test test/router-identity.test.ts` (clef cap block) + `bun test test/core-completion-corrections.test.ts` (capabilities→mode) · header/vocabulary diff vs the package copy (commit 03eadd75)       | 3 pass / 0 fail in the clef block; 8 pass / 0 fail in the corrections suite; 214 pass / 0 fail overall | `deciderImageMaxPerRequest` answers 32 for `public:clef-2`, 4 for `subscription:cloudflare/clef-flash`, undefined when undeclared; `parseLiveRow` derives `mode` from the `capabilities` array (`completion` → `chat`, `embedding` → `embedding`, modifiers only → `chat`) behind the "live wins over the committed snapshot" header; qdiv0-config accepts any provider id in `router.decider.provider` while keeping `configFileName()`                                                                                                                     | leg 3 (P7), leg 7 (F-code-1)                                     |
+| AC5 | `bun run check` (commit f065f916 + 00fbd8e8 + correction leg) + `.changesets/` listing                                                                                                                  | 214 pass / 0 fail · typecheck 160 files clean                                                          | `Ran 214 tests across 21 files`; the branch adds exactly one fragment, `2026-12-25-feature-core-completion.md` (the two earlier leg fragments merged into it); the foreign issue #21 fragment that had slipped in at 03eadd75 is dropped at caef393a, and `git diff --name-status origin/main...HEAD -- .changesets/` → `A .changesets/2026-12-25-feature-core-completion.md`                                                                                                                                                                                | leg 3 (P8), leg 5 (P13), leg 7, leg 8 (foreign fragment dropped) |
 
 ### Triaged steps
 
@@ -424,7 +424,7 @@ One entry per step taken. Format exactly:
   PR `Closes #2`, receipt at head, `relay check` PASS, `State: Complete`).
 - 2026-12-26 05:40 — deliverable hygiene before the ladder (leg 8): the
   branch carried a foreign changeset fragment, `.changesets/2026-12-25-
-  feature-dce42a5d.md` (issue #21, pi 1.12.0 parity), committed by accident in
+feature-dce42a5d.md` (issue #21, pi 1.12.0 parity), committed by accident in
   03eadd75 when another session in this checkout left it behind; `package.json`
   is still 1.11.0 and no issue #21 branch exists. Dropped at caef393a — the
   branch now adds exactly one fragment
@@ -437,33 +437,33 @@ One entry per step taken. Format exactly:
   re-review of caef393a, then the P14 close-out ladder).
 - 2026-12-26 07:05 — REVIEW-PASS attempt 3 of max 3 → f89f1188 + this record —
   next: P14 close-out ladder (push, PR `Closes #2`, receipt at head, `relay
-  check` PASS, `State: Complete`).
+check` PASS, `State: Complete`).
 - 2026-12-26 06:10 — review attempt 3 of max 3 (leg 9, fresh context), focused
   on the single D8 correction: `caef393a` deletes
   `.changesets/2026-12-25-feature-dce42a5d.md` and nothing else in the
   deliverable (`git diff --name-only 5ecb88ac..f89f1188 -- src test` → empty;
   the rest of the delta is the unit doc and decisions). Verified against the
   bytes: the fragment is absent at HEAD (`git cat-file -e
-  HEAD:.changesets/2026-12-25-feature-dce42a5d.md` → exit 128), `package.json`
+HEAD:.changesets/2026-12-25-feature-dce42a5d.md` → exit 128), `package.json`
   is 1.11.0 on the branch and on `origin/main`, `git log origin/main --
-  .changesets/2026-12-25-feature-dce42a5d.md` → empty, the removal takes
+.changesets/2026-12-25-feature-dce42a5d.md` → empty, the removal takes
   nothing the unit owns (the deleted text is issue #21's pi 1.12.0 parity
   statement, not this unit's), and no `src/` or `test/` file references the
   fragment (`rg -ln "dce42a5d" src test` → empty; the `issue #21` hits in
   `src/core/reasoning-only-stream-guard.ts`, `provider-factory.ts` and
   `docs/api-facts/ledger.md` are the pre-existing reasoning-only guard issue,
   unrelated to the fragment). `git diff --name-status origin/main...HEAD --
-  .changesets/` → `A .changesets/2026-12-25-feature-core-completion.md`: the
+.changesets/` → `A .changesets/2026-12-25-feature-core-completion.md`: the
   branch adds exactly one fragment and AC5's claim holds. Gate at the reviewed
   head: `bun run check` → 214 pass / 0 fail across 21 files (568 expect()
   calls), typecheck clean (160 files); acceptance section re-derived through
   the unit-doc reader (`sectionText`) → `sha256` 44d51cff9dc0aefa94dd9359dc
   c75112cfce2b2e8e8af75e3f57795779726dee, unchanged; `agentic-workflow relay
-  check 08-core-completion` → PASS. Prior dispositions carry forward (D5/D6/D7
+check 08-core-completion` → PASS. Prior dispositions carry forward (D5/D6/D7
   do not reopen; the deletion raises no new finding). Decision:
   **REVIEW-PASS** (attempt 3 of max 3, budget exhausted, gate satisfied) →
   next: P14 close-out ladder (push, PR `Closes #2`, receipt at head, `relay
-  check` PASS, `State: Complete`).
+check` PASS, `State: Complete`).
 - 2026-12-26 08:30 — P14 close-out ladder complete (leg 10): pushed
   `feat/08-core-completion` → eb66e2ed (`origin/feat/08-core-completion`
   matches), PR #21 open at
@@ -499,7 +499,7 @@ One entry per step taken. Format exactly:
 - **V1** — 2026-12-26 · V · FINDING-VERIFY at HEAD d051063f · candidates →
   confirmed 6, refuted 0: RV-1 (CRITICAL) `registerSettingsCommand` not routed
   over the menu framework (AC2/P11: `rg -n "menu|defineMenu|runMenu"
-  src/core/settings-command.ts` → 0 hits; the framework is consumed only by
+src/core/settings-command.ts` → 0 hits; the framework is consumed only by
   `src/pi/menu-command.ts` and its suite); F-code-1 `fetch-models.ts` header
   documents the `capabilities` array read but `parseLiveRow` never reads
   `record.capabilities` (package copy derives `mode` via
@@ -517,10 +517,10 @@ One entry per step taken. Format exactly:
   suites are green while the AC2/AC4 claims are refuted by the walks above.
 - **G1** — 2026-12-26 · G · GATE-RAN | HEAD d051063f | `bun run check` | exit 0
   — 206 pass / 0 fail across 20 files (549 expect() calls); `✓ No type errors
-  in 161 files`; `bun fmt --check` flags only the pre-existing doc files and
+in 161 files`; `bun fmt --check` flags only the pre-existing doc files and
   `.changesets/2026-12-25-feature-dce42a5d.md` (issue #21's fragment);
   `review-state check --unit 08-core-completion` → `reviewed: 2, skipped: 0,
-  closure: complete`; `agentic-workflow relay check 08-core-completion` →
+closure: complete`; `agentic-workflow relay check 08-core-completion` →
   PASS. Declared gate run directly at the reviewed head (handshake gate
   absent — unit 02/03/04 precedent, absence recorded not fabricated).
 - **R2** — 2026-12-26 · R · review-change cycle 2 (attempt 2 of max 3) · HEAD
@@ -544,11 +544,11 @@ One entry per step taken. Format exactly:
   absent).
 - **G2** — 2026-12-26 · G · GATE-RAN | HEAD 5ecb88ac | `bun run check` | exit 0
   — 214 pass / 0 fail across 21 files (568 expect() calls); `✓ No type errors
-  in 160 files`; `bun run build` → 8 entry points; `bun fmt --check` flags only
+in 160 files`; `bun run build` → 8 entry points; `bun fmt --check` flags only
   the pre-existing doc files; `review-state check --unit 08-core-completion` →
   `reviewed: 2, skipped: 0, closure: complete` at 5ecb88ac; AC section
   `sha256` = 44d51cff… (unchanged); `agentic-workflow relay check
-  08-core-completion` → PASS (fingerprint f2d30c705f901ed2). Declared gate run
+08-core-completion` → PASS (fingerprint f2d30c705f901ed2). Declared gate run
   directly at the reviewed head.
 - **R3** — 2026-12-26 · R · review-change cycle 3 (attempt 3 of max 3) · HEAD
   caef393a + f89f1188 (branch `feat/08-core-completion`; base `main` @
@@ -574,7 +574,7 @@ One entry per step taken. Format exactly:
   `✓ No type errors in 160 files`; acceptance section re-derived through the
   unit-doc reader `sectionText` → `sha256` = 44d51cff9dc0aefa94dd9359dcc75112c
   fce2b2e8e8af75e3f57795779726dee (unchanged); `agentic-workflow relay check
-  08-core-completion` → PASS. Declared gate run directly at the reviewed head.
+08-core-completion` → PASS. Declared gate run directly at the reviewed head.
 
 ## Next
 

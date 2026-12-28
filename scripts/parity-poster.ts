@@ -160,14 +160,14 @@ export async function postNotices(
   const trackingLabel = options.label ?? LABELS[0]!;
   if (trackingGithub !== undefined) {
     for (const item of artifact.universalize ?? []) {
-      const title = trackingTitle(artifact.piVersion, item.item);
+      const title = trackingTitle(artifact.coreVersion, item.item);
       try {
         const existing = await trackingGithub.listForRepo(
           trackingRepo,
           trackingLabel,
         );
         const match = existing.find((issue) => issue.title === title);
-        const body = trackingBody(artifact.piVersion, item);
+        const body = trackingBody(artifact.coreVersion, item);
         if (match !== undefined) {
           await trackingGithub.update(trackingRepo, match.number, body);
           result.tracking.push({

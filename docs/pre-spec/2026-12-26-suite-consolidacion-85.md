@@ -27,7 +27,7 @@ pre-push, on-demand full suite as the required check).
    pass / 0 fail — the issue's "57%" confirmed with a first-decimal receipt.
    Scratch config removed; the working tree's `bunfig.toml` is untouched.
 2. **Threshold gate verified live on this repo (verified).** `coverage =
-   true` + `coverageThreshold = { lines = 0.55 }` over the real suite → exit
+true` + `coverageThreshold = { lines = 0.55 }` over the real suite → exit
    0 (401 pass). The mechanism (exit 1 below threshold, object and scalar
    forms, vacuous-pass gotcha, `statements` accepted-but-not-enforced) is
    verified per memory topic `bunfig-coverage-gate-verified` (bun 1.5.1, live
@@ -43,7 +43,7 @@ pre-push, on-demand full suite as the required check).
    `usage.ts` (core) 45.00 — the issue's "12+ modules without a single
    behavioral test" is, if anything, understated.
 4. **Test-code share re-measured (verified).** `find src -name '*.ts' |
-   xargs wc -l` → 27,283 src lines; `find test -name '*.ts' | wc -l` → 39
+xargs wc -l` → 27,283 src lines; `find test -name '*.ts' | wc -l` → 39
    files, 9,560 lines → **35.0%** test code. The issue's 36.6% (re-measured
    after unit 12) drifts only because unit 12's merges landed after its
    measure; direction unchanged (way over the 25% cap, working target 20%).
@@ -58,8 +58,8 @@ pre-push, on-demand full suite as the required check).
    helpers/entry split address; per-wave numbers become the evidence).
 6. **`bun test --changed` exists on this bun (verified).** `bun test --help`
    on bun 1.5.1 prints `--changed=<val>  Only run test files affected by
-   changed files according to git. Optionally pass a commit or branch to
-   compare against.` — P13's selective pre-push is supportable as the issue
+changed files according to git. Optionally pass a commit or branch to
+compare against.` — P13's selective pre-push is supportable as the issue
    wrote it.
 7. **The issue's stub list vs the real suite owners (verified).**
    `test/stream-idle-guard.test.ts` and `test/idle-watchdog.test.ts` exist
@@ -86,7 +86,7 @@ pre-push, on-demand full suite as the required check).
     live under `.agentic-workflow/relays/` (unit 12's closed COMPLETE at
     legs 16→16, one phase per leg, charter → SPEC, baton grammar
     `Legs: <from> → <to>` / `Phase: P<n>|done`, `Review: receipt current at
-    <40-hex>` on one line — memory topics
+<40-hex>` on one line — memory topics
     `pi-agentic-workflow-relay-closeout-mechanics` rev 6 and
     `agentic-workflow-relay-receipt-ladder`). Execution format: relay legs
     as the issue orders; packet files stay git-excluded
@@ -108,8 +108,7 @@ pre-push, on-demand full suite as the required check).
     public module, incl. the lazy mid-convo set) is the loud surface that
     makes the gate honest (memory gotcha `bunfig-coverage-gate-verified`:
     the threshold measures only imported files).
-14. **No unit 15 collision (verified).** The publish-CI v2 issue (#27, unit
-    15) consumes this unit's gate ("Consume de la unit 13 (#25)" in the
+14. **No unit 15 collision (verified).** The publish-CI v2 issue (#27, unit 15) consumes this unit's gate ("Consume de la unit 13 (#25)" in the
     re-focused body per memory rev 5): unit 15's P8 was REMOVED in favor of
     this unit's P14 — no duplicated work if P14 lands here.
 

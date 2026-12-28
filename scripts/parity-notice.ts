@@ -99,9 +99,10 @@ export function plannedRepos(rows: ProviderRepoRow[]): ProviderRepoRow[] {
   return rows.filter((row) => row.planned);
 }
 
-// The neutral-text rule: a provider-facing body never talks about this core.
-const CORE_LEAK =
-  /\bpi-provider-core\b|@gtrabanco\/pi-provider-core|src\/|scripts\//i;
+// The neutral-text rule: a provider-facing body never exposes internals.
+// The core package name is allowed since the notice IS the core's release
+// note; any module path (src/, scripts/) or file name is still refused.
+const CORE_LEAK = /src\/|scripts\//i;
 
 function assertNeutral(field: string, value: string): void {
   if (CORE_LEAK.test(value)) {
@@ -148,7 +149,10 @@ export interface NoticeUniversalizeItem {
 }
 
 export interface NoticeInput {
-  piVersion: string;
+  /** The core release this notice announces (npm's published version). */
+  coreVersion: string;
+  /** The pi sdk line the announced release was verified against. */
+  piLine: string;
   verifiedAt: string;
   verificationBlock: string;
   summary: string;
@@ -238,11 +242,13 @@ export function renderNotice(input: RenderInput): string {
     assertNeutral("universalize.gate", item.gate);
   }
 
-  const marker = noticeMarker(input.repo, input.piVersion, input.surface);
+  const marker = noticeMarker(input.repo, input.coreVersion, input.surface);
   const out: string[] = [
     marker,
     "",
-    `## pi ${input.piVersion} parity — adoption items for ${input.repo}`,
+    `## pi-provider-core ${input.coreVersion} release — updates for ${input.repo}`,
+    "",
+    `Verified against pi ${input.piLine} (the sdk line this release was built for).`,
     "",
     ...verificationSection(input),
   ];
@@ -300,11 +306,11 @@ export function renderNotice(input: RenderInput): string {
   out.push("### Adoption checklist", "");
   out.push(
     "- [ ] re-run the verification block above right before applying (a newer release may have landed in the meantime)",
-    `- [ ] bump \`@earendil-works/pi-ai\` (and pi-coding-agent / pi-roam) devDeps to ${input.piVersion}`,
+    `- [ ] bump \`pi-provider-core\` to ${input.coreVersion} in devDependencies (the pi sdk pins this core was verified against are listed above — no direct bump needed)`,
     "- [ ] `bun install` then the repo's gate (`bun test` + typecheck) with `src/` untouched",
     "- [ ] measured probes only with approved quota budget (default: none)",
     "- [ ] changeset fragment for the released surface",
-    "- [ ] version decision: pi MINOR → repo MINOR, else PATCH (per repo policy)",
+    "- [ ] adopt per repo the \`### Adopt now\` items above; the version decision follows the release line this core pins (pi MINOR → repo MINOR, else PATCH, per repo policy)",
     "",
   );
 
@@ -326,7 +332,7 @@ export interface NoticeRowArtifact {
 }
 
 export interface NoticeArtifact {
-  piVersion: string;
+  coreVersion: string;
   verifiedAt: string;
   rows: NoticeRowArtifact[];
   /** The universalize items the poster opens tracking issues for (this repo). */
@@ -355,13 +361,13 @@ export function buildNoticeArtifact(input: BuildArtifactInput): NoticeArtifact {
       repo: repoRow.repo,
       surface: repoRow.surface,
       planned: repoRow.planned,
-      title: `pi ${input.piVersion} parity — ${repoRow.repo}`,
-      marker: noticeMarker(repoRow.repo, input.piVersion, repoRow.surface),
+      title: `pi-provider-core ${input.coreVersion} release — ${repoRow.repo}`,
+      marker: noticeMarker(repoRow.repo, input.coreVersion, repoRow.surface),
       body,
     });
   }
   return {
-    piVersion: input.piVersion,
+    coreVersion: input.coreVersion,
     verifiedAt: input.verifiedAt,
     rows,
     universalize: [...(input.universalize ?? [])],
@@ -389,24 +395,24 @@ export interface ResumeReport {
 }
 
 /** The tracking issue title for one universalize item (the dedup key). */
-export function trackingTitle(piVersion: string, item: string): string {
-  return `pi ${piVersion} parity — universalize: ${item}`;
+export function trackingTitle(coreVersion: string, item: string): string {
+  return `pi-provider-core ${coreVersion} universalize: ${item}`;
 }
 
 /** The tracking issue body: the item, its detail and its gate. */
 export function trackingBody(
-  piVersion: string,
+  coreVersion: string,
   item: NoticeUniversalizeItem,
   signOff: string = DEFAULT_SIGN_OFF,
 ): string {
   return [
-    `## pi ${piVersion} universalize — ${item.item}`,
+    `## pi-provider-core ${coreVersion} universalize — ${item.item}`,
     "",
     item.detail,
     "",
     `**Gate:** ${item.gate}`,
     "",
-    `_Opened by the parity poster after the ${piVersion} release._`,
+    `_Opened by the parity poster after the pi-provider-core ${coreVersion} release._`,
     `_${signOff}_`,
   ].join("\n");
 }
@@ -436,7 +442,7 @@ export function resumeReport(
 
   const trackingDone = new Set(tracking.map((row) => row.title));
   for (const item of artifact.universalize ?? []) {
-    const title = trackingTitle(artifact.piVersion, item.item);
+    const title = trackingTitle(artifact.coreVersion, item.item);
     if (trackingDone.has(title)) done.push(`tracking:${title}`);
     else missing.push(`tracking:${title}`);
   }
@@ -449,7 +455,8 @@ export function resumeReport(
 // ---------------------------------------------------------------------------
 
 interface CliOptions {
-  piVersion?: string;
+  coreVersion?: string;
+  piLine?: string;
   date?: string;
   inputPath?: string;
   reposPath?: string;
@@ -462,8 +469,11 @@ function parseCliArgs(argv: readonly string[]): CliOptions {
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     const next = argv[i + 1];
-    if (arg === "--pi" && next !== undefined) {
-      out.piVersion = next;
+    if (arg === "--core-version" && next !== undefined) {
+      out.coreVersion = next;
+      i += 1;
+    } else if (arg === "--pi-line" && next !== undefined) {
+      out.piLine = next;
       i += 1;
     } else if (arg === "--date" && next !== undefined) {
       out.date = next;
@@ -503,13 +513,15 @@ if (import.meta.main) {
   ) as Partial<NoticeInput>;
   // The item file is the machine face of the drafted notice; the lists and
   // the summary default to empty/neutral rather than inventing content.
-  const item: Omit<NoticeInput, "piVersion" | "verifiedAt"> & {
-    piVersion?: string;
+  const item: Omit<NoticeInput, "coreVersion" | "piLine" | "verifiedAt"> & {
+    coreVersion?: string;
+    piLine?: string;
     verifiedAt?: string;
   } = {
     summary: raw.summary ?? "",
     verificationBlock: raw.verificationBlock ?? "",
-    piVersion: raw.piVersion,
+    coreVersion: raw.coreVersion,
+    piLine: raw.piLine,
     verifiedAt: raw.verifiedAt,
     adoptNow: raw.adoptNow ?? [],
     adoptLater: raw.adoptLater ?? [],
@@ -522,10 +534,17 @@ if (import.meta.main) {
     registryNote: raw.registryNote,
   };
 
-  const piVersion = options.piVersion ?? item.piVersion;
-  if (piVersion === undefined) {
+  const coreVersion = options.coreVersion ?? item.coreVersion;
+  if (coreVersion === undefined) {
     console.error(
-      "parity-notice: missing --pi x.y.z (the pi release the notice reports)",
+      "parity-notice: missing --core-version x.y.z (the core release the notice announces)",
+    );
+    process.exit(2);
+  }
+  const piLine = options.piLine ?? item.piLine;
+  if (piLine === undefined) {
+    console.error(
+      "parity-notice: missing --pi-line x.y (the pi sdk line the release was verified against)",
     );
     process.exit(2);
   }
@@ -545,7 +564,8 @@ if (import.meta.main) {
 
   const artifact = buildNoticeArtifact({
     ...item,
-    piVersion,
+    coreVersion,
+    piLine,
     verifiedAt: date,
     rows: selectedRows,
   });

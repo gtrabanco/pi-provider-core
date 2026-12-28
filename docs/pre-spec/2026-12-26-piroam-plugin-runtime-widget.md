@@ -79,7 +79,7 @@ this unit is the pipe's head now that #14/#15/#2 are done (PRs #18/#19/#21).
 9. **The import-issues constraint is context documented: related timed
    import issues #9,#10,#11 must not reproduce during extraction (issue part
    1 row 3 closure guard: `related timed import issues #9–#11 must not
-   reproduce during extraction`).** Verification method for the unit: the
+reproduce during extraction`).** Verification method for the unit: the
    harness's own test floors (server.test.ts, usage-migration.test.ts,
    inline-media.test.ts, media.test.ts) are the compatibility floor per the
    issue's DoD ("harness media tests stay as the compatibility floor").

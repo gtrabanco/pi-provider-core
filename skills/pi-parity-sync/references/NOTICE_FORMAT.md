@@ -11,7 +11,7 @@ The parity pass settles the adoption content in the PR. Its machine face is
 
 ```jsonc
 {
-  "summary": "one line on what the pi release is about",
+  "summary": "one line on what the core release ships",
   "verificationBlock": "the `bun run check-latest --report` output verbatim",
   "adoptNow": [
     {
@@ -51,14 +51,17 @@ only.
 
 - One body per **host surface** (`pi coding-agent`, `pi-roam`), identical
   within a surface, addressed to one repo.
-- The neutral-text rule is enforced at render time: a core package name, a
-  module path or a `scripts/` path in any field throws instead of shipping.
+- The neutral-text rule is enforced at render time: a module path, a
+  `scripts/` path or any TypeScript file name in a field throws instead of
+  shipping. The core package name is allowed — the notice IS the core's
+  release note.
 - Every body opens with
-  `<!-- parity-dedup: <repo>:<pi-version>:<host-surface> -->` — the marker the
-  poster keys on.
+  `<!-- parity-dedup: <repo>:<core-version>:<host-surface> -->` — the marker the
+  poster keys on (keyed to the core version: a re-run of the same release
+  updates instead of duplicating).
 - An empty verification block is called out in the body, never rendered blank.
 
-The artifact (`parity-notice.json`) is `{ piVersion, verifiedAt, rows[],
+The artifact (`parity-notice.json`) is `{ coreVersion, verifiedAt, rows[],
 universalize[] }` with `{ repo, surface, planned, title, marker, body }` per
 row and `{ item, detail, gate }` per universalize entry.
 
@@ -68,8 +71,8 @@ An item the parity pass marks as **universalize** (a pi surface that every
 provider needs, not a per-repo adoption) travels in the item file's
 `universalize` list. It renders as its own notice section (same neutral-text
 rule: pi surfaces only) and the poster additionally opens **one tracking
-issue in this repo** per item — title `pi <version> parity — universalize:
-<item>`, deduped by title (an open issue with the same title is updated, never
+issue in this repo** per item — title `pi-provider-core <core-version>
+universalize: <item>`, deduped by title (an open issue with the same title is updated, never
 duplicated), with the default token (`GITHUB_TOKEN`) rather than
 `FAMILY_TOKEN`: the provider PAT has `issues:write` on the provider repos
 only and never opens issues here. A failed tracking post fails the run and

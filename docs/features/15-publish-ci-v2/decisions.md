@@ -10,7 +10,7 @@ Q1 answered (owner, ask 8bfba529, 2026-12-27): "selected relay".
 ## Ledger entries
 
 - **D1** — 2026-12-27 · Q · lane — the triage block carries `relay-seam:
-  ask` (+ `relay: bootstrap-needed`, 9 = 8 phases + 1 coherence review).
+ask` (+ `relay: bootstrap-needed`, 9 = 8 phases + 1 coherence review).
   The issue's P8 wording ("review de coherencia (fresh context) + ladder
   … relay check PASS") names the relay shape but never literally answers
   the route question the unit-13 precedent answered in its body

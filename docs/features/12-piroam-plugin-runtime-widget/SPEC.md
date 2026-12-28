@@ -703,7 +703,7 @@ controls preload="metadata" playsInline>`, the pdf/document/archive/unknown
   `feat/12-piroam-plugin-runtime-widget` to origin, PR #24 opened with
   `Closes #12` and this unit doc as the verification record (the description
   carries the AC→module map and the gate numbers); `review-receipt emit --pr
-  24 --head 3e3dfff2c5e6c7f7437551878fe46200eb62a728 --scope-base main` posted
+24 --head 3e3dfff2c5e6c7f7437551878fe46200eb62a728 --scope-base main` posted
   the receipt at the PR head and `review-receipt verify` returned `current`
   (exit 0); roadmap row 12 flipped to done with the PR link; gate re-checked
   at the reviewed head (401 pass / 0 fail, 0 type errors in 217 files, build 8

@@ -30,7 +30,9 @@ Rules behind the template:
 ---
 
 ````markdown
-## pi <X.Y.Z> parity — adoption items for <repo>
+## pi-provider-core <CORE.X.Y.Z> release — updates for <repo>
+
+Verified against pi <X.Y> (the sdk line this release was built for).
 
 **Verified latest at posting** (<date, UTC>):
 
@@ -44,9 +46,12 @@ $ npm view @earendil-works/pi-roam dist-tags.latest version time.modified
 ```
 ````
 
-<One line on what the release is about. If a named version is NOT what the
-registry returns (E404 or a different latest), say so explicitly right here
-— the report fixes itself to the registry's answer, never to a claim.>
+<One line on what the core release ships. The sdk versions in the block are
+the pi line the core release was verified against — the consumer does not
+bump them; it bumps the core package. If a named sdk version is NOT what the
+registry returns (E404 or a different latest), the registryNote says so
+explicitly right here — the report fixes itself to the registry's answer,
+never to a claim.>
 
 ### Adopt now
 
@@ -73,7 +78,7 @@ registry returns (E404 or a different latest), say so explicitly right here
 ### Adoption checklist
 
 - [ ] re-run the verification block above right before applying (a newer release may have landed in the meantime)
-- [ ] bump `@earendil-works/pi-ai` (and pi-coding-agent / pi-roam) devDeps to <X.Y.Z>
+- [ ] bump `pi-provider-core` to <CORE.X.Y.Z> in devDependencies (the pi sdk pins this core was verified against are listed above — no direct bump needed)
 - [ ] `bun install` then the repo's gate (`bun test` + typecheck) with `src/` untouched
 - [ ] measured probes only with approved quota budget (default: none)
 - [ ] changeset fragment for the released surface

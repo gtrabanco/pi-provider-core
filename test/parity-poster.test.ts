@@ -47,7 +47,8 @@ const ROWS: ProviderRepoRow[] = [
 ];
 
 const ITEM = {
-  piVersion: "1.12.0",
+  coreVersion: "1.12.0",
+  piLine: "1.12",
   verifiedAt: "2026-12-27",
   verificationBlock:
     "$ npm view x\n-> latest=1.12.0 time.modified=2026-12-24T17:29:21.818Z",

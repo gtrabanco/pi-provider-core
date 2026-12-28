@@ -14,9 +14,11 @@ say `planned` are skipped with a warning — never posted. A new repo is one row
 nothing else changes.
 
 The notice body is per **host surface**, not per repo: the two pi-host repos
-receive the same text, and the pi-roam repo receives its own. Nothing in a
-notice names this package, its exports or a module path — it talks about pi
-and the repo it is addressed to.
+receive the same text, and the pi-roam repo receives its own. The notice
+announces this package's release (its npm version, dedup marker keyed to it)
+and the pi line it was verified against; it never names a module path — it
+talks about the published core package, the pi sdk line and the repo it is
+addressed to.
 
 ## The secret
 
@@ -33,7 +35,8 @@ repository secret. It is the only secret the publish workflow adds.
 
 `scripts/parity-notice.ts` renders `skills/pi-parity-sync/references/ISSUE_TEMPLATE.md`
 from an items file the parity pass writes (the PR's drafted notice). The
-workflow reads the release's pi line, renders one row per repo, and attaches
+workflow reads the published core version and the release's pi line, renders
+one row per repo, and attaches
 the result as the `parity-notice` artifact. An items file that is absent
 renders the bare template: the verification block and the adoption checklist
 are still there, and no adoption item is invented in CI.

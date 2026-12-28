@@ -1582,13 +1582,18 @@ Exit 0 = the pinned `@earendil-works/*` devDependencies are still the
 registry's `latest`; 1 = an update exists; 2 = registry error (a failure is
 never reported as "fresh").
 
-### Provider parity notices
+### Provider release notices
 
-After a release the publish workflow drafts one parity notice per host surface
-and posts it to the consumer repos listed in
-`skills/pi-parity-sync/references/PROVIDER_REPOS.md` (planned rows skipped):
-deduplicated by a body marker, resumable after a failed post, and failing
-closed when the `FAMILY_TOKEN` repository secret is missing. The drafted items
+After a release the publish workflow drafts one release notice per host
+surface and posts it to the consumer repos listed in
+`skills/pi-parity-sync/references/PROVIDER_REPOS.md` (planned rows skipped).
+The notice announces THIS package's npm release — title
+`pi-provider-core <version> release — <repo>`, dedup marker keyed to the core
+version — verifies the pi sdk line it was built against (`check-latest`
+block), and the adoption checklist tells the consumer to bump
+`pi-provider-core`, never the pi sdk pins. It is deduplicated by a body
+marker, resumable after a failed post, and failing closed when the
+`FAMILY_TOKEN` repository secret is missing. The drafted items
 and the poster contract live in
 `skills/pi-parity-sync/references/NOTICE_FORMAT.md` and
 `.github/PARITY_NOTICES.md`.

@@ -118,10 +118,14 @@ const VERIFICATION_BLOCK = [
 
 const CORE_NAME = "pi-provider-core";
 
+/** The core release the notice announces (npm is the version authority). */
+const CORE_VERSION = "1.12.0";
+
 const BASE_INPUT = {
-  piVersion: "1.12.0",
+  coreVersion: CORE_VERSION,
   verifiedAt: "2026-12-27",
   verificationBlock: VERIFICATION_BLOCK,
+  piLine: "1.12",
   summary:
     "pi-ai 1.12 adds two compat keys and normalizes the tool-mode reply.",
   adoptNow: [
@@ -190,11 +194,19 @@ describe("notice — the ISSUE_TEMPLATE instantiation (AC6)", () => {
     }
   });
 
-  test("the notice opens with the pi version and the repo it is addressed to", () => {
+  test("the notice opens with the core release and the repo it is addressed to", () => {
     const body = noticeFor("pi coding-agent", "gtrabanco/pi-nan-provider");
 
     expect(body).toContain(
-      "## pi 1.12.0 parity — adoption items for gtrabanco/pi-nan-provider",
+      "## pi-provider-core 1.12.0 release — updates for gtrabanco/pi-nan-provider",
+    );
+  });
+
+  test("the notice names the pi line it was verified against, as metadata", () => {
+    const body = noticeFor("pi coding-agent", "gtrabanco/pi-nan-provider");
+
+    expect(body).toContain(
+      "Verified against pi 1.12 (the sdk line this release was built for)",
     );
   });
 
@@ -204,23 +216,24 @@ describe("notice — the ISSUE_TEMPLATE instantiation (AC6)", () => {
     expect(body).toContain("**Verified latest at posting** (2026-12-27, UTC)");
     expect(body).toContain("```text");
     expect(body).toContain(VERIFICATION_BLOCK);
-    // Every version named in the block is the piVersion the header states.
+    // Every version named in the block is the pi line the notice cites.
     expect(body).toContain("latest=1.12.0");
   });
 
-  test("the neutral-text rule: no core name, module path or repo in the body", () => {
+  test("the neutral-text rule: no module path, leakage of internals or pi-release framing", () => {
     const bodies = [
       noticeFor("pi coding-agent", "gtrabanco/pi-nan-provider"),
       noticeFor("pi-roam", "gtrabanco/pi-roam-nan-harness"),
     ];
 
     for (const body of bodies) {
-      expect(body).not.toContain(CORE_NAME);
-      // The checklist legitimately says `src/` ("with src/ untouched"); no
-      // module path and no TypeScript file name may appear.
+      // The notice IS about the core, so the core name is allowed; what stays
+      // forbidden is any internal module path or TypeScript file name.
+      expect(body).toContain(CORE_NAME);
       expect(body).not.toMatch(/scripts\//);
       expect(body).not.toMatch(/\w+\.ts\b/);
-      expect(body).not.toMatch(/@gtrabanco\/pi-provider-core/i);
+      // The notice never frames itself as a pi release.
+      expect(body).not.toMatch(/## pi \d/);
     }
   });
 
@@ -232,14 +245,14 @@ describe("notice — the ISSUE_TEMPLATE instantiation (AC6)", () => {
         repo: "gtrabanco/pi-nan-provider",
         adoptNow: [
           {
-            surface: "composeDefenseChain from pi-provider-core",
+            surface: "composeDefenseChain (src/core/defense-chain.ts)",
             what: "x",
             how: "y",
             measurement: "z",
           },
         ],
       }),
-    ).toThrow(/neutral|pi-provider-core|core/i);
+    ).toThrow(/neutral|src\/|module path/i);
   });
 
   test("the checklist names the exact verification command and the gate", () => {
@@ -250,9 +263,9 @@ describe("notice — the ISSUE_TEMPLATE instantiation (AC6)", () => {
       "re-run the verification block above right before applying",
     );
     expect(body).toContain("`bun install` then the repo's gate");
-    expect(body).toMatch(/bump `@earendil-works\/pi-ai`/);
-    // No core-only step leaks into the checklist.
-    expect(body).not.toContain(CORE_NAME);
+    // The migration object is the core release, never the pi sdk pins.
+    expect(body).toContain("bump `pi-provider-core` to 1.12.0");
+    expect(body).not.toMatch(/bump `@earendil-works\/pi-ai`/);
   });
 
   test("the wire note is explicit and the sign-off closes the body", () => {
@@ -274,10 +287,10 @@ describe("notice — the ISSUE_TEMPLATE instantiation (AC6)", () => {
     const roamed = noticeFor("pi-roam", "gtrabanco/pi-roam-nan-harness");
 
     expect(pi).toContain(
-      "## pi 1.12.0 parity — adoption items for gtrabanco/pi-nan-provider",
+      "## pi-provider-core 1.12.0 release — updates for gtrabanco/pi-nan-provider",
     );
     expect(roamed).toContain(
-      "## pi 1.12.0 parity — adoption items for gtrabanco/pi-roam-nan-harness",
+      "## pi-provider-core 1.12.0 release — updates for gtrabanco/pi-roam-nan-harness",
     );
     expect(pi).not.toBe(roamed);
   });
@@ -404,7 +417,8 @@ describe("poster — dedup marker, update-not-duplicate (AC6)", () => {
       },
     ];
     const artifact = buildNoticeArtifact({
-      piVersion: "1.12.0",
+      coreVersion: "1.12.0",
+      piLine: "1.12",
       verifiedAt: "2026-12-27",
       verificationBlock: VERIFICATION_BLOCK,
       summary: BASE_INPUT.summary,
@@ -422,7 +436,6 @@ describe("poster — dedup marker, update-not-duplicate (AC6)", () => {
         noticeMarker(row.repo, "1.12.0", "pi coding-agent"),
       );
       expect(row.body).toContain(row.marker);
-      expect(row.body).not.toContain(CORE_NAME);
     }
   });
 
@@ -435,7 +448,8 @@ describe("poster — dedup marker, update-not-duplicate (AC6)", () => {
       },
     ];
     const artifact = buildNoticeArtifact({
-      piVersion: "1.12.0",
+      coreVersion: "1.12.0",
+      piLine: "1.12",
       verifiedAt: "2026-12-27",
       verificationBlock: VERIFICATION_BLOCK,
       summary: BASE_INPUT.summary,
@@ -465,7 +479,8 @@ describe("poster — dedup marker, update-not-duplicate (AC6)", () => {
       },
     ];
     const artifact = buildNoticeArtifact({
-      piVersion: "1.12.0",
+      coreVersion: "1.12.0",
+      piLine: "1.12",
       verifiedAt: "2026-12-27",
       verificationBlock: VERIFICATION_BLOCK,
       summary: BASE_INPUT.summary,
@@ -503,7 +518,8 @@ describe("poster — dedup marker, update-not-duplicate (AC6)", () => {
       },
     ];
     const artifact = buildNoticeArtifact({
-      piVersion: "1.12.0",
+      coreVersion: "1.12.0",
+      piLine: "1.12",
       verifiedAt: "2026-12-27",
       verificationBlock: VERIFICATION_BLOCK,
       summary: BASE_INPUT.summary,
@@ -530,7 +546,8 @@ describe("poster — dedup marker, update-not-duplicate (AC6)", () => {
 
   test("a planned repo in the artifact is skipped with a warning, never posted", async () => {
     const artifact = buildNoticeArtifact({
-      piVersion: "1.12.0",
+      coreVersion: "1.12.0",
+      piLine: "1.12",
       verifiedAt: "2026-12-27",
       verificationBlock: VERIFICATION_BLOCK,
       summary: BASE_INPUT.summary,
@@ -581,7 +598,8 @@ describe("poster — failed post fails the job; the next run resumes missing (AC
 
   function artifactFor() {
     return buildNoticeArtifact({
-      piVersion: "1.12.0",
+      coreVersion: "1.12.0",
+      piLine: "1.12",
       verifiedAt: "2026-12-27",
       verificationBlock: VERIFICATION_BLOCK,
       summary: BASE_INPUT.summary,
@@ -760,16 +778,16 @@ describe("poster — universalize tracking rows in this repo (AC7)", () => {
     expect(bare.rows[0]!.body).not.toContain("Universalize");
   });
 
-  test("a universalize item naming the core is refused at render time", () => {
+  test("a universalize item naming a module path is refused at render time", () => {
     expect(() =>
       buildNoticeArtifact({
         ...BASE_INPUT,
         universalize: [
-          { item: "pi-provider-core debug command", detail: "d", gate: "g" },
+          { item: "debug command (src/core/debug.ts)", detail: "d", gate: "g" },
         ],
         rows: ROWS_WITH_UNIVERSALIZE,
       }),
-    ).toThrow(/leaks the core/);
+    ).toThrow(/leaks|src\//i);
   });
 
   test("the poster opens a tracking issue in this repo, deduped by title, with the default token", async () => {
@@ -792,7 +810,7 @@ describe("poster — universalize tracking rows in this repo (AC7)", () => {
     expect(result.tracking).toHaveLength(1);
     expect(result.tracking[0]!.repo).toBe(TRACKING_REPO);
     expect(result.tracking[0]!.title).toBe(
-      "pi 1.12.0 parity — universalize: `/debug-provider` universalization",
+      "pi-provider-core 1.12.0 universalize: `/debug-provider` universalization",
     );
     expect(result.tracking[0]!.action).toBe("created");
     // The tracking issue lives in this repo, never in a provider repo.
@@ -809,7 +827,7 @@ describe("poster — universalize tracking rows in this repo (AC7)", () => {
           {
             number: 42,
             title:
-              "pi 1.12.0 parity — universalize: `/debug-provider` universalization",
+              "pi-provider-core 1.12.0 universalize: `/debug-provider` universalization",
             body: "old body",
           },
         ],
@@ -858,7 +876,7 @@ describe("poster — universalize tracking rows in this repo (AC7)", () => {
     expect(result.failed.map((f) => f.repo)).toContain(TRACKING_REPO);
     const report = resumeReport(artifact, result.posted, result.tracking);
     expect(report.missing).toContain(
-      "tracking:pi 1.12.0 parity — universalize: `/debug-provider` universalization",
+      "tracking:pi-provider-core 1.12.0 universalize: `/debug-provider` universalization",
     );
     expect(report.exitCode).toBe(1);
   });

@@ -89,28 +89,31 @@ Run **after** the core release lands. The target list lives in
 `references/PROVIDER_REPOS.md` (add a repo there by default when the family
 grows — e.g. `pi-roam-qdiv0-provider`).
 
-**The report is provider-facing, never core-facing.** A downstream issue
-describes the pi release and what THAT repo can adopt — in the language of
-the pi ecosystem alone. It must NOT mention `pi-provider-core`,
-any core module path, or this repository: the reader may be a repo that does
-not consume the core yet, and the message stays true and useful either way
-(see `references/ISSUE_TEMPLATE.md` for the exact shape).
+**The report is a core release note, provider-facing.** A downstream issue
+announces the `pi-provider-core` release (its npm version, the pi line it was
+verified against) and what THAT repo should adopt from it — the core package
+bump plus the pi-API-named items — in the language of the pi ecosystem alone.
+It must NOT mention module paths (`src/`, `scripts/`), any TypeScript file
+name, or this repository: the reader consumes the published core package, and
+the message stays true and useful either way (see
+`references/ISSUE_TEMPLATE.md` for the exact shape).
 
-1. For each repo, check its pinned `@earendil-works/pi-*` versions (its
+1. For each repo, check its pinned `pi-provider-core` dependency (its
    package.json + `npm view`).
-2. Open one parity issue per repo, generated from
+2. Open one release issue per repo, generated from
    `references/ISSUE_TEMPLATE.md`, stating:
-   - the pi/pi-ai/pi-roam release verified against npm (versions, dates);
+   - the pi-provider-core release announced (its npm version) and the pi line
+     the release was verified against (versions, dates);
    - the "adopt now" items that concern that repo, phrased with the pi API
      names (compat keys, ExtensionAPI surfaces, pi-roam facets) — never a
-     core export name or internal module path;
-   - the workarounds that a newer pi made unnecessary, described by SYMPTOM
-     ("pi-ai now normalizes X, so the replay rewrite of Y is no longer
+     module path or a TypeScript file name;
+   - the workarounds that this release made unnecessary, described by SYMPTOM
+     ("the core now normalizes X, so the replay rewrite of Y is no longer
      needed") with the repo-local verification step — never a file path in
      this core;
-   - an adoption checklist the repo executes independently (bump devDeps →
-     gate with `src/` untouched → measured-probe only with approved budget →
-     changeset → pi-aligned version decision);
+   - an adoption checklist the repo executes independently (bump
+     `pi-provider-core` → gate with `src/` untouched → measured-probe only
+     with approved budget → changeset → pi-aligned version decision);
    - the wire-behavior note: explicitly "no wire payload changes" unless the
      parity pass measured otherwise.
 3. **Sign every forge text.** Append the AI-assistance sign-off line in the

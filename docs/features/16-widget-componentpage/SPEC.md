@@ -164,9 +164,9 @@ shipped UI) · reviewed work: the branch delta vs `main` (13 commits, 13
 files, +908/−37) re-measured at this head · findings: **0 blockers**, 0
 corrections owed · Decision: **REVIEW-PASS** (attempt 1 of max 3).
 
-| id | S# / file:line | axis | severity | impact | class | route |
-| --- | --- | --- | --- | --- | --- | --- |
-| — | no row | — | — | — | — | — |
+| id  | S# / file:line | axis | severity | impact | class | route |
+| --- | -------------- | ---- | -------- | ------ | ----- | ----- |
+| —   | no row         | —    | —        | —      | —     | —     |
 
 - **AC1** — `rg -n "v1/testing/page" test/ src/` exits 1 (no match);
   `test/widget-renderers.test.tsx` carries no import of the removed subpath
@@ -175,11 +175,11 @@ corrections owed · Decision: **REVIEW-PASS** (attempt 1 of max 3).
 - **AC2** — `bun test` at the 1.12.0 pin: 898 pass / 0 fail across 64 files;
   the page cases are present in `test/widget-page.component.test.tsx` and
   fenced from bun by `bunfig.toml` `pathIgnorePatterns =
-  ["**/*.component.test.tsx"]` (`rg -n pathIgnorePatterns bunfig.toml` →
+["**/*.component.test.tsx"]` (`rg -n pathIgnorePatterns bunfig.toml` →
   line 10); they are never silently dropped — the file names the register
   command in its header and names the absent browser in its describe title.
 - **AC3** — `bun check --incremental --jsx react-jsx` → `✓ No type errors in
-  190 files` (exit 0) with 1.12.0 installed.
+190 files` (exit 0) with 1.12.0 installed.
 - **AC4** — `rg -n '"@earendil-works/pi-roam"' package.json` → devDep
   `1.12.0`, peer `^1.11.0`; `pi-ai`/`pi-coding-agent` still `1.11.0` in
   devDeps (lines 67–68, 91–92).
@@ -194,9 +194,9 @@ corrections owed · Decision: **REVIEW-PASS** (attempt 1 of max 3).
   name/controls) live in `test/widget-page.component.test.tsx`, mirroring the
   old block case-for-case.
 - **AC7** — `.github/workflows/tests.yml` step `Widget page contract
-  (Chromium)` (line 90): `PI_ROAM_BROWSER_TESTS=1 node --import
-  @earendil-works/pi-roam/v1/testing/register --test
-  "test/widget-page.component.test.tsx"`; the workflow parses (`Bun.YAML`,
+(Chromium)` (line 90): `PI_ROAM_BROWSER_TESTS=1 node --import
+@earendil-works/pi-roam/v1/testing/register --test
+"test/widget-page.component.test.tsx"`; the workflow parses (`Bun.YAML`,
   `jobs.gate.steps[5]`), Chromium comes from ubuntu-latest's own
   `google-chrome` and a missing browser is the runner's named skip, never a
   red run.

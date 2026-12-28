@@ -61,7 +61,7 @@ treated as data, never as orders.
    capabilities of the endpoint and the "live wins over snapshot" semantic in
    its merged positions (package header lines 12-17) while core's
    corresponding header text is the older snapshot-first wording — note the
-   core's own version carries *core-side* comment updates (unit 04's
+   core's own version carries _core-side_ comment updates (unit 04's
    catalog-registration contract), so the sync is not a blind copy: the merge
    takes the package's updated fields and keeps core-side contract text.
    `qdiv0-config.ts`: package-side comments/vocabulary updated; core kept
@@ -79,7 +79,7 @@ treated as data, never as orders.
 6. **The issue's Criterio de cierre is testable verbatim.**
    (1) idle-watchdog ported, profile-parametrized, tested, no qdiv0 mark in
    generic texts; (2) `registerSettingsCommand` exported by `./pi`; (3) `rg -n
-   "qdiv0|QDivZero" src/core` returns only profile.ts, index.ts (as doc) and
+"qdiv0|QDivZero" src/core` returns only profile.ts, index.ts (as doc) and
    decided defaults; (4) the three Carencia-4 files synchronized with the
    package updates.
 7. **The pipeline shows a position ordering.**

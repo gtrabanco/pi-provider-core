@@ -529,10 +529,12 @@ describe("publish.yml — the equality state is a stamping run, not a no-op (run
 describe("parity poster — the chain the release dispatch actually walks", () => {
   const tableRows = parseProviderRepos(readFileSync(REPOS_PATH, "utf8"));
   const ITEM = {
-    piVersion: "1.12.0",
+    coreVersion: "1.12.0",
+    piLine: "1.12",
     verifiedAt: "2026-12-27",
     verificationBlock: "$ bun run check-latest --report\nAll clear.",
-    summary: "pi 1.12.0 parity sweep for the provider family.",
+    summary:
+      "pi-provider-core 1.12.0: the defensive chain surface for the family.",
     adoptNow: [],
     adoptLater: [],
     notApplicable: [],

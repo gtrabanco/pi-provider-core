@@ -44,7 +44,7 @@ id | date | type | question | blocks | search-receipt | options | route
   UI). Veredicto **REVIEW-FAIL**: 1 CRITICAL + 4 WARNING. Disposición de cada
   hallazgo (corrección en el siguiente leg; el revisor no toca código):
   - **RV-1 (CRITICAL, verify)** — AC2/P11 exigen `registerSettingsCommand`
-    *routed over the framework*; sigue siendo un adapter propio
+    _routed over the framework_; sigue siendo un adapter propio
     (`rg -n "menu|defineMenu|runMenu" src/core/settings-command.ts` → 0). El
     framework de menú existe pero nada lo usa salvo su propio adapter y su
     suite. → **fix-now**: expresar la superficie de settings como un
@@ -56,7 +56,7 @@ id | date | type | question | blocks | search-receipt | options | route
     una fila con `capabilities:["embedding"]` se queda con `mode` undefined y
     nunca se clasifica no-chat por dentro de `NON_CHAT_MODEL_IDS`. La copia del
     paquete sí la deriva (`CAPABILITY_MODIFIERS`, `/home/agent/projects/
-    pi-qdiv0-unlimited/src/fetch-models.ts:270-292`). → **fix-now**: portar la
+pi-qdiv0-unlimited/src/fetch-models.ts:270-292`). → **fix-now**: portar la
     derivación `capabilities`→`mode` junto a `parseLiveRow` con test que la
     fije (`embedding` → no-chat; `completion` → chat).
   - **F-code-2 (WARNING, code)** — `DECIDER_PROVIDER_PRECEDENCE` es un `Proxy`
@@ -99,8 +99,8 @@ id | date | type | question | blocks | search-receipt | options | route
     `Number.NaN`/`isNaN` reales). → **dejar** (seam documentado, D4).
   - **S-sec-2 (SUGGESTION, security)** — sin cambios de dependencias en la
     rama, sin fila de advisory. → **nada**.
-  Los cinco fix-now y los dos de código mueren en el mismo leg de corrección;
-  la revisión correctora (intento 2 de 3) se hace sobre el resultado.
+    Los cinco fix-now y los dos de código mueren en el mismo leg de corrección;
+    la revisión correctora (intento 2 de 3) se hace sobre el resultado.
 
 - **D6** — 2026-12-26 · correction (leg 7) — Cómo se cerró cada fix-now de D5
   y qué se decidió dentro del leg:
@@ -131,7 +131,7 @@ id | date | type | question | blocks | search-receipt | options | route
   - **F-perf-1** — `pruneOldestUserMedia` mide una vez y resta el delta
     serializado de cada parte reemplazada (sin `JSON.stringify` del payload
     por mensaje podado) y siembra `storeSharedMeasurement(working,
-    workingBytes)`; el guard lee `readSharedMeasurement` antes de medir.
+workingBytes)`; el guard lee `readSharedMeasurement` antes de medir.
   - **S-code-4 / G-code-5** — `src/core/text.ts` borrado (código muerto, sin
     consumidor ni export) y el comentario duplicado de `configFileName()`
     eliminado.
@@ -170,9 +170,9 @@ id | date | type | question | blocks | search-receipt | options | route
     `registerSettingsCommand` → fichero) sí pasa. → **dejar** (la evidencia de
     AC2/AC4/AC5 la sostienen las suites existentes; el guard está cubierto por
     `test/defense-chain.test.ts`).
-  Con este ciclo la puerta de revisión queda satisfecha dentro del presupuesto
-  (2 de 3 intentos). La corrección de R7-b, si se hace, abre revisión nueva y
-  solo por un cambio material del resultado revisado.
+    Con este ciclo la puerta de revisión queda satisfecha dentro del presupuesto
+    (2 de 3 intentos). La corrección de R7-b, si se hace, abre revisión nueva y
+    solo por un cambio material del resultado revisado.
 
 - **D8** — 2026-12-26 · correction (leg 8) — El diff de la rama contra
   `origin/main` añadía DOS fragmentos de changeset: el del unit
@@ -182,7 +182,7 @@ id | date | type | question | blocks | search-receipt | options | route
   ajeno: `package.json` sigue en 1.11.0 en la rama y en `origin/main`, no hay
   rama de issue #21, y `git log main -- .changesets/2026-12-25-feature-dce42a5d.md`
   vacío. → **drop** en caef393a: `git diff --name-status origin/main...HEAD --
-  .changesets/` queda en `A .changesets/2026-12-25-feature-core-completion.md`
+.changesets/` queda en `A .changesets/2026-12-25-feature-core-completion.md`
   y la regla de AGENTS.md («every PR that changes the released surface leaves
   exactly ONE changeset fragment») se cumple. Coste: el conjunto de ficheros
   del PR cambia después del intento 2 (REVIEW-PASS), así que el resultado
