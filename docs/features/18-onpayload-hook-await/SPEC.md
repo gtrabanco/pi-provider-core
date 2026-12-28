@@ -247,6 +247,27 @@ type becomes `Promise<unknown>` through async — it already declared itself
 | AC6           | AC6              | hook-return contract rows in test/internals-contract.test.ts stay green — recognition class unchanged                      | P2             | contract rows     | execute-phase        | `bun test test/internals-contract.test.ts` — exit 0                                                  | suite output                           | planned |
 | AC7           | AC7              | test economy: padded fixtures, no network, suite under the ~5 s budget, ≤ test-budget ladder ceiling                       | P3             | regression settle | execute-phase        | `bun run check` — exits 0                                                                            | gate output                            | planned |
 
+## Triaged steps
+
+```text
+TRIAGE — 18-onpayload-hook-await (feature)
+Steps: research, design, plan, implement, tests, evidence, review, docs
+Tiers: research: cheap, design: strong, plan: cheap, implement: cheap, tests: strong, evidence: strong, review: strong, docs: cheap
+Skipped: release: small scope
+Budget: strong
+Fused: design + plan — one investigate→orient→ask→decide pass, carriers separated (activity-fusion@1)
+relay: bootstrap-needed — no packet at .agentic-workflow/relays/18-onpayload-hook-await
+relay-seam: ask (relay.seam; absent = relays) — the question stays open
+relay-next: create .agentic-workflow/relays/18-onpayload-hook-await/ (charter → docs/features/18-onpayload-hook-await/SPEC.md) · ASK the owner: relay legs, or inline `/execute-phase 18-onpayload-hook-await P1` · STOP for the answer · on "relay" set `State: Active` in .agentic-workflow/relays/18-onpayload-hook-await/status.md then agentic_workflow_dispatch_relay(packet: ".agentic-workflow/relays/18-onpayload-hook-await", leg: "1") as the final action · legs: 4 = 3 phases + 1 coherence review · final duty (coherence-review leg): push the branch, open the PR with `Closes #<issue>` and the unit doc as verification record, post the `/review-change` receipt at the PR head, record `Review: receipt current at <40-hex>[ · pr <url>]`, and run `runner relay check 18-onpayload-hook-await` to PASS before writing `State: Complete`
+```
+
+Triage pasted verbatim (machine block, `unit-route --triage` stdout). Research
+already ran at unit creation (the pre-spec's verified-facts checklist,
+questions: none) and the fused design+plan pass ran in the same conductor
+session (the block carries the `Fused:` line; decisions D1-D3 in
+decisions.md, sources pre-spec + forge #35 the issue body + memory topic
+`core-onpayload-missing-await-issue-35`).
+
 ## Evidence
 
 One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
