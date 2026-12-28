@@ -245,7 +245,7 @@ type becomes `Promise<unknown>` through async — it already declared itself
 | AC4           | AC4              | composed chain (sanitizer → guard → cache-anomaly) delivers the pruned payload to the pi-ai replica; no Promise reaches it | P2 (RED in P1) | hook-await suite  | execute-phase        | `bun test test/request-size-guard-hook-await.test.ts` — exit 0                                       | suite output                           | verified |
 | AC5           | AC5              | under-limit pass-through is byte- and reference-identical with an observing hook installed                                 | P2 (RED in P1) | hook-await suite  | execute-phase        | `bun test test/request-size-guard-hook-await.test.ts` — exit 0                                       | suite output                           | verified |
 | AC6           | AC6              | hook-return contract rows in test/internals-contract.test.ts stay green — recognition class unchanged                      | P2             | contract rows     | execute-phase        | `bun test test/internals-contract.test.ts` — exit 0                                                  | suite output                           | verified |
-| AC7           | AC7              | test economy: padded fixtures, no network, suite under the ~5 s budget, ≤ test-budget ladder ceiling                       | P3             | regression settle | execute-phase        | `bun run check` — exits 0                                                                            | gate output                            | planned |
+| AC7           | AC7              | test economy: padded fixtures, no network, suite under the ~5 s budget, ≤ test-budget ladder ceiling                       | P3             | regression settle | execute-phase        | `bun run check` — exits 0                                                                            | gate output                            | verified |
 
 ## Triaged steps
 
@@ -282,6 +282,9 @@ One row per AC: what was run, exit/digest, output (≤2 lines), verified-by.
 | AC6 (P2)         | `bun test test/internals-contract.test.ts` | 0             | 19 pass / 0 fail — 3 new hook-return contract rows (async observer returns `working`, sync observer identity, replacement verbatim sync+async); recognition rows unchanged | leg 2 (P2) |
 | AC1–AC7 (P2 gate) | `bun run check` | 0             | 1085 pass / 0 fail across 73 files (33.14 s); coverage-gate PASS (lines 86.67% / funcs 87.63%); typecheck clean over 202 files | leg 2 (P2) |
 | fmt (P2)         | `prettier --check src/core/request-size-guard.ts test/internals-contract.test.ts test/request-size-guard-hook-await.test.ts` | 0 | All matched files use Prettier code style (the repo-wide pre-existing 20 offenders unchanged, none of the unit's files) | leg 2 (P2) |
+| AC7 (P3 gate)    | `bun run check` (branch `feat/18-onpayload-hook-await` @ 4e0dcb41b + the P3 changeset/docs commit) | 0 | 1085 pass / 0 fail across 73 files (48.90 s); coverage-gate PASS (lines 86.67 % / funcs 87.63 %); typecheck clean over 202 files | leg 3 (P3) |
+| AC7 (P3 economy) | `test-budget --base e8c4473fc` (the ladder sensor) | 0 · silent | `verdict: silent` — 0 added production LOC counted (the 2-line await rewrite nets out), added test 375 lines, reason "no added production LOC in the unit's diff — the ladder does not apply"; suite budget: the new suite runs 7 tests in 283 ms (well under the ~5 s ceiling), padded fixtures only, no network (network-guard preload) | leg 3 (P3) |
+| AC7 (P3 fmt)     | `prettier --check .changesets/2026-12-28-fix-54f839db.md src/core/request-size-guard.ts test/internals-contract.test.ts test/request-size-guard-hook-await.test.ts` | 0 | All matched files use Prettier code style (the fragment passed through `prettier --write` — the generator emits an unformatted front-matter block); the repo-wide pre-existing 20 offenders untouched | leg 3 (P3) |
 
 ## Progress log
 
@@ -305,6 +308,7 @@ One entry per step: `YYYY-MM-DD HH:MM — <what was done> → <commit sha or evi
   → `bun test test/request-size-guard-hook-await.test.ts` (Evidence row
   AC1–AC5 P1 RED) — next: P2 (await before the `undefined` comparison;
   hook-return contract rows in `test/internals-contract.test.ts`)
+- 2026-12-28 06:45 — P3 (leg 3): regression settle — `bun run check` exit 0 at 4e0dcb41b (1085 pass / 0 fail, 73 files, 48.90 s; coverage-gate PASS 86.67 % lines / 87.63 % funcs; typecheck clean 202 files); one PATCH changeset fragment `.changesets/2026-12-28-fix-54f839db.md` (`fix`, issue 35, prettier-formatted), `docs/LOGS.md` session entry appended; AC7 economy: `test-budget --base e8c4473fc` → `silent` (0 added production LOC counted — the 2-line await rewrite nets out, added test 375 lines, ladder not applicable), new suite 7 tests in 283 ms, padded fixtures only, network-guard preload intact → `bun run check` (Evidence AC7 P3 gate/economy/fmt rows) — next: coherence-review leg (fresh context) + the receipt boundary (push, PR `Closes #35`, `/review-change` receipt at head, `Review:` line, relay check PASS, `State: Complete`)
 - 2026-12-28 05:40 — P2 (leg 2): GREEN. `withRequestSizeGuard`'s chained hook
   block now `await`s the user hook before the `undefined` comparison
   (`const hooked = await (userOnPayload as …)(working, model)`), the issue's
