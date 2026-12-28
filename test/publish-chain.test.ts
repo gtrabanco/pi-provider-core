@@ -23,19 +23,26 @@
  *                         without both tokens it needs
  *   silent-tracking-mix | the tracking issues could travel over the provider
  *                         PAT (FAMILY_TOKEN) instead of this repo's token
+ *   equality-deadlock   | local == registry aborts the job before the
+ *                         decision step can consume pending fragments —
+ *                         a stamping run STARTS at local == registry with
+ *                         fragments on disk, so the abort deadlocks every
+ *                         stamping mode (run 52216067764)
  *
  * The workflow is parsed as YAML with Bun's own parser; the parity checks
  * read the scripts directly and drive `postNotices` against a stubbed
  * client — no network, no forge, no checkout.
  */
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   DEFAULT_TRACKING_REPO,
   postNotices,
   type GithubClient as ChainGithubClient,
 } from "../scripts/parity-poster.ts";
+import { classifyPublishState } from "../scripts/publish-precheck.ts";
 import {
   buildNoticeArtifact,
   parseProviderRepos,
@@ -377,6 +384,145 @@ describe("publish.yml — the parity issue chain is wired to one artifact", () =
     // verdict; the re-run resumes the missing rows via the dedup marker.
     expect(poster).toMatch(/result\.ok \? 0 : 1/);
     expect(DEFAULT_TRACKING_REPO).toBe("gtrabanco/pi-provider-core");
+  });
+});
+
+describe("publish.yml — the equality state is a stamping run, not a no-op (run 52216067764)", () => {
+  /** Run 52216067764 aborted a legitimate stamping run: package.json equalled
+   * the registry (1.12.0) while the issue-35 fix fragment awaited the stamp —
+   * exactly the state a stamping dispatch starts from. The old probe treated
+   * local == registry as "nothing to publish" before the decision step could
+   * consume the fragments, so every stamping mode was unreachable and only
+   * republish stayed alive. The triage lives in scripts/publish-precheck.ts. */
+  const classify = (local: string, registry: string, pending: number) =>
+    classifyPublishState({
+      localVersion: local,
+      registryVersion: registry,
+      pendingFragments: pending,
+    });
+
+  test("equal versions WITH pending fragments classify as stamp — the CI consumes them", () => {
+    expect(classify("1.12.0", "1.12.0", 1)).toEqual({ verdict: "stamp" });
+  });
+
+  test("equal versions WITHOUT pending fragments classify as nothing-to-publish", () => {
+    expect(classify("1.12.0", "1.12.0", 0)).toEqual({
+      verdict: "nothing-to-publish",
+    });
+  });
+
+  test("local above registry stays already-stamped: publish only, no stamp", () => {
+    expect(classify("1.12.1", "1.12.0", 0)).toEqual({
+      verdict: "already-stamped",
+    });
+  });
+
+  test("an unpublished registry is always stampable (first publish)", () => {
+    expect(classify("1.0.0", "unpublished", 0)).toEqual({ verdict: "stamp" });
+  });
+
+  test("local below registry proceeds to the decision — the release CLI owns that refusal", () => {
+    expect(classify("1.11.0", "1.12.0", 0)).toEqual({ verdict: "stamp" });
+  });
+
+  test("the precheck step delegates the triage to the module and still emits already_stamped", () => {
+    const job = publishJob(loadWorkflow());
+    const precheck = findStep(job, /Already stamped or nothing to publish/);
+    const run = precheck.run ?? "";
+
+    expect(run).toContain("publish-precheck.ts");
+    // The probe contract survives: ONE step writes the GITHUB_OUTPUT key the
+    // decision/stamp guards read (string literal, quoted comparisons).
+    expect(run).toContain("already_stamped=");
+    expect(precheck.if ?? "").toContain("republish");
+  });
+
+  test("the CLI prints exactly true|false on stdout and refuses the empty state with ::error:: + exit 1", () => {
+    const filesDir = mkdtempSync(join(tmpdir(), "precheck-files-"));
+    const emptyDir = mkdtempSync(join(tmpdir(), "precheck-empty-"));
+    try {
+      writeFileSync(
+        join(filesDir, "2026-12-28-fix-a.md"),
+        "---\ntype: fix\nissue: 35\n---\n\nOne sentence.\n",
+      );
+
+      const stampRoute = Bun.spawnSync([
+        "bun",
+        "run",
+        "scripts/publish-precheck.ts",
+        "--local",
+        "1.12.0",
+        "--registry",
+        "1.12.0",
+        "--fragments-dir",
+        filesDir,
+      ]);
+      expect(stampRoute.exitCode).toBe(0);
+      // Stdout carries ONLY the key value (the yml captures it); diagnostics
+      // ride on stderr.
+      expect(stampRoute.stdout.toString().trim()).toBe("false");
+
+      const unpublished = Bun.spawnSync([
+        "bun",
+        "run",
+        "scripts/publish-precheck.ts",
+        "--local",
+        "1.0.0",
+        "--registry",
+        "unpublished",
+        "--fragments-dir",
+        emptyDir,
+      ]);
+      expect(unpublished.exitCode).toBe(0);
+      expect(unpublished.stdout.toString().trim()).toBe("false");
+
+      const alreadyStamped = Bun.spawnSync([
+        "bun",
+        "run",
+        "scripts/publish-precheck.ts",
+        "--local",
+        "1.12.1",
+        "--registry",
+        "1.12.0",
+        "--fragments-dir",
+        filesDir,
+      ]);
+      expect(alreadyStamped.exitCode).toBe(0);
+      expect(alreadyStamped.stdout.toString().trim()).toBe("true");
+
+      const refuse = Bun.spawnSync([
+        "bun",
+        "run",
+        "scripts/publish-precheck.ts",
+        "--local",
+        "1.12.0",
+        "--registry",
+        "1.12.0",
+        "--fragments-dir",
+        emptyDir,
+      ]);
+      expect(refuse.exitCode).toBe(1);
+      expect(refuse.stderr.toString()).toContain("::error::");
+      expect(refuse.stderr.toString()).toContain("mode=republish");
+      expect(refuse.stdout.toString().trim()).toBe("");
+
+      const malformed = Bun.spawnSync([
+        "bun",
+        "run",
+        "scripts/publish-precheck.ts",
+        "--local",
+        "1.12",
+        "--registry",
+        "1.13.0",
+        "--fragments-dir",
+        filesDir,
+      ]);
+      expect(malformed.exitCode).toBe(1);
+      expect(malformed.stderr.toString()).toContain("::error::");
+    } finally {
+      rmSync(filesDir, { recursive: true, force: true });
+      rmSync(emptyDir, { recursive: true, force: true });
+    }
   });
 });
 

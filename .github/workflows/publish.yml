@@ -18,13 +18,16 @@ name: Publish
 # Validation refuses contradictory inputs with an error that names the
 # correction (forced without a version; a version outside forced; an
 # unknown mode). The already-stamped probe lives in ONE step and runs BEFORE
-# the decision step: when package.json already exceeds the registry (the
+# the decision step: when package.json is already ahead of the registry (the
 # previous run stamped and pushed), the decision step is skipped and the run
-# is publish-only. The precheck never lets the CLI refuse on package.json —
-# npm is the version authority.
+# is publish-only; when package.json equals the registry, pending fragments
+# make the state a STAMPING RUN (the decision consumes them) and an empty
+# surface aborts naming the correction. The precheck never lets the CLI
+# refuse on package.json — npm is the version authority.
 #
 # Publish order (unit 17, AC3), in this order:
-#   precheck  the one already-stamped probe (local > registry → publish-only)
+#   precheck  the one already-stamped probe (local > registry → publish-only;
+#             local == registry with pending fragments → stamp)
 #   decision  the CLI decision pass (a dry probe; writes nothing)
 #   build     `bun run build` + a pack-integrity guard: the tarball listing
 #             must carry the entry bundles every export condition resolves to
@@ -109,34 +112,27 @@ jobs:
       - name: Already stamped or nothing to publish
         id: precheck
         if: inputs.dry_run != true && inputs.mode != 'republish'
-        env:
-          INPUT_MODE: ${{ inputs.mode }}
         run: |
           set -euo pipefail
 
           # The ONE already-stamped probe (v1 carried a copy of it in two
-          # steps). It runs BEFORE the decision step: when package.json is
-          # already ahead of the registry the release decision must not be
-          # read at all (the CLI refuses a forced at package.json's own
-          # version — the verdict is publish-only, decided here).
+          # steps). It runs BEFORE the decision step and delegates the triage
+          # to scripts/publish-precheck.ts: local > registry keeps the old
+          # publish-only verdict, but local == registry is a STAMPING RUN when
+          # pending fragments await the stamp (that state is where every
+          # stamping dispatch starts) — aborting it deadlocked every stamping
+          # mode against republish (run 52216067764). An equal state with NO
+          # pending fragments still aborts, naming the correction. Stdout is
+          # the machine face: exactly the already_stamped key value.
           LOCAL_VERSION=$(bun -e "console.log(require('./package.json').version)")
           PACKAGE_NAME=$(bun -e "console.log(require('./package.json').name)")
           REG_VERSION=$(bunx npm view "$PACKAGE_NAME" version 2>/dev/null || echo "unpublished")
 
-          if [ "$REG_VERSION" != "unpublished" ] \
-            && [ "$(printf '%s\n%s\n' "$REG_VERSION" "$LOCAL_VERSION" | sort -V | tail -1)" = "$LOCAL_VERSION" ] \
-            && [ "$LOCAL_VERSION" != "$REG_VERSION" ]; then
-            echo "package.json ($LOCAL_VERSION) already exceeds the registry ($REG_VERSION) — skipping the stamp, publishing directly."
-            echo "already_stamped=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          if [ "$LOCAL_VERSION" = "$REG_VERSION" ]; then
-            echo "::error::package.json ($LOCAL_VERSION) equals the registry version — nothing to publish; pick mode=republish to re-run the publish, or a stamping mode"
-            exit 1
-          fi
-
-          echo "already_stamped=false" >> "$GITHUB_OUTPUT"
+          ALREADY_STAMPED=$(bun run scripts/publish-precheck.ts \
+            --local "$LOCAL_VERSION" \
+            --registry "$REG_VERSION" \
+            --fragments-dir .changesets)
+          echo "already_stamped=${ALREADY_STAMPED}" >> "$GITHUB_OUTPUT"
 
       - name: Read the release decision
         id: decision
