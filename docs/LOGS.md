@@ -1607,3 +1607,7 @@ record `Review: receipt current at <40-hex>[ · pr <url>]` in the baton, run
 - **Files:** 9 files
 - **Summary:** Relay leg 1 of 18-onpayload-hook-await (issue #35): P1 RED-first hook-await contract suite written, RED recorded (3 pass / 4 fail, every fail the Promise injection), evidence rows landed, baton advanced to P2, leg 2 dispatched (legs 2-4 completed afterward by their own sessions; PR #36 open awaiting human merge).
 - **Next:** No agent work pending on the unit: PR #36 is OPEN awaiting the HUMAN merge (merge closes #35); resume on feat/parity-notice-core-adoption (needs its own push/PR).
+
+## 2026-12-28T03:15:07Z — feat/18-onpayload-hook-await — narrative
+- **Commits:** session-close close hook (entry content already committed at 7d9a28d66 range by the relay session cluster; this marker line exists only so the guard sees the append)
+- **Next:** PR #36 awaits the human merge (merge closes #35).
