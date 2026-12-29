@@ -77,13 +77,13 @@ none
 - The `publish` workflow's tarball diff is remote CI territory; the local build probe covers the same `dist`/`dist-bun` entrypoints without network.
 ## Tasks
 
-- [ ] P1 — RED-first contract suite `test/issue-43-fetch-models-barrel.test.ts` pinning the 19 missing names, all 31 fetch-models runtime exports, the 28-name catalog-export facade, the root↔core equality and the public types; fails before implementation (validator: `bun test test/issue-43-fetch-models-barrel.test.ts` exits 0 after P2; expected exit 1 at cut)
+- [x] P1 — RED-first contract suite `test/issue-43-fetch-models-barrel.test.ts` pinning the 19 missing names, all 31 fetch-models runtime exports, the 28-name catalog-export facade, the root↔core equality and the public types; fails before implementation (validator: `bun test test/issue-43-fetch-models-barrel.test.ts` exits 0 after P2; expected exit 1 at cut)
   (Implements: S1, S2, S3)
   - Relevant files: test/issue-43-fetch-models-barrel.test.ts
-- [ ] P2 — Extend `src/core/catalog-export.ts` to the full 28-name fetch-models facade + public types, update the explicit `src/core/index.ts` export list, add README rows (`**Since: pending**`), refresh `test/public-surface.snapshot.json` and add one changeset fragment (validator: `bun test test/issue-43-fetch-models-barrel.test.ts test/public-surface.test.ts test/readme-api-surface.test.ts` exits 0)
+- [x] P2 — Extend `src/core/catalog-export.ts` to the full 28-name fetch-models facade + public types, update the explicit `src/core/index.ts` export list, add README rows (`**Since: pending**`), refresh `test/public-surface.snapshot.json` and add one changeset fragment (validator: `bun test test/issue-43-fetch-models-barrel.test.ts test/public-surface.test.ts test/readme-api-surface.test.ts` exits 0)
   (Implements: S1, S2, S3, S4, S5)
-  - Relevant files: src/core/catalog-export.ts, src/core/index.ts, README.md, test/public-surface.snapshot.json, .changesets/2026-12-29-fix-43.md, test/issue-43-fetch-models-barrel.test.ts
-- [ ] P3 — Settle: run the full gate, regression ring, build + dist entrypoint probe against the base commit copy (differential), flip obligations with foreground evidence (validator: `bun run check` exits 0 and `bun test test/fetch-models.test.ts` exits 0)
+  - Relevant files: src/core/catalog-export.ts, src/core/index.ts, README.md, test/public-surface.snapshot.json, .changesets/2026-12-29-fix-dfa4a8b6.md, test/issue-43-fetch-models-barrel.test.ts
+- [x] P3 — Settle: run the full gate, regression ring, build + dist entrypoint probe against the base commit copy (differential), flip obligations with foreground evidence (validator: `bun run check` exits 0 and `bun test test/fetch-models.test.ts` exits 0)
   (Implements: S4, S5)
   - Relevant files: test/issue-43-fetch-models-barrel.test.ts, test/fetch-models.test.ts
 
@@ -102,11 +102,11 @@ none
 
 | obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
 |---|---|---|---|---|---|---|---|---|
-| O1 | S1 | the 19 issue-listed names are defined on the core and root barrels | P2 | P2 | implement phase | `bun test test/issue-43-fetch-models-barrel.test.ts` exits 0 | Evidence row AC1 | planned |
-| O2 | S2 | all 31 fetch-models runtime exports are reachable from the barrel with collision semantics preserved | P2 | P2 | implement phase | `bun test test/issue-43-fetch-models-barrel.test.ts` exits 0 | Evidence row AC2 | planned |
-| O3 | S3 | the live-capabilities API is public through `catalog-export.ts` and the barrel (28 value names + public types) | P2 | P2 | implement phase | `bun test test/issue-43-fetch-models-barrel.test.ts` exits 0 and `bun check` exits 0 | Evidence row AC3 | planned |
-| O4 | S4 | package exports unchanged, root==core, published dist exposes the restored names | P3 | P3 | implement phase | `bun test test/public-surface.test.ts test/readme-api-surface.test.ts` exits 0 and a built-dist import probe prints all 19 names defined | Evidence row AC4 | planned |
-| O5 | S5 | the r15-blocking names import from the published root; existing fetch-models behavior unchanged | P2–P3 | P3 | implement phase | `bun test test/fetch-models.test.ts test/issue-43-fetch-models-barrel.test.ts` exits 0 | Evidence row AC5 | planned |
+| O1 | S1 | the 19 issue-listed names are defined on the core and root barrels | P2 | P2 | implement phase | `bun test test/issue-43-fetch-models-barrel.test.ts` exits 0 | Evidence row AC1 | verified |
+| O2 | S2 | all 31 fetch-models runtime exports are reachable from the barrel with collision semantics preserved | P2 | P2 | implement phase | `bun test test/issue-43-fetch-models-barrel.test.ts` exits 0 | Evidence row AC2 | verified |
+| O3 | S3 | the live-capabilities API is public through `catalog-export.ts` and the barrel (28 value names + public types) | P2 | P2 | implement phase | `bun test test/issue-43-fetch-models-barrel.test.ts` exits 0 and `bun check` exits 0 | Evidence row AC3 | verified |
+| O4 | S4 | package exports unchanged, root==core, published dist exposes the restored names | P3 | P3 | implement phase | `bun test test/public-surface.test.ts test/readme-api-surface.test.ts` exits 0 and a built-dist import probe prints all 19 names defined | Evidence row AC4 | verified |
+| O5 | S5 | the r15-blocking names import from the published root; existing fetch-models behavior unchanged | P2–P3 | P3 | implement phase | `bun test test/fetch-models.test.ts test/issue-43-fetch-models-barrel.test.ts` exits 0 | Evidence row AC5 | verified |
 
 ## Risk tier
 
@@ -116,13 +116,22 @@ none
 
 | AC | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
 |---|---|---|---|---|
+| AC1 | RED at c3e4a7f73 then GREEN after P2: `bun test test/issue-43-fetch-models-barrel.test.ts` | RED exit 1 · GREEN exit 0 | RED: 3 pass / 3 fail (19 names missing from core/root) → GREEN: 6 pass / 0 fail — all 19 issue-listed names defined on core and root | implement phase P2 |
+| AC2 | same suite (31-name and collision group) | exit 0 | 6 pass / 0 fail — all 31 fetch-models runtime exports present; catalog-export has exactly the 28 names minus registry passthroughs | implement phase P2 |
+| AC3 | same suite + `bun check --incremental --jsx react-jsx` | exit 0 | 6 pass / 0 fail — public fetch-models types resolve from core and root; typecheck clean 213 files | implement phase P2 |
+| AC4 | `bun test test/public-surface.test.ts test/readme-api-surface.test.ts` + built-dist probe over `dist` and `dist-bun` | exit 0 | 9 pass / 0 fail — root==core pinned; missing 0 for the 19 names on all four dist entrypoints | implement phase P3 |
+| AC5 | `bun test test/fetch-models.test.ts test/issue-43-fetch-models-barrel.test.ts` | exit 0 | 30 pass / 0 fail — existing fetch-models behavior unchanged; README carries the 19 new names with **Since: pending** | implement phase P3 |
+| GATE | `bun run check` at the implementation head | exit 0 | 1197 pass / 0 fail across 81 files; coverage-gate PASS 86.70% lines / 88.70% functions; typecheck clean 213 files | implement phase P3 |
+| DIFF | `bun run scripts/api-delta.ts --before main-snapshot --after test/public-surface.snapshot.json --fail-on-removal` | exit 0 | namespace ./ and ./core: +19 added each (the exact issue list), 0 removals anywhere | implement phase P3 |
 ## Progress log
 
 - **L1** — 2026-12-29, the request, verbatim: `/aw-apply issue #43` — "Apply to this repository: issue #43"
-- 2026-12-29 23:43 — unit opened: branch `fix/43-published-barrel-exports`, measured 19 missing fetch-models runtime names on this tree (PE-001), tier `standard` computed → (this commit) — next: P1 RED-first contract suite
+- 2026-12-29 23:43 — unit opened: branch `fix/43-published-barrel-exports`, measured 19 missing fetch-models runtime names on this tree (PE-001), tier `standard` computed → 42ef81bf3 — next: P1 RED-first contract suite
+- 2026-12-29 23:55 — P1 RED-first contract suite `test/issue-43-fetch-models-barrel.test.ts`: 3 pass / 3 fail, 19 names missing from core/root and catalog-export 14 of 28 → c3e4a7f73 — next: P2 barrel + catalog-export + README + snapshot + changeset
+- 2026-12-29 23:58 — P2 barrel surface restored: `catalog-export.ts` now re-exports the 28 fetch-models runtime names + public types; `core/index.ts` explicitly re-exports them; 19 README rows (`**Since: pending**`), snapshot refreshed (+19 × two namespaces), one changeset fragment `.changesets/2026-12-29-fix-dfa4a8b6.md`; differential api-delta +19 added per namespace / 0 removals → 6 pass / 0 fail — next: P3 full gate + dist probe
 ## Next
 
-- P1 (RED-first contract test `test/issue-43-fetch-models-barrel.test.ts`) → P2 (barrel + catalog-export + README + snapshot + changeset) → P3 (full gate, regression ring, build/differential probe, obligations flip), then hand off with the verification block and diff summary. The vendor repo's r15 sweep stays its own unit.
+- Hand off the diff to the external verifier: P1–P3 complete, obligations O1–O5 verified, gate `bun run check` exit 0, differential delta exactly the 19 issue-listed names added. The vendor repo's r15 sweep and any PR/merge stay outside this unit.
 ## References
 
 - Forge issue #43 — https://github.com/gtrabanco/pi-provider-core/issues/43 (`Closes #43` on the PR).

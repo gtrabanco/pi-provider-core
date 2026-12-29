@@ -29,18 +29,46 @@ export type { GeneratedModelEntry } from "./catalog-entry.ts";
 export * from "./catalog-meta.ts";
 export * from "./pi-ai-loader.ts";
 export {
+  applyLiveCapabilities,
   applyOverlay,
   baselineModels,
+  buildGeneratedCatalogMap,
   buildOverlayMap,
+  catalogToolPolicyNeverOnChatPins,
+  catalogToolPolicyPins,
+  chatCompletionsToolsFor,
+  DEDICATED_MODEL_PREFIX,
   DEFAULT_MODELS_TIMEOUT_MS,
+  fetchNanCompatibleModels,
+  generatedCatalogMap,
   generatedCatalogMeta,
   generatedModels,
+  isCatalogCurrent,
+  listLiveModelIds,
+  listLiveModels,
+  measuredPinFor,
+  mergeLiveWithGenerated,
+  NAN_COMPAT_API,
+  NON_CHAT_MODEL_IDS,
+  NON_CHAT_MODES,
   overlayGeneratedCapabilities,
+  resetLiveCapabilities,
   resolveCatalog,
+  setLiveCapabilities,
   toModel,
+  UNKNOWN_MODEL_LIMITS,
 } from "./catalog-export.ts";
-export type { OverlayEntry } from "./catalog-export.ts";
-export type { CatalogSource } from "./catalog-export.ts";
+export type {
+  CatalogSource,
+  FetchModelsOptions,
+  LiveModelCapabilities,
+  LiveModelListOptions,
+  MergedCatalog,
+  Model,
+  NanChatApi,
+  OverlayEntry,
+  ResolvedCatalog,
+} from "./catalog-export.ts";
 
 // Provider object construction
 export * from "./provider-factory.ts";
