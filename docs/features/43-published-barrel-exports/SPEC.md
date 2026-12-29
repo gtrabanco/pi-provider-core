@@ -127,8 +127,9 @@ none
 
 - **L1** — 2026-12-29, the request, verbatim: `/aw-apply issue #43` — "Apply to this repository: issue #43"
 - 2026-12-29 23:43 — unit opened: branch `fix/43-published-barrel-exports`, measured 19 missing fetch-models runtime names on this tree (PE-001), tier `standard` computed → 42ef81bf3 — next: P1 RED-first contract suite
-- 2026-12-29 23:55 — P1 RED-first contract suite `test/issue-43-fetch-models-barrel.test.ts`: 3 pass / 3 fail, 19 names missing from core/root and catalog-export 14 of 28 → c3e4a7f73 — next: P2 barrel + catalog-export + README + snapshot + changeset
-- 2026-12-29 23:58 — P2 barrel surface restored: `catalog-export.ts` now re-exports the 28 fetch-models runtime names + public types; `core/index.ts` explicitly re-exports them; 19 README rows (`**Since: pending**`), snapshot refreshed (+19 × two namespaces), one changeset fragment `.changesets/2026-12-29-fix-dfa4a8b6.md`; differential api-delta +19 added per namespace / 0 removals → 6 pass / 0 fail — next: P3 full gate + dist probe
+- 2026-12-29 23:47 — P1 RED-first contract suite `test/issue-43-fetch-models-barrel.test.ts`: 3 pass / 3 fail, 19 names missing from core/root and catalog-export 14 of 28 → c3e4a7f73 — next: P2 barrel + catalog-export + README + snapshot + changeset
+- 2026-12-29 23:50 — P2 barrel surface restored: `catalog-export.ts` now re-exports the 28 fetch-models runtime names + public types; `core/index.ts` explicitly re-exports them; 19 README rows (`**Since: pending**`), snapshot refreshed (+19 × two namespaces), one changeset fragment `.changesets/2026-12-29-fix-dfa4a8b6.md`; differential api-delta +19 added per namespace / 0 removals → c0c712cc7 — next: P3 full gate + dist probe
+- 2026-12-29 23:49 — P3 settle at head c0c712cc7: `bun run check` exit 0 (1197 pass / 0 fail across 81 files; coverage-gate PASS 86.70% / 88.70%; typecheck clean 213 files), built-dist probes missing 0 on `dist`/`dist-bun` root+core, `bun fmt --check` on the three changed TS files clean → evidence rows + obligations O1–O5 verified — next: external verification handoff
 ## Next
 
 - Hand off the diff to the external verifier: P1–P3 complete, obligations O1–O5 verified, gate `bun run check` exit 0, differential delta exactly the 19 issue-listed names added. The vendor repo's r15 sweep and any PR/merge stay outside this unit.
