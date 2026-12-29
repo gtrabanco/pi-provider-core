@@ -687,9 +687,12 @@ function sanitizeResponsesPayload(payload: Record<string, unknown>): unknown {
  * Dedicated pass (issue #120 S10.3 follow-up): shape a `/chat/completions`
  * payload for the Dedicated GPU route's restrictions (OpenAPI
  * `DedicatedChatRequest`/`DedicatedMessage`: no tools, no reasoning controls,
- * no remote image URLs, `response_format` text/json_object only). Tool drops
- * ride `dropTools`, which the factory answers from the id prefix; this pass
- * covers the fields tool-dropping does not reach.
+ * no remote image URLs, `response_format` text/json_object only). The pass
+ * owns every dedicated deletion: it also drops function `tools` +
+ * `tool_choice` itself (issue #41 deviation 1 — the dedicated pass must hold
+ * the D-138-01 drop-tools contract even when the factory answered the drop
+ * only from the id prefix), so a request whose top-level strict patch fired
+ * still comes out schema-conformant.
  *
  * Copy-on-change like the responses branch: a payload with no target field is
  * handed back untouched, so a payload that never carried reasoning controls or
@@ -719,6 +722,12 @@ function sanitizeDedicatedPayload(
     if (key in out) out = { ...out };
     delete out[key];
   };
+  // The dedicated route publishes no tools support (`DedicatedChatRequest`
+  // carries no `tools`/`tool_choice`): function tools drop with their choice
+  // on every dedicated payload, whatever the strict pass answered (issue #41
+  // deviation 1 — D-138-01 drop-tools contract).
+  drop("tools");
+  drop("tool_choice");
   drop("reasoning_effort");
   drop("reasoning");
   if (isPlainObject(out.response_format)) {
@@ -806,8 +815,12 @@ export function sanitizeOpenAICompatPayload(
   // pass would change anything. When not, hand the payload back untouched.
   const out: Record<string, unknown> = { ...payload };
   const changed = applyTopLevelPatches(out, options);
-  if (changed) return out;
+  // A dedicated payload composes the dedicated pass after the strict patch:
+  // a strict field (`store`, `stream_options`, `max_completion_tokens`, an
+  // empty `tools` array) never short-circuits the dedicated deletions
+  // (issue #41 deviation 1).
   if (options.dedicated === true) return sanitizeDedicatedPayload(out);
+  if (changed) return out;
   return payload;
 }
 

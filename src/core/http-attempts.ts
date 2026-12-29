@@ -42,7 +42,7 @@ import { Buffer } from "node:buffer";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getAgentDir } from "./host-lazy.ts";
+import { resolveAgentDirSync } from "./host-lazy.ts";
 import { createBoundedJsonlSink } from "./jsonl-sink.ts";
 import {
   ADMISSION_ATTEMPT_STATE,
@@ -169,9 +169,12 @@ export interface HttpAttemptSink {
   record(entry: HttpAttemptEntry): void;
 }
 
-/** The attempts file path for the current pi agent dir. */
-export async function defaultHttpAttemptPath(): Promise<string> {
-  return join(await getAgentDir(), httpAttemptsFile());
+/**
+ * The attempts file path for the current pi agent dir (sync since issue #41:
+ * `record()` must leave its row on disk before returning — the #77 contract).
+ */
+export function defaultHttpAttemptPath(): string {
+  return join(resolveAgentDirSync(), httpAttemptsFile());
 }
 
 /**
@@ -185,7 +188,7 @@ export function createHttpAttemptFileSink(
   options: { maxLines?: number } = {},
 ): HttpAttemptSink {
   return createBoundedJsonlSink({
-    resolvePath: async () => filePath ?? defaultHttpAttemptPath(),
+    resolvePath: () => filePath ?? defaultHttpAttemptPath(),
     maxLines: options.maxLines ?? HTTP_ATTEMPTS_MAX_LINES,
     warn: (error) =>
       console.warn(
@@ -233,7 +236,7 @@ export async function readHttpAttempts(
 ): Promise<HttpAttemptEntry[]> {
   const entries: HttpAttemptEntry[] = [];
   try {
-    const path = filePath ?? (await defaultHttpAttemptPath());
+    const path = filePath ?? defaultHttpAttemptPath();
     if (!existsSync(path)) return entries;
     for (const line of readFileSync(path, "utf8").split("\n")) {
       if (line.trim().length === 0) continue;

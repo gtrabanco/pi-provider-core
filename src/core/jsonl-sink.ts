@@ -59,8 +59,10 @@ export function sidecarCompactionPlan(maxLines: number): SidecarCompactionPlan {
 export interface BoundedJsonlSinkOptions {
   /**
    * Resolved per record: the agent dir can move between calls (`--agent-dir`).
-   * Async because the host is resolved lazily (#14): the agent dir is read
-   * through a function-scoped import, never at module evaluation.
+   * Sync or async: the shipped defaults resolve synchronously since #41 (the
+   * sync derivation in `host-lazy.ts`), so `record()` leaves the row on disk
+   * before returning (#77); an async resolver is still honoured for a caller
+   * that resolves the host lazily (#14, function-scoped import).
    */
   resolvePath: () => string | Promise<string>;
   /** Hard cap: the file never holds more than this many rows at rest. */

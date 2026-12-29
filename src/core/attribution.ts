@@ -17,8 +17,10 @@
  *
  * PRIVACY GATE: the header identifies this package, so it can be turned off.
  * The extension entrypoint wires {@link configureProviderAttribution} to
- * {@link resolveProviderAttributionEnabled}: `NAN_NO_ATTRIBUTION` disables it,
- * and so does pi's `enableInstallTelemetry: false` on hosts that still have
+ * {@link resolveProviderAttributionEnabled}: the profile's opt-out family
+ * (historical `<PREFIX>_NO_ATTRIBUTION`, then the bare `NO_ATTRIBUTION` alias,
+ * then `PI_CORE_NO_ATTRIBUTION`) disables it, and so does pi's
+ * `enableInstallTelemetry: false` on hosts that still have
  * that setting (pi <= 1.6). pi 1.7 removed telemetry altogether — the setting,
  * `PI_TELEMETRY` and the install report are gone, and `getClientIdentity()`
  * always sends pi's own attribution — so there the header is on unless the
@@ -31,7 +33,7 @@
  */
 
 import { readFileSync } from "node:fs";
-import { activeProfile, resolveEnv } from "./profile.ts";
+import { activeProfile, envCandidates } from "./profile.ts";
 
 /** Header added to every model registered by this package's providers. */
 export const PROVIDER_ATTRIBUTION_HEADER = "X-Pi-Provider";
@@ -43,7 +45,12 @@ export const PROVIDER_ATTRIBUTION_HEADER = "X-Pi-Provider";
 export const PROVIDER_ATTRIBUTION_OPTOUT_SUFFIX = "NO_ATTRIBUTION";
 
 /** Package identity used as the header value prefix (npm scope without the `@`). */
-const PACKAGE_IDENTITY = () => activeProfile().packageName;
+/**
+ * Package identity used as the header value prefix: the active profile's
+ * package name with any leading npm scope glyph (`@`) removed — the published
+ * header format is `gtrabanco/pi-nan-provider@<version>`.
+ */
+const PACKAGE_IDENTITY = () => activeProfile().packageName.replace(/^@/, "");
 
 const ATTRIBUTION_CACHE_KEY = Symbol.for(
   "gtrabanco.pi-provider-core.attribution",
@@ -52,6 +59,8 @@ const ATTRIBUTION_CACHE_KEY = Symbol.for(
 interface AttributionCache {
   value?: string;
   resolved: boolean;
+  /** Profile the value was derived for; a profile switch re-derives. */
+  profile?: unknown;
 }
 
 /** Cache on globalThis so multi-load (extension + tests + host) resolves once. */
@@ -68,8 +77,11 @@ function cache(): AttributionCache {
  */
 export function providerAttributionHeaderValue(): string | undefined {
   const state = cache();
-  if (state.resolved) return state.value;
+  const profile = activeProfile();
+  if (state.resolved && state.profile === profile) return state.value;
   state.resolved = true;
+  state.profile = profile;
+  state.value = undefined;
   try {
     const pkg = JSON.parse(
       readFileSync(new URL("../package.json", import.meta.url), "utf-8"),
@@ -110,12 +122,22 @@ export function configureProviderAttribution(isEnabled: AttributionGate): void {
   gate = isEnabled;
 }
 
-/** True when the environment opts out of the attribution header. */
+/**
+ * True when the environment opts out of the attribution header. The candidate
+ * names are the active profile's env family: `<PREFIX>_NO_ATTRIBUTION` (wins),
+ * documented profile aliases, the bare `NO_ATTRIBUTION` legacy suffix, then
+ * `PI_CORE_NO_ATTRIBUTION`. The first present name decides, so an explicit
+ * `0` on the historical name beats a `1` on the generic knob.
+ */
 export function providerAttributionOptedOut(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  const raw = env[PROVIDER_ATTRIBUTION_OPTOUT_SUFFIX];
-  return typeof raw === "string" && /^(1|true|yes|on)$/i.test(raw.trim());
+  for (const name of envCandidates(PROVIDER_ATTRIBUTION_OPTOUT_SUFFIX)) {
+    const raw = env[name];
+    if (typeof raw !== "string" || raw.trim().length === 0) continue;
+    return /^(1|true|yes|on)$/i.test(raw.trim());
+  }
+  return false;
 }
 
 /**

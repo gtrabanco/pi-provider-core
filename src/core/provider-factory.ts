@@ -47,7 +47,11 @@ import {
 } from "./reasoning-only-stream-guard.ts";
 import { resolveReasoningBreakerThreshold } from "./provider-state.ts";
 import { isObject } from "./value-utils.ts";
-import { catalogRegistry, generatedModels } from "./catalog-access.ts";
+import {
+  catalogRegistry,
+  generatedModels,
+  installedNonChatModelIds,
+} from "./catalog-access.ts";
 import { isDedicatedModelId } from "./catalog-registry.ts";
 import {
   createCacheAnomalyFileSink,
@@ -82,7 +86,6 @@ import {
   createProviderImagesApi,
 } from "./images.ts";
 import {
-  NON_CHAT_MODEL_IDS,
   baselineModels,
   DEFAULT_MODELS_TIMEOUT_MS,
   resolveCatalog,
@@ -345,6 +348,12 @@ export interface ServedSetDeps {
   attributionEnabled(): boolean;
   /** `NAN_MIDCONVO_SYSTEM` kill-switch, evaluated fresh on every read. */
   resolveMidConvoSetting(): boolean | undefined;
+  /**
+   * The #32 non-chat table the stale-entry filter reads. Injected so compose
+   * needs no catalog install (issue #41): the default consults the installed
+   * access leniently and answers `{}` when none is installed.
+   */
+  nonChatModelIds?: Readonly<Record<string, string>>;
 }
 
 const DEFAULT_SERVED_SET_DEPS: ServedSetDeps = {
@@ -390,13 +399,15 @@ export function createServedSetComposer(
   // (kokoro, whisper, rerank, …) as CHAT entries. The #19 overlay corrects
   // capabilities but cannot drop ids, so those entries surfaced as chat models
   // and a catalog refresh did not clear them. Drop them on the read paths,
-  // keyed on the runtime source of truth (NON_CHAT_MODEL_IDS()), but ONLY for
-  // chat-type entries: an installed image model is a legitimate baseline
-  // IMAGE model (type: "image") and must survive. Healthy paths are already
-  // clean (baselineModels and mergeLiveWithGenerated exclude non-chat ids),
-  // so this filter is a no-op outside the stale-restore scenario.
+  // keyed on the composer's own injected table (issue #41: no catalog access
+  // call in the compose path), but ONLY for chat-type entries: an installed
+  // image model is a legitimate baseline IMAGE model (type: "image") and must
+  // survive. Healthy paths are already clean (baselineModels and
+  // mergeLiveWithGenerated exclude non-chat ids), so this filter is a no-op
+  // outside the stale-restore scenario.
+  const nonChatModelIds = deps.nonChatModelIds ?? installedNonChatModelIds();
   const isStoredNonChatChatEntry = (model: ServedModel): boolean =>
-    model.type !== "image" && NON_CHAT_MODEL_IDS()[model.id] !== undefined;
+    model.type !== "image" && nonChatModelIds[model.id] !== undefined;
 
   return <T extends ServedModel>(base: readonly T[]): T[] => {
     const attributionEnabled = deps.attributionEnabled();

@@ -51,3 +51,17 @@ export function catalogRegistry(): CatalogAccess {
 export function generatedModels(): readonly GeneratedModelEntry[] {
   return catalogRegistry().generatedModels;
 }
+
+/**
+ * The non-chat table when a provider installed one, `{}` when none is
+ * installed. The lenient twin of `NON_CHAT_MODEL_IDS()`: a read path that must
+ * work without a catalog (the served-set composer) consults it instead of the
+ * loud accessor, so compose never throws for a missing install and acts on the
+ * table it was given.
+ */
+export function installedNonChatModelIds(): Readonly<Record<string, string>> {
+  const fromAccess = ACCESS?.nonChatModelIds;
+  if (typeof fromAccess === "function") return fromAccess();
+  if (fromAccess && typeof fromAccess === "object") return fromAccess;
+  return {};
+}

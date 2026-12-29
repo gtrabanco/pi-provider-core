@@ -49,7 +49,7 @@
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { getAgentDir } from "./host-lazy.ts";
+import { resolveAgentDirSync } from "./host-lazy.ts";
 import type { AssistantMessage, ProviderStreams } from "@earendil-works/pi-ai";
 import type { ResponseRaySink } from "./response-rays.ts";
 import { isObject } from "./value-utils.ts";
@@ -96,15 +96,19 @@ export interface CacheAnomalySink {
   record(record: CacheAnomalyRecord): void;
 }
 
-/** The anomaly file path for the current pi agent dir. */
-export async function defaultCacheAnomalyPath(): Promise<string> {
-  return join(await getAgentDir(), cacheAnomalyFile());
+/**
+ * The anomaly file path for the current pi agent dir (sync since issue #41:
+ * `record()` must leave its row on disk before returning).
+ */
+export function defaultCacheAnomalyPath(): string {
+  return join(resolveAgentDirSync(), cacheAnomalyFile());
 }
 
 /**
  * File sink: append one JSON line per anomaly, creating the agent dir if
  * needed. Never throws — the first failure warns once, then stays quiet so a
- * broken disk cannot spam the console or break a turn.
+ * broken disk cannot spam the console or break a turn. Synchronous: the row is
+ * on disk when `record()` returns (issue #77 contract).
  */
 export function createCacheAnomalyFileSink(
   filePath?: string,
@@ -124,22 +128,15 @@ export function createCacheAnomalyFileSink(
   };
   return {
     record(record) {
-      if (filePath !== undefined) {
-        append(record, filePath);
-        return;
+      try {
+        append(record, filePath ?? defaultCacheAnomalyPath());
+      } catch (error) {
+        if (warned) return;
+        warned = true;
+        console.warn(
+          `[${activeProfile().logTag}] could not persist cache-anomaly evidence (${error instanceof Error ? error.message : String(error)}); streams continue.`,
+        );
       }
-      // The agent dir is resolved lazily (#14); the append is best-effort and
-      // asynchronous only for the default path.
-      void defaultCacheAnomalyPath().then(
-        (target) => append(record, target),
-        (error: unknown) => {
-          if (warned) return;
-          warned = true;
-          console.warn(
-            `[${activeProfile().logTag}] could not persist cache-anomaly evidence (${error instanceof Error ? error.message : String(error)}); streams continue.`,
-          );
-        },
-      );
     },
   };
 }
