@@ -666,9 +666,9 @@ Media-surface gate: the media MCP env var plus the persisted toggle that gate th
 
 Strict OpenAI Chat Completions schema conformance for OpenAI-compatible providers: rewrites the outgoing payload so it always matches the gateway's published schema, whatever pi-ai version or history constructed it. Copy-on-change keeps clean payloads byte-identical.
 
-| Export                        | Kind     | Description                                                                                                                           |
-| ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `sanitizeOpenAICompatPayload` | function | Rewrite a chat payload (or responses reasoning items) to the strict schema. `sanitizeOpenAICompatPayload(payload, options?): unknown` |
+| Export                        | Kind     | Description                                                                                                                                                                                                                                                                                 |
+| ----------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sanitizeOpenAICompatPayload` | function | Rewrite a chat payload (or responses reasoning items) to the strict schema. `sanitizeOpenAICompatPayload(payload, options?): unknown` **Changed in: pending** — `dedicated: true` composes the dedicated deletions after a strict patch and drops `tools` + `tool_choice` itself (D-138-01) |
 
 ### `src/core/definition.ts`
 
