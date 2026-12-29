@@ -1938,3 +1938,10 @@ page contract (Chromium)` step running pi-roam's register over
 - **Files:** 9 files
 - **Summary:** Close-of-day marker for the unit-40 conductor session (the full narrative entries above — aec15a7c and eabe6948a — carry the unit story, decisions and next steps; this entry only completes the session-close append box). Capture ends with the relay packet Complete, PR #44 open with the receipt current.
 - **Next:** Merge PR #44 (closes #40); then ROADMAP row 40 → done · #44.
+
+## 2026-12-29T16:19:30Z — fix/40-midconvo-guard-result — narrative
+- **Commits:** 15 (`158d2c57…72e53094`)
+- **Files:** 10 files
+- **Summary:** Unit 40-midconvo-guard-result (forge issue #40) conductor session, fully closed: relay legs P1 (RED-first result() contract suite, 766cf9f52), P2 (regression settle, PATCH fragment, OB1–OB4 verified, 7d37af005/1c81b39e9) and leg 3 (fresh-context coherence review REVIEW-PASS at attempt 1, marks R1/G1, branch pushed, PR #44 opened with Closes #40, review-change:pass receipt emitted and verified current at the PR head) all complete; relay packet State: Complete, relay check PASS with no pending leg. Forge state verified: PR #44 OPEN awaiting the human merge.
+- **Decisions:** Owner chose relay legs over inline execute-phase (packet D1); fix shape = closure-scoped settle-once result() on lazyStream(), lazy-import/F1 contracts untouched; packet docs only ever written through edit/write (bash direct-write refusal honored); baton trimmed twice to fit the 1200-est handover budget instead of widening it; toolchain degradations recorded, never fabricated (canary stamp-invalid, memory probe degraded, handshake-gate receipt).
+- **Next:** Human merge of PR #44 (https://github.com/gtrabanco/pi-provider-core/pull/44, closes #40); after merge settle ROADMAP row 40 to done with the PR link; the stale-result-promise pin (SPEC ## Future cost) rides the next test/mid-convo-lazy-*.test.ts touch.
