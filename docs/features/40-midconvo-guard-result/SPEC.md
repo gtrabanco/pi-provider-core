@@ -231,13 +231,50 @@ One entry per step taken. Format exactly:
 - **P1-exec** — 2026-12-29 15:5 — P1 executed: RED-first `test/mid-convo-guard-result.test.ts` (3 fail at 755aae370: `stream.result is not a function`), then `result()` on the `lazyStream()` handle (`src/core/mid-convo-system.ts`, closure-scoped settle-once promise; F1 `ended` spin-guard untouched) → GREEN 3 pass; regression ring 6 pass → next P2
 - **P2-exec** — 2026-12-29 16:2 — P2 executed: regression ring green (3 suites, 6 pass / 0 fail), `bun run check` exit 0 (1139 pass / 0 fail, 76 files, coverage-gate PASS, typecheck 208 files clean), PATCH fragment `.changesets/2026-12-29-fix-68e24020.md` written and prettier'd, prettier-check clean on the unit's code files → (this commit) — next coherence-review leg + receipt boundary
 
+## Review
+
+- **R1** — 2026-12-29 · R · coherence review (attempt 1 of max 3) · fresh
+  context · HEAD `1c81b39e939e602ab21a92e701308f06bd5a9533` (branch
+  `fix/40-midconvo-guard-result`; merge-base vs `main` = `30eccdb1b`) ·
+  review-topology `standard` → mode `fused-inline` (the lane carried the
+  fuse; `review-verify` re-ran every validator below for real at the
+  reviewed head) · scope: the whole unit result against AC1–AC2 · axes
+  code, security, verify, perf · design/a11y/brand/seo skipped (library,
+  no UI surface) · checklist: (a) log/Progress entries ↔ the 8-commit
+  branch delta — every entry names work the diff contains, no substantive
+  change unrecorded (`git diff 30eccdb1b..HEAD --stat`: 9 files, +615/−0,
+  no untracked substantive change; `docs/issues/` foreign and unstaged);
+  (b) decisions ↔ plan ↔ ACs — the settle-once promise shape (relay log
+  leg 1) implements the frozen plan verbatim, `residual-classify --inventory`
+  n/a (one method on a hand-built handle, no exported-symbol change),
+  non-goals respected (repair loop, wrappers, eager factory untouched);
+  (c) Evidence rows re-run at this head — unit suite 9 pass / 0 fail (guard
+  3 + ring 6 across the 4 unit files), `bun run check` exit 0 (1139 pass /
+  0 fail, 76 files, coverage-gate PASS 85.97 % / 87.32 %, typecheck clean
+  208 files), `prettier --check` clean on the fragment + the two unit code
+  files, `release-changesets` 36 pass / 0 fail, `phase-lint` PASS (P1 6/6,
+  P2 6/6), `unit-doc validate` ok · (d) AC hash — section-hash
+  `88c899de722f86700ae20bee7f362a9ca286e0d297df4adaec5524525cb9c33f`,
+  unchanged from triage, byte-consistent with the `ac-hash:` frontmatter ·
+  negative scan: no `.skip`/`.only`/`.todo` in the new suite; F1
+  `ended` spin-guard and OB1–OB4 verified in place · rejection-path check:
+  an `error` push settles `result()` from the event payload before the
+  buffered wrap, matching pi-ai's factory semantics · findings: **0
+  blockers**, 0 corrections owed · Decision: **REVIEW-PASS** (attempt 1 of
+  max 3).
+- **G1** — 2026-12-29 · G · GATE-RAN | HEAD
+  `1c81b39e939e602ab21a92e701308f06bd5a9533` | `bun run check` | exit 0 —
+  1139 pass / 0 fail across 76 files; coverage-gate PASS (lines 85.97 % /
+  funcs 87.32 %); typecheck clean over 208 files. Declared gate run
+  directly at the reviewed head (handshake-gate degrade per unit 18
+  precedent — no fabricated gate receipt).
+
 ## Next
 
-Coherence-review leg (fresh context) + the receipt boundary: push the branch,
-open the PR with `Closes #40` and this unit doc as verification record, post the
-`/review-change` receipt at the PR head, record
-`Review: receipt current at <40-hex>[ · pr <url>]`, run
-`runner relay check 40-midconvo-guard-result` to PASS, then `State: Complete`.
+The close-out ladder is complete: REVIEW-PASS posted as the SHA-bound
+receipt at the PR head; PR open awaiting the human merge (the merge closes
+#40). After merge: settle the ROADMAP row 40 to `done · <PR>` if the merge
+commit does not.
 
 ## References
 
