@@ -317,7 +317,7 @@ One entry per step taken. Format exactly:
 ## Review
 
 - **Cycle 1** (attempt 1 of 3) @ 3830f6189d75470b78141dc21631f8dc3f8c6d20 — fresh-context coherence review per `review-topology@1` (tier standard → fused-inline finders: code, security, perf, api-ergonomics; isolated axis: verify). Axes skipped: design/a11y/brand/seo — library code, no UI or copy surface. Verdict **REVIEW-FAIL**: 2 confirmed fix-now findings (F1, F2 — both doc-contract WARNINGs) + 3 report-only notes; every acceptance receipt re-verified green (gate, suites, baseline, mutation probes, live probes — see the ledger `review-findings.md`). Folded same turn (fold commit + GATE-RAN in the ledger).
-- (cycle 2 pending — delta re-review over the fold corrections, attempt 2 of 3)
+- **Cycle 2** (attempt 2 of 3) @ 769efd2c6 — delta re-review over the fold diff (62+ / 52−, 10 files — no escalation): both folded rows verified gone at their cited locations (F1 row now carries `**Since: pending**`; exactly ONE fix-41 fragment remains, the four per-phase ones deleted), delta findings table clean, the three cycle-1 report-only notes confirmed addressed, the gate re-run for real at the head — exit 0, 1191 pass / 0 fail (80 files), coverage-gate PASS 86.70 % / 88.70 %, typecheck clean 212 files, `bench:check` byte-identical — and the unit doc integrity confirmed (## Acceptance criteria bytes identical vs the cycle-1 base; ## Evidence untouched). Verdict **REVIEW-PASS**. Non-blocking note: `bun run fmt --check` fails on 14 files at base and head alike — the repo's hand-padded docs norm, pre-existing, does-not-affect.
 
 ## Next
 
