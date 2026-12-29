@@ -1,0 +1,221 @@
+# 40 — midconvo-guard-result
+
+> One-line: what this unit doc is. Copy to docs/features/NN-<slug>/.
+
+```text
+doc-provenance@1
+written_by: agentic-workflow@5.1.0-canary.20261227.2
+schema: @gtrabanco/agentic-workflow-schema@5.1.0-canary.20261227.2
+format: unit-doc@1
+grammars: {"obligations":1,"unit-doc":1}
+created_by: {"tool":"pi-coding-agent","model":{"name":"GLM 5.3 Flash","version":"unlimited:z.ai/glm-5.3-flash"},"reasoning_effort":"medium"}
+```
+
+## Objective
+
+`lazyStream()` — the repair path's substitute stream in `src/core/mid-convo-system.ts`
+— gets a `result()` method, so every consumer that resolves a stream's terminal
+message (`withAdmissionLayer`, `withCacheAnomalyCapture`, `withHttpAttemptCapture`,
+`withContextOverflowClassification`, `withColdJumpRetry`, pi-ai's own
+`forwardStream`) works on the repair-candidate path. The buffered proxy stops
+crashing a whole turn with `TypeError: n.result is not a function` before any
+HTTP request leaves.
+
+## Why
+
+Forge issue #40 (owner, 2026-12-29, observed in production on 1.12.1): the
+mid-convo guard returns `lazyStream()` — a hand-built handle with `push`, `end`
+and `Symbol.asyncIterator` — on every repair-candidate stream. The outer defense
+chain resolves terminal messages with `stream.result()` unconditionally
+(`context-overflow-classifier.ts:372`, `reasoning-only-stream-guard.ts:553`,
+`cache-anomaly.ts:425`, `http-attempts.ts:651`, `cold-jump-retry.ts:126,131`),
+so the turn crashes at ~43 ms with `stopReason: "error"` and no HTTP attempt.
+pi-ai's official `forwardStream` guards with `hasResult(source)` before
+awaiting (`@earendil-works/pi-ai/dist/api/lazy.js:22-37`); the local helper
+copied the buffering but left the method out. The parity oracle
+(pi-nan-provider's identical guard) calls `createAssistantMessageEventStream()`
+directly and never failed — but the core's issue-#14 contract forbids resolving
+the host package eagerly, so the lazy proxy stays and must grow the missing
+method.
+
+## User outcome
+
+A turn hit by the opaque gateway 400 on a mid-conversation-system transcript
+either repairs transparently or surfaces the gateway's own error — never
+crashes the assistant turn with a minified `n.result is not a function` before
+the request leaves. `result()`-only consumers over the composed chain observe
+the same terminal message the iterator reports.
+
+## Acceptance criteria
+
+1. The stream returned by `withMidConvoSystemGuard(...).stream(...)` on a
+   repair-candidate context exposes `result()` as a function and awaiting it
+   resolves to the terminal assistant message the replayer produced.
+2. A `result()`-only consumer (no `for await`) over that stream observes the
+   repair path's terminal message — the `pi-nan-provider`-equivalent contract —
+   for both the repair-success path and the no-repair passthrough of a
+   terminal error.
+
+## Impact
+
+- Consumers: the whole defense chain downstream of the mid-convo guard —
+  classifiers and wrappers that call `stream.result()` unconditionally
+  (`rg '\.result\(\)' src/core`); pi-ai hosts consuming
+  `withMidConvoSystemGuard` directly; `provider-factory.ts:605,626` and
+  `defense-chain.ts:266` wire it into every served request.
+- Consumed: `createAssistantMessageEventStream` semantics
+  (`AssistantMessageEventStream.result()` resolves the terminal message pushed
+  via the final `done`/`error` event or `end(result)`), and the issue-#14
+  lazy-import contract (`test/mid-convo-lazy-import.test.ts` pins: pi-ai
+  absent ⇒ the iterator still ends with the gateway's error).
+- Stops being true: nothing — the fix is strictly additive (a method on a
+  hand-built handle); no comment, doc or validator names the old shape.
+- Ask-before-touch: none — no live surface on the other side (the family
+  oracle in pi-nan-provider is untouched; this repo owns its core copy).
+
+## Surfaces
+
+- src/core/mid-convo-system.ts
+
+## Integration surfaces
+
+| Surface or consumer | Wiring this unit delivers | Status |
+|---------------------|--------------------------|--------|
+| `composeDefenseChain` / `provider-factory` chain wrappers | the guard's return value satisfies the `AssistantMessageEventStream` shape those wrappers resolve (`result()` included) | `n/a` — those wrappers own their calls; this unit only fixes the guard's return to meet the shape the wrappers already require |
+
+## Non-functional requirements
+
+| Requirement | Applies to | Status |
+|-------------|-----------|--------|
+| security-by-default | `src/core/mid-convo-system.ts` | `n/a` — no payload, env or I/O change; the stale-`result`-promise hygiene note in `## Future cost` covers the one behavioral edge |
+| error states | the repair path | covered by AC1/AC2 — every terminal state (repair success, no-repair passthrough error) resolves `result()` instead of crashing |
+| performance | `src/core/mid-convo-system.ts` | covered — no allocation on the passthrough path; the fix is closure-scoped |
+| a11y, i18n-and-copy | this unit | `n/a` — library code, no UI or copy |
+
+## Retirements
+
+Strictly additive: nothing is removed. Surface inventory via the diff — one
+method object on `lazyStream()`'s handle, no exported symbol changes, so
+`residual-classify --inventory` has no added public surface to classify.
+
+## Non-goals
+
+- Not touching the repair logic itself (collapse, retry-once, sidecar receipts,
+  kill-switch, overflow stand-down) — issue #58's contract stays.
+- Not switching `lazyStream()` to the real `createAssistantMessageEventStream`
+  eagerly — that re-opens issue #14 (host-free server consumers).
+- Not adding `hasResult`-style conditionals in the sibling wrappers — the
+  wrappers' unconditional `result()` on a complete stream shape is upstream
+  behavior worth keeping; the guard's return is the defect.
+- No changes to any wrapper outside `mid-convo-system.ts`.
+
+## Risk tier
+
+- **Tier** — standard (`runner ceremony tier classify`: 2 executable paths —
+  `src/core/mid-convo-system.ts`, `test/mid-convo-guard-result.test.ts`;
+  task_size understood/contained/resumable; signals empty) · **Task Size** — understood + contained risk + resumable-from-diff
+- **Named high-risk item** — none — not a high-tier unit
+
+## Future
+
+none
+
+## Future cost
+
+| Rule | Binds |
+|------|-------|
+| Any edit inside `lazyStream()` must keep both the iterator spin-guard on `ended` (F1) and a resolvable `result()` (this unit) — the pair is the handle's completeness contract | future sessions touching `src/core/mid-convo-system.ts` |
+| The stale-`result`-promise hygiene: `result()` resolves even when a consumer iterates before the lazy module loads or the pi-ai import never resolves — pin it with tests when the failure-path suite is next touched | future sessions touching `test/mid-convo-lazy-*.test.ts` |
+
+## Applicable tests
+
+- `test/mid-convo-guard-result.test.ts` (new, RED-first — the two ACs)
+- `test/mid-convo-lazy-success.test.ts` (regression — repair path still forwards)
+- `test/mid-convo-lazy-import.test.ts` (regression — F1 contract unchanged)
+- `test/defense-chain.test.ts` (regression — chain order/behavior unchanged)
+
+## Known pre-existing issues
+
+- pi installed crate 5.1.0-canary.20261227.2 stamps `doc-provenance@1` with a
+  canary version its own strict-semver reader refuses (`stamp-invalid`,
+  `malformed-version` on `written_by`/`schema`) — workflow-tooling defect, not
+  this repo's code. does-not-affect this unit's deliverable.
+- Engram probe verdict `degraded` (session-ambiguity findings) at unit open —
+  mirror pending; recorded in Evidence. does-not-affect.
+
+## Tasks
+
+- P1 — Add `result()` to the `lazyStream()` handle in `src/core/mid-convo-system.ts` so the repair-candidate stream satisfies the full pi-ai stream contract (validator: `bun test test/mid-convo-guard-result.test.ts` exits 0 with `2 pass`)
+  (Implements: S1, S2)
+  - Relevant files: src/core/mid-convo-system.ts, test/mid-convo-guard-result.test.ts
+- P2 — Run the regression ring around the guard and the composed chain to prove no behavior moved (validator: `bun test test/mid-convo-lazy-success.test.ts test/mid-convo-lazy-import.test.ts test/defense-chain.test.ts` exits 0)
+  (Implements: S1, S2)
+  - Relevant files: src/core/mid-convo-system.ts
+
+### Planning evidence
+
+| id | claim | authority | receipt |
+|---|---|---|---|
+| PE1 | The repair path's return value lacked `result()` (issue repro on shipped 1.12.1 dist; same shape on this tree) | src/core/mid-convo-system.ts:234 — `lazyStream()` builds push/end/iterator only | read this turn |
+| PE2 | Sibling guards call `stream.result()` unconditionally | context-overflow-classifier.ts:372, reasoning-only-stream-guard.ts:553, cache-anomaly.ts:425, http-attempts.ts:651, cold-jump-retry.ts:126,131 | rg this turn |
+| PE3 | pi-ai's own lazy forward guards with `hasResult(source)` before awaiting | node_modules/@earendil-works/pi-ai/dist/api/lazy.js:22 | read this turn |
+| PE4 | The family oracle resolves the factory stream directly and never failed | /pi-nan-provider/src/mid-convo-system.ts:248 | read this turn |
+
+### Obligations
+
+| obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
+|---|---|---|---|---|---|---|---|---|
+| OB1 | AC1 (issue #40 expected behaviour) | the repair-candidate stream exposes a callable result() resolving to the terminal assistant message | P1 | P1 | implement leg | bun test test/mid-convo-guard-result.test.ts exits 0 | Evidence row AC1 | planned |
+| OB2 | AC2 (pi-nan-provider parity contract) | a result()-only consumer observes the repair-success terminal message and the no-repair passthrough error without iterating | P1 | P1 | implement leg | bun test test/mid-convo-guard-result.test.ts exits 0 | Evidence row AC2 | planned |
+| OB3 | issue #14 F1 contract (test/mid-convo-lazy-import.test.ts) | host-free failure path unchanged: the iterator still ends with the gateway error when pi-ai cannot resolve | P2 | P2 | implement leg | bun test test/mid-convo-lazy-import.test.ts exits 0 | Evidence row — regression | planned |
+| OB4 | chain behavior contract (test/defense-chain.test.ts) | composed chain order and guards unchanged | P2 | P2 | implement leg | bun test test/defense-chain.test.ts exits 0 | Evidence row — regression | planned |
+
+## Triaged steps
+
+```text
+TRIAGE — 40-midconvo-guard-result (feature)
+Steps: research, design, plan, implement, tests, evidence, review, docs
+Tiers: research: cheap, design: strong, plan: cheap, implement: cheap, tests: strong, evidence: strong, review: strong, docs: cheap
+Skipped: release: small scope
+Budget: strong
+relay: bootstrap-needed — no packet at .agentic-workflow/relays/40-midconvo-guard-result
+relay-seam: ask (relay.seam; absent = relays) — the question stays open
+relay-next: ASK the owner: relay legs, or inline — the full relay-next line and leg duties live in the triage run recorded in the Progress log
+```
+
+Pasted from `runner unit-route --triage 40-midconvo-guard-result`
+(2026-12-29, after the unit doc was filled; the full relay-next line — packet
+path, leg count 3 = 2 phases + 1 coherence review, and the coherence-review
+leg's final duties — is honored verbatim at the hand-off, owner of the wording:
+`skills/unit-lane/references/RELAY.md` §Bootstrap). The block is authoritative;
+the lane executes only what it lists.
+
+## Evidence
+
+One row per acceptance criterion: what was run, exit status/digest, observed output (≤2 lines), verified-by.
+
+> Evidence is verified, not claimed — a reviewer re-runs it.
+
+| AC | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
+|---|---|---|---|---|
+
+## Progress log
+
+One entry per step taken. Format exactly:
+`YYYY-MM-DD HH:MM — <what was done> → <commit sha or evidence> — next: <what is next>`
+
+- 2026-12-29 05:20 — unit opened, pre-spec pass, triage recorded → (this commit) — next: research+design+plan fused pass, then P1
+
+## Next
+
+Research/design/plan fused pass (the triage's judgment steps), then the relay
+question (legs or inline) before `/execute-phase`.
+
+## References
+
+- Forge issue #40 (gtrabanco/pi-provider-core/issues/40) — the defect, repro
+  and fix options (`Closes #40` on the PR).
+- Pre-spec: docs/pre-spec/2026-12-29-40-midconvo-guard-result.md (`questions: none`).
+- Parity oracle: pi-nan-provider src/mid-convo-system.ts (real factory stream).
+- pi-ai lazy contract: node_modules/@earendil-works/pi-ai/dist/api/lazy.js:22-37.
+- Memory: topic `pi-provider-core-issue-40-missing-result` (obs 3504, diagnosis session).
