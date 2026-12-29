@@ -203,6 +203,9 @@ One row per acceptance criterion: what was run, exit status/digest, observed out
 
 | AC | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
 | R1 | rg -n 'result' node_modules/@earendil-works/pi-ai/dist/api/lazy.js + src reads | exit 0 | repo-answered — lazy.js:22-37 hasResult guard; core lazyStream() lacks result() (mid-convo-system.ts:234-281) | glm-5.3-flash (design/research pass) |
+| R-AC1 | RED at 755aae370 (pre-fix) then GREEN after the fix: `bun test test/mid-convo-guard-result.test.ts` | RED exit 1 · GREEN exit 0 | RED: `TypeError: stream.result is not a function` (3 fail) → GREEN: 3 pass / 0 fail — `typeof result !== "function"` → `"function"`, resolves to the repaired terminal message | leg 1 (P1) |
+| R-AC2 | `bun test test/mid-convo-guard-result.test.ts` | exit 0 | 3 pass / 0 fail — AC2a result()-only consumer observes the repair-success terminal message; AC2b result()-only consumer observes the no-repair passthrough error | leg 1 (P1) |
+| R-REG | `bun test test/mid-convo-lazy-success.test.ts test/mid-convo-lazy-import.test.ts test/defense-chain.test.ts` | exit 0 | 6 pass / 0 fail — F1 host-free failure path and composed chain unchanged | leg 1 (P1) |
 |---|---|---|---|---|
 
 ## Progress log
@@ -223,11 +226,13 @@ One entry per step taken. Format exactly:
 - **E8** — 2026-12-29, `runner unit-doc 40-midconvo-guard-result section-hash "Acceptance criteria"` · 88c899de722f…33f · frozen into frontmatter ac-hash
 - 2026-12-29 05:20 — unit opened, pre-spec pass, triage recorded → 158d2c57b — next: fused design+plan output, then P1
 - **P1** — 2026-12-29 05:3 — fused research+design+plan pass done: sources.md INV-001..011 + CLAIM-001..004 journal, decisions.md questions: none, R1 evidence row, AC hash frozen → (this commit) — next: relay/inline hand-off question, then /execute-phase P1
+- **P1-exec** — 2026-12-29 15:5 — P1 executed: RED-first `test/mid-convo-guard-result.test.ts` (3 fail at 755aae370: `stream.result is not a function`), then `result()` on the `lazyStream()` handle (`src/core/mid-convo-system.ts`, closure-scoped settle-once promise; F1 `ended` spin-guard untouched) → GREEN 3 pass; regression ring 6 pass → next P2
 
 ## Next
 
-Research/design/plan fused pass (the triage's judgment steps), then the relay
-question (legs or inline) before `/execute-phase`.
+P2 — regression ring (the three suites above), `bun run check` exit 0, the PATCH
+changeset fragment, fmt on the unit's files; then the coherence-review leg's
+receipt boundary.
 
 ## References
 

@@ -230,19 +230,45 @@ function loadPiAi(): Promise<typeof import("@earendil-works/pi-ai")> {
  * the iterator's spin condition below checks `ended`, so the consumer is
  * released with that error instead of spinning microtasks forever, and the
  * rejection is swallowed here only to keep it unhandled-free.
+ *
+ * `result()` settles from the terminal `done`/`error` event or an explicit
+ * `end(result)` — the consumer contract every wrapper downstream already
+ * resolves (issue #40). The promise is armed at construction, so a
+ * `result()`-only consumer reads the same terminal message the iterator
+ * reports, including on the host-free failure path.
  */
 function lazyStream(): AssistantMessageEventStream {
   let real: AssistantMessageEventStream | undefined;
   const pending: AssistantMessageEvent[] = [];
   let ended = false;
+  let resolveResult!: (message: AssistantMessage) => void;
+  const resultPromise = new Promise<AssistantMessage>((resolve) => {
+    resolveResult = resolve;
+  });
+  // Settle once, from whichever source lands first: a buffered terminal
+  // event on the host-free path, or the real stream's own final result.
+  // `result` is read at call time (never captured) so a consumer that asks
+  // before the real stream lands still receives the resolved promise.
+  let resultSettled = false;
+  const settleResult = (message: AssistantMessage | undefined) => {
+    if (resultSettled || message === undefined) return;
+    resultSettled = true;
+    resolveResult(message);
+  };
   const proxy: AssistantMessageEventStream = {
     push(event: AssistantMessageEvent) {
+      if (event.type === "done") settleResult(event.message);
+      else if (event.type === "error") settleResult(event.error);
       if (real) real.push(event);
       else pending.push(event);
     },
     end(result?: AssistantMessage) {
       ended = true;
+      settleResult(result);
       real?.end(result);
+    },
+    result(): Promise<AssistantMessage> {
+      return resultPromise;
     },
     [Symbol.asyncIterator]: async function* () {
       // `ended` is producer-written after its final push, so exiting the spin
@@ -260,6 +286,9 @@ function lazyStream(): AssistantMessageEventStream {
       real = createAssistantMessageEventStream();
       for (const event of pending.splice(0)) real.push(event);
       if (ended) real.end();
+      // The real stream owns the terminal result once it exists; the local
+      // promise only matters when it never lands (host-free failure path).
+      void real.result().then(settleResult, () => {});
     })
     .catch(() => {
       // pi-ai absent: the rejection is surfaced in-band by the repair loop
