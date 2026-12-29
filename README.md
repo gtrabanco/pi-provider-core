@@ -353,10 +353,12 @@ then the generic core knob — through `resolveEnv` / `resolveEnvPrefix` /
 | mid-convo kill switch | `NAN_MIDCONVO_SYSTEM`                                                | `PI_CORE_MIDCONVO_SYSTEM` |
 | attribution opt-out   | `NAN_NO_ATTRIBUTION`                                                 | `PI_CORE_NO_ATTRIBUTION`  |
 
-A family that today has only `NAN_*` names gains the `PI_CORE_*` alias for
-free, and tests pin both. An operator who always used `NAN_BASE_URL` keeps
-working; a generic deployment sets one `PI_CORE_BASE_URL` for whichever
-provider is active.
+A family resolves historical name → profile aliases → documented bare-suffix
+alias (the name the core read before the family existed, e.g. `NO_ATTRIBUTION`)
+→ the generic core knob. A family that today has only `NAN_*` names gains the
+`PI_CORE_*` alias for free, and tests pin both. An operator who always used
+`NAN_BASE_URL` keeps working; a generic deployment sets one `PI_CORE_BASE_URL`
+for whichever provider is active.
 
 ## Sidecars and agent-dir files
 
@@ -609,14 +611,16 @@ Mid-conversation system messages: a read-time env kill-switch for the catalog co
 
 Provider attribution: an `X-Pi-Provider` identity header carrying this package and its exact version on every outgoing request. The header is additive and best-effort (missing version omits it), behind a privacy gate re-evaluated on every read.
 
+The value is `<identity>@<version>` where identity is the profile's package name without the leading npm scope `@` (`gtrabanco/pi-nan-provider@<version>`).
+
 | Export                               | Kind     | Description                                                                                                                                 |
 | ------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PROVIDER_ATTRIBUTION_HEADER`        | const    | Header added to every model registered by this package's providers (`X-Pi-Provider`).                                                       |
 | `PROVIDER_ATTRIBUTION_OPTOUT_SUFFIX` | const    | Env suffix that turns the attribution header off on truthy values (`NO_ATTRIBUTION`).                                                       |
 | `configureProviderAttribution`       | function | Install the enablement gate, evaluated fresh on every read. `configureProviderAttribution(isEnabled: () => boolean): void`                  |
 | `providerAttributionEnabled`         | function | Current enablement; a throwing gate falls back to enabled (pi's shipped default). `providerAttributionEnabled(): boolean`                   |
-| `providerAttributionHeaderValue`     | function | `package@version` header value, or undefined when package.json is unreadable. `providerAttributionHeaderValue(): string \| undefined`       |
-| `providerAttributionOptedOut`        | function | Whether the environment opts out via `<PREFIX>_NO_ATTRIBUTION`. `providerAttributionOptedOut(env?): boolean`                                |
+| `providerAttributionHeaderValue`     | function | `<identity>@<version>`, no `@`; undefined if unreadable. `providerAttributionHeaderValue(): string \| undefined` **Changed in: pending**    |
+| `providerAttributionOptedOut`        | function | Opt-out: family `<PREFIX>_NO_ATTRIBUTION` → aliases → `PI_CORE_`. `providerAttributionOptedOut(env?): boolean` **Changed in: pending**      |
 | `resolveProviderAttributionEnabled`  | function | Host gate: package opt-out first, then legacy `enableInstallTelemetry: false`. `resolveProviderAttributionEnabled(settings, env?): boolean` |
 | `stripProviderAttribution`           | function | Remove the baked header on read paths so a gate flip applies without a catalog rebuild. `stripProviderAttribution<T>(model: T): T`          |
 | `withProviderAttribution`            | function | Attach the attribution header to a model's `headers`, preserving existing ones; no-op when off. `withProviderAttribution<T>(model: T): T`   |

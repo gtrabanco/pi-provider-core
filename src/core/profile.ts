@@ -143,7 +143,8 @@ function firstEnv(names: readonly string[]): string | undefined {
 
 /**
  * Resolve one env family: `<envPrefix>_<SUFFIX>` (historical, wins) →
- * `envAliases[SUFFIX]` → `<CORE_ENV_PREFIX>_<SUFFIX>` (generic core knob).
+ * `envAliases[SUFFIX]` → documented bare-suffix aliases (see
+ * `LEGACY_SUFFIX_ALIASES`) → `<CORE_ENV_PREFIX>_<SUFFIX>` (generic core knob).
  *
  * `resolveEnv("BASE_URL")` on the nan profile answers `NAN_BASE_URL`, then
  * `PI_CORE_BASE_URL`. For prefix families (the classifier's per-model
@@ -153,6 +154,17 @@ export function resolveEnv(suffix: string): string | undefined {
   const profile = activeProfile();
   return firstEnv(familyNames(profile, suffix));
 }
+
+/**
+ * Documented core aliases spelled as a bare suffix: the name the core read
+ * before the family existed. They sit between a profile's own aliases and the
+ * generic `PI_CORE_*` knob, so an operator who set the bare name keeps the
+ * switch and a provider's prefix still wins. One entry per family, never a
+ * provider literal.
+ */
+const LEGACY_SUFFIX_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  NO_ATTRIBUTION: ["NO_ATTRIBUTION"],
+};
 
 /**
  * Candidate-name cache: the profile is frozen at activation and new env-var
@@ -175,6 +187,7 @@ function familyNames(profile: CoreProfile, suffix: string): readonly string[] {
   const built = [
     `${profile.envPrefix}_${suffix}`,
     ...(profile.envAliases?.[suffix] ?? []),
+    ...(LEGACY_SUFFIX_ALIASES[suffix] ?? []),
     `${CORE_ENV_PREFIX}_${suffix}`,
   ];
   perProfile.set(suffix, built);
