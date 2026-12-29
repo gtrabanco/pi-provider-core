@@ -21,7 +21,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getAgentDir } from "./host-lazy.ts";
+import { resolveAgentDirSync } from "./host-lazy.ts";
 import { createBoundedJsonlSink } from "./jsonl-sink.ts";
 
 /** Default file name inside pi's agent dir. */
@@ -53,9 +53,12 @@ export interface ResponseRaySink {
   record(record: ResponseRayRecord): void;
 }
 
-/** The response-ray file path for the current pi agent dir. */
-export async function defaultResponseRayPath(): Promise<string> {
-  return join(await getAgentDir(), responseRaysFile());
+/**
+ * The response-ray file path for the current pi agent dir (sync since issue
+ * #41: `record()` must leave its row on disk before returning).
+ */
+export function defaultResponseRayPath(): string {
+  return join(resolveAgentDirSync(), responseRaysFile());
 }
 
 /**
@@ -69,7 +72,7 @@ export function createResponseRayFileSink(
   options: { maxLines?: number } = {},
 ): ResponseRaySink {
   return createBoundedJsonlSink({
-    resolvePath: async () => filePath ?? defaultResponseRayPath(),
+    resolvePath: () => filePath ?? defaultResponseRayPath(),
     maxLines: options.maxLines ?? RESPONSE_RAYS_MAX_LINES,
     warn: (error) =>
       console.warn(
@@ -88,7 +91,7 @@ export async function readResponseRays(
 ): Promise<Map<string, string>> {
   const rays = new Map<string, string>();
   try {
-    const path = filePath ?? (await defaultResponseRayPath());
+    const path = filePath ?? defaultResponseRayPath();
     if (!existsSync(path)) return rays;
     for (const line of readFileSync(path, "utf8").split("\n")) {
       if (line.trim().length === 0) continue;

@@ -25,7 +25,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getAgentDir } from "./host-lazy.ts";
+import { resolveAgentDirSync } from "./host-lazy.ts";
 import type { ProviderStreams } from "@earendil-works/pi-ai";
 import { envFamilyName } from "./base-url.ts";
 import { createBoundedJsonlSink } from "./jsonl-sink.ts";
@@ -494,8 +494,8 @@ export interface AdmissionSink {
   record(entry: AdmissionShadowRecord): void;
 }
 
-export async function defaultAdmissionShadowPath(): Promise<string> {
-  return join(await getAgentDir(), admissionShadowFile());
+export function defaultAdmissionShadowPath(): string {
+  return join(resolveAgentDirSync(), admissionShadowFile());
 }
 
 /** Bounded best-effort shadow sidecar (reuses the issue #77 writer). */
@@ -504,7 +504,7 @@ export function createAdmissionShadowFileSink(
   options: { maxLines?: number } = {},
 ): AdmissionSink {
   return createBoundedJsonlSink({
-    resolvePath: async () => filePath ?? defaultAdmissionShadowPath(),
+    resolvePath: () => filePath ?? defaultAdmissionShadowPath(),
     maxLines: options.maxLines ?? ADMISSION_SHADOW_MAX_LINES,
     warn: (error) =>
       console.warn(
@@ -519,7 +519,7 @@ export async function readAdmissionShadow(
 ): Promise<AdmissionShadowRecord[]> {
   const rows: AdmissionShadowRecord[] = [];
   try {
-    const path = filePath ?? (await defaultAdmissionShadowPath());
+    const path = filePath ?? defaultAdmissionShadowPath();
     if (!existsSync(path)) return rows;
     for (const line of readFileSync(path, "utf8").split("\n")) {
       if (line.trim().length === 0) continue;

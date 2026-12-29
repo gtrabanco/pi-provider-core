@@ -28,7 +28,7 @@ import { join } from "node:path";
 import { getAgentDir } from "./host-lazy.ts";
 
 import { envFamilyName } from "./base-url.ts";
-import { activeProfile } from "./profile.ts";
+import { activeProfile, settingsKeyCandidates } from "./profile.ts";
 
 /** Persisted-toggle state file inside pi's agent dir (from the active profile). */
 export function stateFile(): string {
@@ -55,6 +55,13 @@ export interface ProviderState {
   gpuTools?: boolean;
   /** Persisted block of direct `<bin> gpu` shell invocations (issue #120). */
   gpuShellBlocked?: boolean;
+  /**
+   * The profile's historical key for the same setting (issue #41, deviation
+   * 5): `<settingsFile-stem>GpuShellBlocked` (`nanGpuShellBlocked` on the nan
+   * profile). Persisted under that identity; a file written by the vendor's
+   * raw key is read here too.
+   */
+  nanGpuShellBlocked?: boolean;
 }
 
 export type BridgeKey = keyof ProviderState;
@@ -275,13 +282,23 @@ export async function writeAdmissionModeSetting(value: string): Promise<void> {
   await writeState({ admissionMode: value });
 }
 
-/** Persisted GPU shell-block setting; `undefined` means not persisted (default allow). */
+/**
+ * Persisted GPU shell-block setting; `undefined` means not persisted (default
+ * allow). Reads the profile's declared key first (the historical identity the
+ * vendor wrote by raw key), then the bare core name, so a file written by
+ * either side is honoured (issue #41, deviation 5).
+ */
 export async function readGpuShellBlocked(): Promise<boolean | undefined> {
-  const value = (await readState()).gpuShellBlocked;
-  return typeof value === "boolean" ? value : undefined;
+  const state = (await readState()) as Record<string, unknown>;
+  for (const key of settingsKeyCandidates("gpuShellBlocked")) {
+    const value = state[key];
+    if (typeof value === "boolean") return value;
+  }
+  return undefined;
 }
 
-/** Persist the GPU shell-block setting (issue #120). */
+/** Persist the GPU shell-block setting under the profile's declared key (issue #41). */
 export async function writeGpuShellBlocked(blocked: boolean): Promise<void> {
-  await writeState({ gpuShellBlocked: blocked });
+  const key = settingsKeyCandidates("gpuShellBlocked")[0]!;
+  await writeState({ [key]: blocked } as Partial<ProviderState>);
 }

@@ -11,7 +11,19 @@
  * One owner for the loader: every module that reads `getAgentDir()` or a
  * pi-coding-agent/pi-ai version asks here instead of importing the host value
  * statically.
+ *
+ * Evidence sinks need the agent dir synchronously (issue #41, deviation 4):
+ * `record()` must leave its row on disk before returning (#77). The sync
+ * resolver below derives the same two answers pi's own `getAgentDir()` gives —
+ * `PI_CODING_AGENT_DIR` (tilde-expanded) or `~/.pi/agent` — because the host
+ * peer is ESM-only and cannot be required at runtime. Nothing is cached at
+ * module scope: the env is read per call, so `--agent-dir` (which pi applies
+ * after every module has loaded) is honoured, and a failed derivation falls
+ * back to the async host import.
  */
+
+import { homedir } from "node:os";
+import { join } from "node:path";
 
 /** The pi coding-agent surface this package reads lazily. */
 export interface PiCodingAgentHost {
@@ -22,6 +34,64 @@ export interface PiCodingAgentHost {
 
 async function importHost<T>(specifier: string): Promise<T> {
   return (await import(specifier)) as T;
+}
+
+/** The env var pi reads for `--agent-dir` (dist/config.js `ENV_AGENT_DIR`). */
+const AGENT_DIR_ENV = "PI_CODING_AGENT_DIR";
+
+/** pi's config dir name under the home dir (dist/config.js `CONFIG_DIR_NAME`). */
+const HOME_CONFIG_DIR = ".pi";
+
+/** What the sync derivation last answered and the env it answered for. */
+let lastAgentDir: { env: string | undefined; dir: string } | undefined;
+
+/**
+ * A pre-seed hook for a caller that already resolved the agent dir (the async
+ * host import, a test, a consumer with its own agent dir). The seed answers
+ * the next sync reads until the env moves; `clearAgentDirCache()` forgets it.
+ */
+export function cacheAgentDir(dir: string): void {
+  lastAgentDir = { env: process.env[AGENT_DIR_ENV], dir };
+}
+
+/**
+ * Forget the sync derivation's memory. The env is read per call, so this only
+ * drops the pre-seed and the last answer; tests and the async backstop use it
+ * when the host moved the dir without touching the env.
+ */
+export function clearAgentDirCache(): void {
+  lastAgentDir = undefined;
+}
+
+/** `~` and `~/…` expanded against the home dir (pi's `normalizePath`). */
+function expandTilde(path: string): string {
+  if (path === "~") return homedir();
+  if (
+    path.startsWith("~/") ||
+    (process.platform === "win32" && path.startsWith("~\\"))
+  )
+    return join(homedir(), path.slice(2));
+  return path;
+}
+
+/**
+ * Resolve pi's agent config directory synchronously (issue #41, deviation 4).
+ *
+ * Mirrors pi's own `getAgentDir()`: `PI_CODING_AGENT_DIR` (tilde-expanded)
+ * when set, else `~/.pi/agent`. The env is read per call — never cached at
+ * module scope — so `--agent-dir` applied after module load is honoured. A
+ * pre-seed from `cacheAgentDir()` answers until the env moves.
+ */
+export function resolveAgentDirSync(): string {
+  const env = process.env[AGENT_DIR_ENV];
+  if (lastAgentDir !== undefined && lastAgentDir.env === env)
+    return lastAgentDir.dir;
+  const dir =
+    env !== undefined && env.length > 0
+      ? expandTilde(env)
+      : join(homedir(), HOME_CONFIG_DIR, "agent");
+  lastAgentDir = { env, dir };
+  return dir;
 }
 
 /**

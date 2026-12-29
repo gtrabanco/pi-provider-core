@@ -240,3 +240,26 @@ export function resolveEnvFlag(suffix: string, fallback: boolean): boolean {
 export function sidecarFile(name: string): string {
   return `${activeProfile().sidecarPrefix}-${name}.jsonl`;
 }
+
+/**
+ * The persisted settings key for a logical core setting.
+ *
+ * A profile that keeps a pre-sweep settings file declares that identity: the
+ * historical key is `<settingsFile stem minus "-provider">GpuShellBlocked`
+ * (`nan-provider.json` → `nanGpuShellBlocked`, issue #41 deviation 5), so a user
+ * who blocked the GPU shell before the core adoption stays blocked. A profile
+ * without that historical settings file (the generic core profile) keeps the
+ * bare `gpuShellBlocked` name.
+ */
+export function settingsKey(name: "gpuShellBlocked"): string {
+  const stem = activeProfile().settingsFile.replace(/\.json$/i, "");
+  const declared = /^([a-z0-9][a-z0-9_-]*)-provider$/i.exec(stem);
+  if (declared === null) return name;
+  return `${declared[1]!.replace(/[^a-z0-9]+/gi, "_")}GpuShellBlocked`;
+}
+
+/** Every key a persisted setting is read from: the declared identity, then the core name. */
+export function settingsKeyCandidates(name: "gpuShellBlocked"): string[] {
+  const declared = settingsKey(name);
+  return declared === name ? [name] : [declared, name];
+}
