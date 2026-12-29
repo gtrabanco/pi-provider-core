@@ -1,0 +1,319 @@
+# 41 — nan-contract-deviations
+
+> Eight measured contract deviations the NaN vendor layer repairs (issue #41 — sanitizer dedicated pass, attribution seam, sync sidecars, served-set composer): the core re-adopts the published contracts so the vendor repairs can delete themselves.
+
+type: fix
+scope: small
+ac-hash: 7f1081437c2bd3059e624e1a71f2f16755bf6eac17dd6aef92506403727b3a36
+
+```text
+doc-provenance@1
+written_by: agentic-workflow@5.1.0-canary.20261227.2
+schema: @gtrabanco/agentic-workflow-schema@5.1.0-canary.20261227.2
+format: unit-doc@1
+grammars: {"obligations":1,"unit-doc":1}
+created_by: {"tool":"pi-coding-agent","model":{"name":"GLM 5.3 Flash","version":"unlimited:z.ai/glm-5.3-flash"},"reasoning_effort":"max"}
+```
+
+## Objective
+
+The eight #41 deviations land their published-contract behaviour in the core so
+`pi-nan-provider`'s vendor repair modules (`src/nan-sanitizer.ts`,
+`src/nan-attribution.ts`, `src/nan-sidecar.ts`, `src/served-set.ts`) become
+verbatim re-exports and delete themselves, per their own self-delete clauses
+(D-138-01/03/05):
+
+1. **Dedicated-pass composition** — `sanitizeOpenAICompatPayload({dedicated:true})`
+   runs its dedicated deletions even when a top-level strict patch fired, and
+   the dedicated pass itself drops function `tools` + `tool_choice` together
+   with reasoning controls / remote image URLs / incompatible `response_format`.
+2. **Attribution env family** — `providerAttributionOptedOut` resolves the full
+   profile family (`<PREFIX>_NO_ATTRIBUTION` → aliases → `PI_CORE_NO_ATTRIBUTION`),
+   not the bare suffix.
+3. **Attribution value** — `providerAttributionHeaderValue()` returns
+   `<identity>@<version>` where identity is the profile's package name with any
+   leading `@` scope glyph removed (`gtrabanco/pi-nan-provider@1.12.2`).
+4. **Sync evidence sinks** — `createHttpAttemptFileSink().record()`,
+   `createResponseRayFileSink().record()`, `createCacheAnomalyFileSink().record()`
+   and `createAdmissionShadowFileSink().record()` leave the row on disk when
+   they return (issue #77(row-on-disk) contract), via a sync agent-dir
+   resolver in `host-lazy.ts` that the shipped sinks use by default.
+5. **GPU block settings key** — the persisted GPU shell block key resolves
+   through the profile: historical `<sidecarPrefix-bySettingsFile>GpuShellBlocked`
+   identity for installed profiles, `gpuShellBlocked` otherwise — precisely: the
+   key is `<settingsFile-minus-`-provider.json`>GpuShellBlocked` when that
+   historical identity is declared, else `gpuShellBlocked` (the nan profile's
+   file `nan-provider.json` ⇒ `nanGpuShellBlocked`, matching the vendor's
+   written state and pi's own settings rows).
+6. **Composer purity** — `createServedSetComposer(overlayMap, deps?)` composes
+   without a catalog install (no `catalogRegistry()` call in the compose path);
+   the #65 C2 fast paths stay (healthy set → the provider's own array;
+   #32 non-chat drop and overlay rebuild remain exactly as the #65 suite pins).
+
+## Why
+
+Forge issue #41 (owned 2026-12-29, Spanish): eight measured deviations of the
+installed `pi-provider-core@1.12.1` from the contract the NaN vendor layer
+repairs; every reproducer re-measured on this tree this turn (probes in
+sources.md, eight of eight still live). The consumer's published contracts are
+not opinions: the vendor's repair modules carry self-delete clauses
+("deletes itself when the core ships the fix; both predicates then answer the
+same thing the vendor layer already returns" — D-138-01/03/05), so the core
+change is the consumer's own requested end state. Attribution (2–3) is a
+privacy contract (`NAN_NO_ATTRIBUTION` documented in the vendor README since
+before the core adoption), the sidecars (4) are the issue-#77 evidence contract
+(a debug report during a broken session must see the rows), the settings key
+(5) preserves a pre-sweep user's persisted block from silently re-enabling, and
+the composer (6–7) is a behavioural contract (pure compose, own-array identity)
+plus the registry coupling defect D-138-05 measured.
+
+## User outcome
+
+A provider built on this core (any profile) gets the shipped contracts back:
+the dedicated GPU route receives schema-conformant payloads on every request
+shape; `NAN_NO_ATTRIBUTION=1` (or the profile's own prefix) stops the identity
+header; attribution identifies without the npm scope glyph; a turn that ends in
+a broken session leaves its evidence rows on disk; a pre-sweep GPU shell block
+stays blocked; a provider without a catalog install can still compose served
+sets; and the NaN vendor layer deletes its four repair files, ending the
+dual-maintenance window D-138 opened.
+
+## Acceptance criteria
+
+1. Dedicated-pass composition: with `dedicated: true`, every request whose
+   top-level strict patch fired still receives the dedicated deletions —
+   a payload carrying `store`, `stream_options`, `max_completion_tokens` or an
+   empty `tools` array plus `reasoning_effort`/remote images/incompatible
+   `response_format` comes out with ALL of: tools + `tool_choice` dropped when
+   the dedicated route demands it (the drop-tools contract of D-138-01),
+   reasoning controls deleted, remote image parts dropped, `response_format`
+   outside `text`/`json_object` removed. `dedicated:true, dropTools:true`
+   drops tools on every payload shape measured in the issue.
+2. `providerAttributionOptedOut({ NAN_NO_ATTRIBUTION: "1" })` is true with a
+   nan-family profile active (any truthy token), and still true for
+   `{ NO_ATTRIBUTION: "1" }` as a core-generic read (the suffix stays a
+   documented alias through the family read); `PI_CORE_NO_ATTRIBUTION` resolves
+   when no prefixed name is set. `resolveProviderAttributionEnabled` keeps
+   honouring the legacy `enableInstallTelemetry: false` after the opt-out.
+3. `providerAttributionHeaderValue()` with the nan profile answers
+   `gtrabanco/pi-nan-provider@<version>` — the profile's `packageName` without
+   the leading `@` glyph; the published README row's exact format.
+4. Each of the four file sinks' `record()` (http-attempts, response-rays,
+   cache-anomaly, admission-shadow) leaves its JSONL row on disk before
+   returning when the agent dir resolves a default path and when an explicit
+   `filePath` is passed (the #77 agent-dir-isolation contract); the bounded
+   sinks keep the core's `sidecarCompactionPlan` arithmetic and the async
+   fallback for a caller that still passes an async resolver.
+5. `writeGpuShellBlocked(true)` persists the profile's historical key
+   (`nanGpuShellBlocked` under the nan profile, `gpuShellBlocked` under a
+   generic profile), `readGpuShellBlocked()` answers it, and a file written by
+   the vendor's raw key (`nanGpuShellBlocked`) is read by the core reader under
+   the nan profile.
+6. `createServedSetComposer(overlayMap, deps)` composes with
+   `clearCatalogAccess()` installed-state (no access): no throw, output
+   unchanged — every #65 suite contract (C1 value-equality, C2 same-array
+   healthy-set identity, `not.toBe(base)` for sets needing work, non-chat drop,
+   kill-switch, attribution strip) holds identically with and without a catalog
+   install; a mode that would need catalog data acts on the composer's own
+   injected inputs only.
+
+## Impact
+
+- Consumers: `pi-nan-provider` (the vendor layer deletes its four repair
+  modules and re-points 11+ suites), every provider built on the core;
+  `debug-report.ts` reads the same four sidecars through the same now-sync
+  paths; `defense-chain.ts` and `provider-factory.ts` install the sinks.
+- Consumed: the profile seam (`activateProfile`, `sidecarFile`, `envCandidates`,
+  `envFamilyName`), `getAgentDir` lazy resolution (#14 contract — sync
+  derivation plus a pre-seed hook, never an eager host import at module
+  evaluation), `catalog-access.ts` (read-side only; `NON_CHAT_MODEL_IDS` keeps
+  its accessor for factory/existing consumers — the composer stops depending
+  on it), the vendor's raw `writeState` patch-path (5 must tolerate it).
+- Stops being true: `createServedSetComposer` requires a catalog install
+  (issue: measured pure compose throws) — its docstring/README row change;
+  `providerAttributionOptedOut` reads one bare env name (its README row text —
+  "reads `<PREFIX>_NO_ATTRIBUTION`" — matches the family read now);
+  `default*Path()` are async (README rows + snapshot change to sync strings);
+  the GPU key is fixed `gpuShellBlocked` (README row + vendor contract row).
+- Ask-before-touch: none — every behavioural fact is the consumer's own
+  published contract or this tree's measured state; no live surface outside the
+  repos involved (the vendor file changes belong to `pi-nan-provider`, its own
+  future unit).
+
+## Surfaces
+
+- `src/core/openai-compat-sanitizer.ts`
+- `src/core/attribution.ts`
+- `src/core/host-lazy.ts`
+- `src/core/http-attempts.ts`
+- `src/core/response-rays.ts`
+- `src/core/cache-anomaly.ts`
+- `src/core/admission.ts`
+- `src/core/jsonl-sink.ts`
+- `src/core/provider-state.ts`
+- `src/core/profile.ts`
+- `src/core/catalog-access.ts`
+- `src/core/provider-factory.ts`
+
+## Integration surfaces
+
+| Surface or consumer | Wiring this unit delivers | Status |
+|---------------------|--------------------------|--------|
+| `pi-nan-provider` vendor layer (its own unit) | every repair module's self-delete clause becomes actionable: nan-attribution (2+3), nan-sanitizer (1), nan-sidecar sync sinks (4) + settings key (5), served-set composer (6–7) | `n/a` — those files live in the consumer repo; the delete-self flips are its own sweep rows |
+| `debug-report.ts` | reads the four sidecars via the same paths; sync default paths make its `await default*Path()` calls unchanged-in-value | `n/a` — pure consumer of the sidecar path helpers; behavior identical |
+| `defense-chain.ts` / `provider-factory.ts` | sink construction unchanged at call sites; `record()` now leaves rows on disk synchronously | covered by AC4 |
+
+## Non-functional requirements
+
+| Requirement | Applies to | Status |
+|-------------|-----------|--------|
+| security-by-default | attribution family read | covered by AC2 — the privacy switch works under the documented name; `PI_CORE_NO_ATTRIBUTION` stays as the generic knob (AGENTS.md env-namespace law: precedence historical → aliases → `PI_CORE_*`); the header value keeps its `readFileSync` best-effort plus cache |
+| error states | sink path resolution | covered by AC4 — best-effort never throws; sync derivation failure falls back to async resolution (lazy import) and warns once through the same channel |
+| performance | sanitizer (dedicated pass), composer (no registry call), sinks (sync path no promise) | covered — the dedicated pass reuses the strict pass's copy; compose drops one registry indirection; record() drops one promise hop on the default path |
+| a11y, i18n-and-copy | `n/a` — library code, no UI or copy | `n/a` — this unit touches no UI |
+
+## Retirements
+
+Strictly behavioural; no exported symbol is removed. The composer's registry
+dependency is retired (a constraint, not a symbol): `catalog-access.ts` keeps
+its exports, `NON_CHAT_MODEL_IDS()` keeps its callers (factory, images,
+fetch-models). Surface inventory: `runner residual-classify --inventory --base
+main` at implementation time; no new exported surface is planned (AC-seam
+helpers stay module-internal unless the profile key seam needs one export).
+
+## Non-goals
+
+- The #40 lazyStream(`result()`) defect is NOT this unit (its own issue, unit
+  40, PR #44 open).
+- No change to the strict sanitizer shapes already shipped (#52/#89/#110/#101/
+  #112/#114 contracts) — the dedicated pass only gains its promised deletions.
+- No vendor-repo edit here: `pi-nan-provider`'s repair-file deletion is its own
+  sweep row in its own unit.
+- No new env family, no renamed exported symbol, no package.json version move
+  in this unit's commits (the release step/changeset owns that).
+- No change to the #14 lazy-import contract: the host specifier still resolves
+  inside function calls; the sync derivation never falls back to bundling a
+  host path guess beyond the documented `PI_CODING_AGENT_DIR`/`~/.pi/agent`
+  contract pi itself defines (dist/config.js `getHomeAgentDir`).
+
+## Risk tier
+
+- **Tier** — `standard` (`runner ceremony tier classify`: 15 executable paths
+  — 11 src + 4 new suites; task_size understood/contained/resumable;
+  signals `[]`) · **Task Size** — understood + contained risk + resumable-from-diff
+- **Named high-risk item** — none — not a high-tier unit
+
+## Future
+
+none
+
+## Future cost
+
+| Rule | Binds |
+|------|-------|
+| Attribution identity + opt-out reads must stay profile-family reads (`envCandidates`/`envFamilyName`), never bare `process.env` (AGENTS.md env-namespace law) | future sessions touching `src/core/attribution.ts` |
+| Sink default paths stay sync; an async host re-introduction must keep `record()` synchronous by falling back to the last-resolved dir (the cache is the contract) | future sessions touching `src/core/http-attempts.ts`, `response-rays.ts`, `cache-anomaly.ts`, `admission.ts` |
+| Compose stays registry-free: a new composer stage must take its data through `deps` or its own map, never `catalogRegistry()` | future sessions touching `src/core/provider-factory.ts` |
+
+## Applicable tests
+
+- `test/issue-41-dedicated-composition.test.ts` (new, RED-first — AC1)
+- `test/issue-41-attribution-contract.test.ts` (new, RED-first — AC2+AC3)
+- `test/issue-41-sync-sidecars.test.ts` (new, RED-first — AC4+AC5)
+- `test/issue-41-served-set-composer.test.ts` (new, RED-first — AC6)
+- `test/sanitizer.test.ts`, `test/shell-guard.test.ts`, `test/profile.test.ts`,
+  `test/admission.test.ts`, `test/fetch-models.test.ts`,
+  `test/defense-chain.test.ts` (regression ring)
+
+## Known pre-existing issues
+
+- pi installed crate 5.1.0-canary.20261227.2 stamps `doc-provenance@1` with a
+  canary version its strict-semver reader refuses (`stamp-invalid`) —
+  workflow-tooling defect, does-not-affect this unit.
+- Engram probe verdict **degraded** (session-ambiguity findings) at unit open
+  — mirror pending; recorded in Evidence. does-not-affect.
+
+## Tasks
+
+- P1 — Attribution contract (AC2+AC3): family-read opt-out + scope-less identity in `src/core/attribution.ts`; red-first `test/issue-41-attribution-contract.test.ts` (validator: `bun test test/issue-41-attribution-contract.test.ts` exits 0, and `bun test test/profile.test.ts test/fetch-models.test.ts` stays green)
+  (Implements: S2, S3)
+  - Relevant files: src/core/attribution.ts, test/issue-41-attribution-contract.test.ts
+- P2 — Sync sidecars + settings key (AC4+AC5): sync agent-dir resolver in `src/core/host-lazy.ts`, string-returning `resolvePath` in the four sinks' defaults, profile-resolved GPU key in `src/core/provider-state.ts` (+ `src/core/profile.ts` settings-key seam); red-first `test/issue-41-sync-sidecars.test.ts`; regression `test/shell-guard.test.ts test/admission.test.ts` (validator: `bun test test/issue-41-sync-sidecars.test.ts test/shell-guard.test.ts test/admission.test.ts` exits 0)
+  (Implements: S4, S5)
+  - Relevant files: src/core/host-lazy.ts, src/core/http-attempts.ts, src/core/response-rays.ts, src/core/cache-anomaly.ts, src/core/admission.ts, src/core/jsonl-sink.ts, src/core/provider-state.ts, src/core/profile.ts, test/issue-41-sync-sidecars.test.ts
+- P3 — Dedicated-pass composition (AC1): dedicated deletions composed after strict patches + drop-tools in the dedicated pass in `src/core/openai-compat-sanitizer.ts`; red-first `test/issue-41-dedicated-composition.test.ts`; regression `test/sanitizer.test.ts` (validator: `bun test test/issue-41-dedicated-composition.test.ts test/sanitizer.test.ts` exits 0)
+  (Implements: S1)
+  - Relevant files: src/core/openai-compat-sanitizer.ts, test/issue-41-dedicated-composition.test.ts
+- P4 — Composer purity (AC6): catalog-registry decoupling in `src/core/provider-factory.ts` (+ `src/core/catalog-access.ts` seam if needed); red-first `test/issue-41-served-set-composer.test.ts`; regression `test/fetch-models.test.ts test/defense-chain.test.ts` (validator: `bun test test/issue-41-served-set-composer.test.ts test/fetch-models.test.ts test/defense-chain.test.ts` exits 0)
+  (Implements: S6)
+  - Relevant files: src/core/provider-factory.ts, src/core/catalog-access.ts, test/issue-41-served-set-composer.test.ts
+
+### Planning evidence
+
+| id | claim | authority | receipt |
+|---|---|---|---|
+| PE1 | All eight reproducers measured live on this tree this turn (probes archived) | probes in the unit's sources.md R1 receipt | measured 2026-12-29 |
+| PE2 | The vendor layer's published contracts state the expected behaviour and carry self-delete clauses | pi-nan-provider D-138-01/03/05 (`docs/features/138-pi-provider-core-import-sweep/decisions.md` lines 8–10, D-138-03 table, D-138-05 final line) | read this turn |
+| PE3 | Dedicated pass: patch branch returns before the dedicated pass; the dedicated pass itself drops no tools | src/core/openai-compat-sanitizer.ts:838-850 (`changed ? return out : dedicated branch`), `sanitizeDedicatedPayload` body (drops reasoning/image/response_format only) | read + measured this turn |
+| PE4 | Opt-out reads bare suffix; value uses raw packageName | src/core/attribution.ts:114-124 (`env[PROVIDER_ATTRIBUTION_OPTOUT_SUFFIX]`), :45-46 + :69-78 (`PACKAGE_IDENTITY = () => activeProfile().packageName`) | read this turn |
+| PE5 | Bounded sink supports string resolvePath; shipped sink wrappers pass `async` helpers; cache-anomaly has its own async append | src/core/jsonl-sink.ts:141-146 (string branch); :183-198 + the four wrapper definitions (`resolvePath: async () => …`) | read this turn |
+| PE6 | Host exports map is import-only; createRequire on the tree fails to resolve it; the host's own getAgentDir is sync and reads env per call | pi-coding-agent package.json exports (no require condition); measured MODULE_NOT_FOUND this turn; pi-coding-agent dist/config.js:517-523 | read + measured this turn |
+| PE7 | Composer calls the registry on every compose; healthy-set fast path exists but is gated behind the throw | src/core/provider-factory.ts:399 (`NON_CHAT_MODEL_IDS()` → `catalogRegistry()`), measured throw this turn; vendor pure composer `src/served-set.ts:41-45` (module-level constant) | read + measured this turn |
+| PE8 | GPU key is the fixed `gpuShellBlocked`; the vendor persists/reads `nanGpuShellBlocked` via a raw `as never` patch | src/core/provider-state.ts:57,280-286; pi-nan-provider src/nan-sidecar.ts:201-213 | read this turn |
+
+### Obligations
+
+| obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
+|---|---|---|---|---|---|---|---|---|
+| OB1 | AC1 (D-138-01 table; issue #41 §1–2) | dedicated payloads are schema-conformant on every measured shape | P3 | P3 | implement phase | `bun test test/issue-41-dedicated-composition.test.ts` exits 0 | Evidence row AC1 | planned |
+| OB2 | AC2 (vendor README env table row 52; D-138-03 row 1) | the documented privacy switch works per profile family | P1 | P1 | implement phase | `bun test test/issue-41-attribution-contract.test.ts` exits 0 | Evidence row AC2 | planned |
+| OB3 | AC3 (vendor README rows 106/167; D-138-03 row 2) | the header value matches the documented format (no leading `@`) | P1 | P1 | implement phase | same suite as OB2 | Evidence row AC3 | planned |
+| OB4 | AC4 (issue #77 contract; D-138-03 row 3) | evidence rows exist on disk when record() returns | P2 | P2 | implement phase | `bun test test/issue-41-sync-sidecars.test.ts` exits 0 | Evidence row AC4 | planned |
+| OB5 | AC5 (vendor README 346; D-138-03 row 4) | the persisted GPU block key keeps its historical identity | P2 | P2 | implement phase | same suite as OB4 | Evidence row AC5 | planned |
+| OB6 | AC6 (D-138-05 table; vendor #65 C2/C3/D-65-04) | compose is registry-free with identical #65 semantics | P4 | P4 | implement phase | `bun test test/issue-41-served-set-composer.test.ts` exits 0 | Evidence row AC6 | planned |
+| OB7 | regression ring (the unit's Applicable tests) | sanitizer/shell-guard/profile/admission/fetch-models/defense-chain suites stay green | P1–P4 | each | implement phase | `bun test <ring>` exits 0 per phase | Evidence rows (regression) | planned |
+
+## Triaged steps
+
+<!-- runner unit-route --triage will paste its block here verbatim after the doc is created -->
+
+## Evidence
+
+One row per acceptance criterion: what was run, exit status/digest, observed output (≤2 lines), verified-by.
+
+> Evidence is verified, not claimed — a reviewer re-runs it.
+
+| AC | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
+| R1 | turn-open probes (8 reproducers on this tree + dist-bun 1.12.1 installed tarball) | exit 0 | 8/8 reproduce: dedicated keeps tools/effort behind store; optedOut(NAN_)=false; value "@gtrabanco/…"; file absent at return; key gpuShellBlocked; compose throws; identity n/a-with-coupling (see AC6 scope) | glm-5.3-flash (design/research pass) |
+|---|---|---|---|---|
+
+## Progress log
+
+One entry per step taken. Format exactly:
+`YYYY-MM-DD HH:MM — <what was done> → <commit sha or evidence> — next: <what is next>`
+
+- **L1** — 2026-12-29, the request, verbatim: `--from-issue #41`
+- E2 — 2026-12-29 — memory probe (degraded: session-ambiguity; work continues) + forge-read issue 41 + pre-spec written → (this commit) — next: tier + unit doc + triage
+
+## Review
+
+- (pending — the coherence review runs after the phases)
+
+## Next
+
+- P1 → P2 → P3 → P4 (one execute-phase turn each), then the close-out ladder:
+  coherence review, ROADMAP/index update, gate + review receipts, PR (Closes
+  #41). The vendor repo's delete-self flip is its own unit.
+
+## References
+
+- Forge issue #41 (gtrabanco/pi-provider-core/issues/41) — the eight measured
+  deviations (`Closes #41` on the PR).
+- Vendor oracle: pi-nan-provider `docs/features/138-pi-provider-core-import-sweep/`
+  (D-138-01/03/05), `src/nan-sanitizer.ts`, `src/nan-attribution.ts`,
+  `src/nan-sidecar.ts`, `src/served-set.ts`, `test/issue-65-served-set-pipeline.test.ts`.
+- Pre-spec: docs/pre-spec/2026-12-29-41-nan-contract-deviations.md (`questions: none`).
+- Env/namespace law: this repo's AGENTS.md (§ env namespaces, § README
+  discipline, § Version policy, § The One Rule).
+- E3 — 2026-12-29 — `runner ceremony tier classify` (15 paths) · tier standard, task_size understood/contained/resumable, signals []
+- E4 — 2026-12-29 — unit-doc create+validate · ok (violations: none, after obligation status vocabulary `planned`) · phase-lint P1–P4 PASS (6/6 each), verdict PASS, fingerprint c0c62e522524…5266 · ac-hash frozen `7f1081437c2b…7b3a36` · ROADMAP row 41 registered → (this commit) — next: fused design+plan (done in-doc), relay-vs-inline ask at the hand-off
