@@ -25,3 +25,4 @@
 
 | #   | Unit | Status | Notes |
 | --- | ---- | ------ | ----- |
+| [#43](https://github.com/gtrabanco/pi-provider-core/issues/43) |  | in-progress | #43 — publish the omitted fetch-models barrel exports: the 5 forgotten catalog-export names + the 14-name live-capabilities API (19 of 31 absent in 1.12.1); RED-first test/issue-43-fetch-models-barrel.test.ts |
