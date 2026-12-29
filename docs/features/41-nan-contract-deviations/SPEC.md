@@ -318,3 +318,4 @@ One entry per step taken. Format exactly:
 - E3 — 2026-12-29 — `runner ceremony tier classify` (15 paths) · tier standard, task_size understood/contained/resumable, signals []
 - E4 — 2026-12-29 — unit-doc create+validate · ok (violations: none, after obligation status vocabulary `planned`) · phase-lint P1–P4 PASS (6/6 each), verdict PASS, fingerprint c0c62e522524…5266 · ac-hash frozen `7f1081437c2b…7b3a36` · ROADMAP row 41 registered → (this commit) — next: fused design+plan (done in-doc), relay-vs-inline ask at the hand-off
 - E5 — 2026-12-29 — `runner elicitation check` · exit 0 · 5 rows, 0 questions, questions: none (receipt repaired to a single path:line grep)
+- E6 — 2026-12-29 — owner answered the seam question (ask e1f8aedb, D1 in the packet's decisions.md): relay legs — 5 legs = 4 phases + 1 coherence review; packet `.agentic-workflow/relays/41-nan-contract-deviations` (charter/status/log/decisions), `State: Active`, leg 1 = P1
