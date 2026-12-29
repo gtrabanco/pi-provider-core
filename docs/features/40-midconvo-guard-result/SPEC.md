@@ -1,6 +1,10 @@
 # 40 — midconvo-guard-result
 
-> One-line: what this unit doc is. Copy to docs/features/NN-<slug>/.
+> Lazy buffered stream of the mid-convo repair path exposes `result()` — repair-candidate streams satisfy the full pi-ai stream contract.
+
+type: fix
+scope: small
+ac-hash: 88c899de722f86700ae20bee7f362a9ca286e0d297df4adaec5524525cb9c33f
 
 ```text
 doc-provenance@1
@@ -111,7 +115,7 @@ method object on `lazyStream()`'s handle, no exported symbol changes, so
 
 ## Risk tier
 
-- **Tier** — standard (`runner ceremony tier classify`: 2 executable paths —
+- **Tier** — `standard` (`runner ceremony tier classify`: 2 executable paths —
   `src/core/mid-convo-system.ts`, `test/mid-convo-guard-result.test.ts`;
   task_size understood/contained/resumable; signals empty) · **Task Size** — understood + contained risk + resumable-from-diff
 - **Named high-risk item** — none — not a high-tier unit
@@ -178,6 +182,7 @@ Steps: research, design, plan, implement, tests, evidence, review, docs
 Tiers: research: cheap, design: strong, plan: cheap, implement: cheap, tests: strong, evidence: strong, review: strong, docs: cheap
 Skipped: release: small scope
 Budget: strong
+Fused: design + plan — one investigate→orient→ask→decide pass, carriers separated (activity-fusion@1)
 relay: bootstrap-needed — no packet at .agentic-workflow/relays/40-midconvo-guard-result
 relay-seam: ask (relay.seam; absent = relays) — the question stays open
 relay-next: ASK the owner: relay legs, or inline — the full relay-next line and leg duties live in the triage run recorded in the Progress log
@@ -197,6 +202,7 @@ One row per acceptance criterion: what was run, exit status/digest, observed out
 > Evidence is verified, not claimed — a reviewer re-runs it.
 
 | AC | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
+| R1 | rg -n 'result' node_modules/@earendil-works/pi-ai/dist/api/lazy.js + src reads | exit 0 | repo-answered — lazy.js:22-37 hasResult guard; core lazyStream() lacks result() (mid-convo-system.ts:234-281) | glm-5.3-flash (design/research pass) |
 |---|---|---|---|---|
 
 ## Progress log
@@ -204,7 +210,19 @@ One row per acceptance criterion: what was run, exit status/digest, observed out
 One entry per step taken. Format exactly:
 `YYYY-MM-DD HH:MM — <what was done> → <commit sha or evidence> — next: <what is next>`
 
-- 2026-12-29 05:20 — unit opened, pre-spec pass, triage recorded → (this commit) — next: research+design+plan fused pass, then P1
+- **L1** — 2026-12-29, the request, verbatim:
+  ```
+  --from-issue #40
+  ```
+- **E2** — 2026-12-29, `runner unit-route --triage 40-midconvo-guard-result` · exit 0 · steps research..docs, Fused design+plan, Budget strong
+- **E3** — 2026-12-29, `runner elicitation check --bank …/ELICITATION.md --spec docs/pre-spec/2026-12-29-40-midconvo-guard-result.md` · exit 0 · 5 rows, 0 questions, questions: none
+- **E4** — 2026-12-29, `runner memory probe` · exit 0 · MEMORY PROBE — degraded (session-ambiguity findings recorded; work continues)
+- **E5** — 2026-12-29, `runner ceremony tier classify --paths src/core/mid-convo-system.ts,test/mid-convo-guard-result.test.ts` · exit 0 · tier standard, task_size understood/contained/resumable, signals []
+- **E6** — 2026-12-29, `runner unit-doc 40-midconvo-guard-result create|validate` · exit 0 · unit-doc-template@1 created; validate ok true (violations: none)
+- **E7** — 2026-12-29, `runner phase-lint docs/features/40-midconvo-guard-result/SPEC.md` · exit 0 · P1 PASS (6/6), P2 PASS (6/6), verdict PASS
+- **E8** — 2026-12-29, `runner unit-doc 40-midconvo-guard-result section-hash "Acceptance criteria"` · 88c899de722f…33f · frozen into frontmatter ac-hash
+- 2026-12-29 05:20 — unit opened, pre-spec pass, triage recorded → 158d2c57b — next: fused design+plan output, then P1
+- **P1** — 2026-12-29 05:3 — fused research+design+plan pass done: sources.md INV-001..011 + CLAIM-001..004 journal, decisions.md questions: none, R1 evidence row, AC hash frozen → (this commit) — next: relay/inline hand-off question, then /execute-phase P1
 
 ## Next
 
