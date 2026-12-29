@@ -1928,3 +1928,7 @@ page contract (Chromium)` step running pi-roam's register over
 - **Summary:** Leg-3 close-out residue for unit 40 (the conductor-session entry at aec15a7c already captures the full unit narrative and was forge-verified this turn — PR #44 OPEN, receipt current at cbc2bea24): relay packet driven to State: Complete via the write/edit path (`relay check` PASS, `dispatch: none — no pending leg`; `relay closeout` → `→ Next: /audit-pr https://github.com/gtrabanco/pi-provider-core/pull/44`; `relay budget` PASS at 1145/1200 est after one trim of the first status draft that measured 1316). Receipt scope manifest e9449513 derived through the scope-manifest v1 runtime (`--scope-base main` → merge-base + blob-hash rows); the post-emit docs/LOGS.md bookkeeping commit left the receipt current (`non-affecting head delta`) — no re-emit needed.
 - **Decisions:** Packet documents written through edit/write only (the bash direct-write refusal fired once and was honored, not bypassed). Baton's first Complete draft breached the 1200-est handover ceiling — trimmed Progress prose before flipping instead of widening the gate.
 - **Next:** Merge PR #44 (closes #40) — human side. After merge: settle ROADMAP row 40 to done · #44; the stale-`result`-promise test pin (SPEC `## Future cost`) rides the next `test/mid-convo-lazy-*.test.ts` touch.
+
+## 2026-12-29T16:16:51Z — fix/40-midconvo-guard-result — auto
+- **Commits:** 12 (`158d2c57…eabe6948`)
+- **Files:** 9 files
