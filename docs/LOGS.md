@@ -1932,3 +1932,9 @@ page contract (Chromium)` step running pi-roam's register over
 ## 2026-12-29T16:16:51Z — fix/40-midconvo-guard-result — auto
 - **Commits:** 12 (`158d2c57…eabe6948`)
 - **Files:** 9 files
+
+## 2026-12-29T16:18:00Z — fix/40-midconvo-guard-result — narrative
+- **Commits:** 13 (`158d2c57…b51fa878`)
+- **Files:** 9 files
+- **Summary:** Close-of-day marker for the unit-40 conductor session (the full narrative entries above — aec15a7c and eabe6948a — carry the unit story, decisions and next steps; this entry only completes the session-close append box). Capture ends with the relay packet Complete, PR #44 open with the receipt current.
+- **Next:** Merge PR #44 (closes #40); then ROADMAP row 40 → done · #44.
