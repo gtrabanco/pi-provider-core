@@ -235,7 +235,7 @@ none
 
 ## Tasks
 
-- P1 — Attribution contract (AC2+AC3): family-read opt-out + scope-less identity in `src/core/attribution.ts`; red-first `test/issue-41-attribution-contract.test.ts` (validator: `bun test test/issue-41-attribution-contract.test.ts` exits 0, and `bun test test/profile.test.ts test/fetch-models.test.ts` stays green)
+- [x] P1 — Attribution contract (AC2+AC3): family-read opt-out + scope-less identity in `src/core/attribution.ts`; red-first `test/issue-41-attribution-contract.test.ts` (validator: `bun test test/issue-41-attribution-contract.test.ts` exits 0, and `bun test test/profile.test.ts test/fetch-models.test.ts` stays green)
   (Implements: S2, S3)
   - Relevant files: src/core/attribution.ts, test/issue-41-attribution-contract.test.ts
 - P2 — Sync sidecars + settings key (AC4+AC5): sync agent-dir resolver in `src/core/host-lazy.ts`, string-returning `resolvePath` in the four sinks' defaults, profile-resolved GPU key in `src/core/provider-state.ts` (+ `src/core/profile.ts` settings-key seam); red-first `test/issue-41-sync-sidecars.test.ts`; regression `test/shell-guard.test.ts test/admission.test.ts` (validator: `bun test test/issue-41-sync-sidecars.test.ts test/shell-guard.test.ts test/admission.test.ts` exits 0)
@@ -266,8 +266,8 @@ none
 | obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
 |---|---|---|---|---|---|---|---|---|
 | OB1 | AC1 (D-138-01 table; issue #41 §1–2) | dedicated payloads are schema-conformant on every measured shape | P3 | P3 | implement phase | `bun test test/issue-41-dedicated-composition.test.ts` exits 0 | Evidence row AC1 | planned |
-| OB2 | AC2 (vendor README env table row 52; D-138-03 row 1) | the documented privacy switch works per profile family | P1 | P1 | implement phase | `bun test test/issue-41-attribution-contract.test.ts` exits 0 | Evidence row AC2 | planned |
-| OB3 | AC3 (vendor README rows 106/167; D-138-03 row 2) | the header value matches the documented format (no leading `@`) | P1 | P1 | implement phase | same suite as OB2 | Evidence row AC3 | planned |
+| OB2 | AC2 (vendor README env table row 52; D-138-03 row 1) | the documented privacy switch works per profile family | P1 | P1 | implement phase | `bun test test/issue-41-attribution-contract.test.ts` exits 0 | Evidence row AC2 | verified |
+| OB3 | AC3 (vendor README rows 106/167; D-138-03 row 2) | the header value matches the documented format (no leading `@`) | P1 | P1 | implement phase | same suite as OB2 | Evidence row AC3 | verified |
 | OB4 | AC4 (issue #77 contract; D-138-03 row 3) | evidence rows exist on disk when record() returns | P2 | P2 | implement phase | `bun test test/issue-41-sync-sidecars.test.ts` exits 0 | Evidence row AC4 | planned |
 | OB5 | AC5 (vendor README 346; D-138-03 row 4) | the persisted GPU block key keeps its historical identity | P2 | P2 | implement phase | same suite as OB4 | Evidence row AC5 | planned |
 | OB6 | AC6 (D-138-05 table; vendor #65 C2/C3/D-65-04) | compose is registry-free with identical #65 semantics | P4 | P4 | implement phase | `bun test test/issue-41-served-set-composer.test.ts` exits 0 | Evidence row AC6 | planned |
@@ -285,6 +285,10 @@ One row per acceptance criterion: what was run, exit status/digest, observed out
 
 | AC | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
 | R1 | turn-open probes (8 reproducers on this tree + dist-bun 1.12.1 installed tarball) | exit 0 | 8/8 reproduce: dedicated keeps tools/effort behind store; optedOut(NAN_)=false; value "@gtrabanco/…"; file absent at return; key gpuShellBlocked; compose throws; identity n/a-with-coupling (see AC6 scope) | glm-5.3-flash (design/research pass) |
+| R-AC2 | RED at df38ec583 then GREEN at d0cd5ff6d: `bun test test/issue-41-attribution-contract.test.ts` | RED exit 1 · GREEN exit 0 | RED: 12 fail / 3 pass (`NAN_NO_ATTRIBUTION` answered false) → GREEN: 15 pass / 0 fail — family read `<PREFIX>` → bare alias → `PI_CORE_`, legacy telemetry gate intact | leg 1 (P1) |
+| R-AC3 | same suite (in-process bundle beside a copy of `package.json`, the source-mode read resolves `src/package.json` = absent per #26) | exit 0 | 3 pass — `gtrabanco/pi-nan-provider@1.12.1` (leading `@` dropped), scope-less package name unchanged, README format exact | leg 1 (P1) |
+| R-REG | `bun test test/profile.test.ts test/fetch-models.test.ts` | exit 0 | 46 pass / 0 fail — profile precedence and the fetch-models contracts unchanged | leg 1 (P1) |
+| R-GATE | `bun run check` at d0cd5ff6d | exit 0 | 1154 pass / 0 fail across 77 files; coverage-gate PASS (lines 86.10 % / funcs 87.58 %); typecheck clean 209 files | leg 1 (P1) |
 |---|---|---|---|---|
 
 ## Progress log
@@ -294,6 +298,7 @@ One entry per step taken. Format exactly:
 
 - **L1** — 2026-12-29, the request, verbatim: `--from-issue #41`
 - E2 — 2026-12-29 — memory probe (degraded: session-ambiguity; work continues) + forge-read issue 41 + pre-spec written → (this commit) — next: tier + unit doc + triage
+- 2026-12-29 18:24 — P1 (AC2+AC3) attribution contract: `providerAttributionOptedOut` reads the profile env family (`<PREFIX>_NO_ATTRIBUTION` → bare `NO_ATTRIBUTION` alias → `PI_CORE_NO_ATTRIBUTION`; profile.ts gains the documented bare-suffix alias tier), `providerAttributionHeaderValue` drops the leading npm `@` and caches per profile; RED-first suite `test/issue-41-attribution-contract.test.ts` (15 pass); README rows updated (changed rows `**Changed in: pending**`, env-model note) + changeset `2026-12-29-fix-84fde839.md`. Discovery logged: `README.md` (README discipline requires the changed rows with the `src/` change) and `.changesets/2026-12-29-fix-84fde839.md` (the unit's changeset fragment) are unlisted changed files → d0cd5ff6d — next: P2
 
 ## Review
 
