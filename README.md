@@ -615,17 +615,17 @@ Provider attribution: an `X-Pi-Provider` identity header carrying this package a
 
 The value is `<identity>@<version>` where identity is the profile's package name without the leading npm scope `@` (`gtrabanco/pi-nan-provider@<version>`).
 
-| Export                               | Kind     | Description                                                                                                                                 |
-| ------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PROVIDER_ATTRIBUTION_HEADER`        | const    | Header added to every model registered by this package's providers (`X-Pi-Provider`).                                                       |
-| `PROVIDER_ATTRIBUTION_OPTOUT_SUFFIX` | const    | Env suffix that turns the attribution header off on truthy values (`NO_ATTRIBUTION`).                                                       |
-| `configureProviderAttribution`       | function | Install the enablement gate, evaluated fresh on every read. `configureProviderAttribution(isEnabled: () => boolean): void`                  |
-| `providerAttributionEnabled`         | function | Current enablement; a throwing gate falls back to enabled (pi's shipped default). `providerAttributionEnabled(): boolean`                   |
-| `providerAttributionHeaderValue`     | function | `<identity>@<version>`, no `@`; undefined if unreadable. `providerAttributionHeaderValue(): string \| undefined` **Changed in: pending**    |
-| `providerAttributionOptedOut`        | function | Opt-out: family `<PREFIX>_NO_ATTRIBUTION` → aliases → `PI_CORE_`. `providerAttributionOptedOut(env?): boolean` **Changed in: pending**      |
-| `resolveProviderAttributionEnabled`  | function | Host gate: package opt-out first, then legacy `enableInstallTelemetry: false`. `resolveProviderAttributionEnabled(settings, env?): boolean` |
-| `stripProviderAttribution`           | function | Remove the baked header on read paths so a gate flip applies without a catalog rebuild. `stripProviderAttribution<T>(model: T): T`          |
-| `withProviderAttribution`            | function | Attach the attribution header to a model's `headers`, preserving existing ones; no-op when off. `withProviderAttribution<T>(model: T): T`   |
+| Export                               | Kind     | Description                                                                                                                                                |
+| ------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PROVIDER_ATTRIBUTION_HEADER`        | const    | Header added to every model registered by this package's providers (`X-Pi-Provider`).                                                                      |
+| `PROVIDER_ATTRIBUTION_OPTOUT_SUFFIX` | const    | Env suffix that turns the attribution header off on truthy values (`NO_ATTRIBUTION`).                                                                      |
+| `configureProviderAttribution`       | function | Install the enablement gate, evaluated fresh on every read. `configureProviderAttribution(isEnabled: () => boolean): void`                                 |
+| `providerAttributionEnabled`         | function | Current enablement; a throwing gate falls back to enabled (pi's shipped default). `providerAttributionEnabled(): boolean`                                  |
+| `providerAttributionHeaderValue`     | function | `<identity>@<version>`, no `@`; undefined if unreadable. `providerAttributionHeaderValue(): string \| undefined` **Changed in: pending**                   |
+| `providerAttributionOptedOut`        | function | Opt-out: family `<PREFIX>_NO_ATTRIBUTION` → bare `NO_ATTRIBUTION` alias → `PI_CORE_`. `providerAttributionOptedOut(env?): boolean` **Changed in: pending** |
+| `resolveProviderAttributionEnabled`  | function | Host gate: package opt-out first, then legacy `enableInstallTelemetry: false`. `resolveProviderAttributionEnabled(settings, env?): boolean`                |
+| `stripProviderAttribution`           | function | Remove the baked header on read paths so a gate flip applies without a catalog rebuild. `stripProviderAttribution<T>(model: T): T`                         |
+| `withProviderAttribution`            | function | Attach the attribution header to a model's `headers`, preserving existing ones; no-op when off. `withProviderAttribution<T>(model: T): T`                  |
 
 ### `src/core/reasoning-only-stream-guard.ts`
 
@@ -783,13 +783,13 @@ Catalog metadata registry: the provider package installs the generated snapshot'
 
 The one import surface for a provider's generated-model data: the provider package installs the typed rows plus live-capability accessors through `setCatalogAccess` at extension load, and the factory reads them here. This keeps the core free of generated snapshots.
 
-| Export                     | Kind     | Description                                                                                                                                                                                                             |
-| -------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `catalogRegistry`          | function | The installed catalog access (frozen), failing loudly when absent — a provider must install it. `catalogRegistry(): CatalogAccess`                                                                                      |
-| `clearCatalogAccess`       | function | Test hook: clears the installed catalog access. `clearCatalogAccess(): void`                                                                                                                                            |
-| `generatedModels`          | function | The generated chat catalog snapshot (id → entry) as installed by the provider package. `generatedModels(): readonly GeneratedModelEntry[]`                                                                              |
-| `installedNonChatModelIds` | function | The installed non-chat table, `{}` when no access is installed: the lenient twin of `NON_CHAT_MODEL_IDS()` that compose reads without a catalog install. `installedNonChatModelIds(): Readonly<Record<string, string>>` |
-| `setCatalogAccess`         | function | Installs the provider's catalog access (frozen); called from the provider package at extension load. `setCatalogAccess(access: CatalogAccess): void`                                                                    |
+| Export                     | Kind     | Description                                                                                                                                                                                                                                  |
+| -------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catalogRegistry`          | function | The installed catalog access (frozen), failing loudly when absent — a provider must install it. `catalogRegistry(): CatalogAccess`                                                                                                           |
+| `clearCatalogAccess`       | function | Test hook: clears the installed catalog access. `clearCatalogAccess(): void`                                                                                                                                                                 |
+| `generatedModels`          | function | The generated chat catalog snapshot (id → entry) as installed by the provider package. `generatedModels(): readonly GeneratedModelEntry[]`                                                                                                   |
+| `installedNonChatModelIds` | function | **Since: pending** — The installed non-chat table, `{}` when no access is installed: the lenient twin of `NON_CHAT_MODEL_IDS()` that compose reads without a catalog install. `installedNonChatModelIds(): Readonly<Record<string, string>>` |
+| `setCatalogAccess`         | function | Installs the provider's catalog access (frozen); called from the provider package at extension load. `setCatalogAccess(access: CatalogAccess): void`                                                                                         |
 
 ### `src/core/jsonl-sink.ts`
 

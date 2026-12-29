@@ -16,10 +16,10 @@
  * `record()` must leave its row on disk before returning (#77). The sync
  * resolver below derives the same two answers pi's own `getAgentDir()` gives —
  * `PI_CODING_AGENT_DIR` (tilde-expanded) or `~/.pi/agent` — because the host
- * peer is ESM-only and cannot be required at runtime. Nothing is cached at
- * module scope: the env is read per call, so `--agent-dir` (which pi applies
- * after every module has loaded) is honoured, and a failed derivation falls
- * back to the async host import.
+ * peer is ESM-only and cannot be required at runtime. The env is read per
+ * call, so `--agent-dir` (which pi applies after every module has loaded) is
+ * honoured; only the last derivation is kept at module scope, keyed on that
+ * env, and a failed derivation falls back to the async host import.
  */
 
 import { homedir } from "node:os";
