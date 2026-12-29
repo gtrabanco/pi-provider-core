@@ -206,6 +206,8 @@ One row per acceptance criterion: what was run, exit status/digest, observed out
 | R-AC1 | RED at 755aae370 (pre-fix) then GREEN after the fix: `bun test test/mid-convo-guard-result.test.ts` | RED exit 1 · GREEN exit 0 | RED: `TypeError: stream.result is not a function` (3 fail) → GREEN: 3 pass / 0 fail — `typeof result !== "function"` → `"function"`, resolves to the repaired terminal message | leg 1 (P1) |
 | R-AC2 | `bun test test/mid-convo-guard-result.test.ts` | exit 0 | 3 pass / 0 fail — AC2a result()-only consumer observes the repair-success terminal message; AC2b result()-only consumer observes the no-repair passthrough error | leg 1 (P1) |
 | R-REG | `bun test test/mid-convo-lazy-success.test.ts test/mid-convo-lazy-import.test.ts test/defense-chain.test.ts` | exit 0 | 6 pass / 0 fail — F1 host-free failure path and composed chain unchanged | leg 1 (P1) |
+| R-P2 | `bun run check` at 766cf9f52 (P2 re-run: ring + full gate) | exit 0 | 1139 pass / 0 fail across 76 files; coverage-gate PASS (lines 85.97 % / funcs 87.32 %); typecheck clean 208 files | leg 2 (P2) |
+| R-P2-changeset | `bun run changeset --type fix --issue 40 --text …` + `prettier --check` on the fragment and the unit's code files | exit 0 | fragment `.changesets/2026-12-29-fix-68e24020.md` written (fix, issue 40, prettier-formatted); prettier-check clean on `src/core/mid-convo-system.ts`, `test/mid-convo-guard-result.test.ts`, the fragment; repo-wide `bun fmt --check` still lists 8 pre-existing offenders (none of them the unit's files) | leg 2 (P2) |
 |---|---|---|---|---|
 
 ## Progress log
@@ -227,12 +229,15 @@ One entry per step taken. Format exactly:
 - 2026-12-29 05:20 — unit opened, pre-spec pass, triage recorded → 158d2c57b — next: fused design+plan output, then P1
 - **P1** — 2026-12-29 05:3 — fused research+design+plan pass done: sources.md INV-001..011 + CLAIM-001..004 journal, decisions.md questions: none, R1 evidence row, AC hash frozen → (this commit) — next: relay/inline hand-off question, then /execute-phase P1
 - **P1-exec** — 2026-12-29 15:5 — P1 executed: RED-first `test/mid-convo-guard-result.test.ts` (3 fail at 755aae370: `stream.result is not a function`), then `result()` on the `lazyStream()` handle (`src/core/mid-convo-system.ts`, closure-scoped settle-once promise; F1 `ended` spin-guard untouched) → GREEN 3 pass; regression ring 6 pass → next P2
+- **P2-exec** — 2026-12-29 16:2 — P2 executed: regression ring green (3 suites, 6 pass / 0 fail), `bun run check` exit 0 (1139 pass / 0 fail, 76 files, coverage-gate PASS, typecheck 208 files clean), PATCH fragment `.changesets/2026-12-29-fix-68e24020.md` written and prettier'd, prettier-check clean on the unit's code files → (this commit) — next coherence-review leg + receipt boundary
 
 ## Next
 
-P2 — regression ring (the three suites above), `bun run check` exit 0, the PATCH
-changeset fragment, fmt on the unit's files; then the coherence-review leg's
-receipt boundary.
+Coherence-review leg (fresh context) + the receipt boundary: push the branch,
+open the PR with `Closes #40` and this unit doc as verification record, post the
+`/review-change` receipt at the PR head, record
+`Review: receipt current at <40-hex>[ · pr <url>]`, run
+`runner relay check 40-midconvo-guard-result` to PASS, then `State: Complete`.
 
 ## References
 
