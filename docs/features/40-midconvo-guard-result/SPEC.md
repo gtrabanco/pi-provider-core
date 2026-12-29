@@ -169,10 +169,10 @@ none
 
 | obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
 |---|---|---|---|---|---|---|---|---|
-| OB1 | AC1 (issue #40 expected behaviour) | the repair-candidate stream exposes a callable result() resolving to the terminal assistant message | P1 | P1 | implement leg | bun test test/mid-convo-guard-result.test.ts exits 0 | Evidence row AC1 | planned |
-| OB2 | AC2 (pi-nan-provider parity contract) | a result()-only consumer observes the repair-success terminal message and the no-repair passthrough error without iterating | P1 | P1 | implement leg | bun test test/mid-convo-guard-result.test.ts exits 0 | Evidence row AC2 | planned |
-| OB3 | issue #14 F1 contract (test/mid-convo-lazy-import.test.ts) | host-free failure path unchanged: the iterator still ends with the gateway error when pi-ai cannot resolve | P2 | P2 | implement leg | bun test test/mid-convo-lazy-import.test.ts exits 0 | Evidence row — regression | planned |
-| OB4 | chain behavior contract (test/defense-chain.test.ts) | composed chain order and guards unchanged | P2 | P2 | implement leg | bun test test/defense-chain.test.ts exits 0 | Evidence row — regression | planned |
+| OB1 | AC1 (issue #40 expected behaviour) | the repair-candidate stream exposes a callable result() resolving to the terminal assistant message | P1 | P1 | implement leg | bun test test/mid-convo-guard-result.test.ts exits 0 | Evidence row AC1 | verified |
+| OB2 | AC2 (pi-nan-provider parity contract) | a result()-only consumer observes the repair-success terminal message and the no-repair passthrough error without iterating | P1 | P1 | implement leg | bun test test/mid-convo-guard-result.test.ts exits 0 | Evidence row AC2 | verified |
+| OB3 | issue #14 F1 contract (test/mid-convo-lazy-import.test.ts) | host-free failure path unchanged: the iterator still ends with the gateway error when pi-ai cannot resolve | P2 | P2 | implement leg | bun test test/mid-convo-lazy-import.test.ts exits 0 | Evidence row — regression | verified |
+| OB4 | chain behavior contract (test/defense-chain.test.ts) | composed chain order and guards unchanged | P2 | P2 | implement leg | bun test test/defense-chain.test.ts exits 0 | Evidence row — regression | verified |
 
 ## Triaged steps
 
