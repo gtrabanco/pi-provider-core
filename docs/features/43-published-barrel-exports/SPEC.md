@@ -122,7 +122,7 @@ none
 | AC4 | `bun test test/public-surface.test.ts test/readme-api-surface.test.ts` + built-dist probe over `dist` and `dist-bun` | exit 0 | 9 pass / 0 fail — root==core pinned; missing 0 for the 19 names on all four dist entrypoints | implement phase P3 |
 | AC5 | `bun test test/fetch-models.test.ts test/issue-43-fetch-models-barrel.test.ts` | exit 0 | 30 pass / 0 fail — existing fetch-models behavior unchanged; README carries the 19 new names with **Since: pending** | implement phase P3 |
 | GATE | `bun run check` at the implementation head | exit 0 | 1197 pass / 0 fail across 81 files; coverage-gate PASS 86.70% lines / 88.70% functions; typecheck clean 213 files | implement phase P3 |
-| DIFF | `bun run scripts/api-delta.ts --before main-snapshot --after test/public-surface.snapshot.json --fail-on-removal` | exit 0 | namespace ./ and ./core: +19 added each (the exact issue list), 0 removals anywhere | implement phase P3 |
+| DIFF | `git show origin/main:test/public-surface.snapshot.json > /tmp/aw-main-snapshot.json && bun run scripts/api-delta.ts --before /tmp/aw-main-snapshot.json --after test/public-surface.snapshot.json --fail-on-removal` | exit 0 | api-delta: +19 names, -0 names, 0 declaration(s) added, 0 removed, 0 changed (declarations not compared: one side carries no set) — namespace ./ and ./core: +19 added each (the exact issue list), 0 removals anywhere | implement phase P3 |
 ## Progress log
 
 - **L1** — 2026-12-29, the request, verbatim: `/aw-apply issue #43` — "Apply to this repository: issue #43"
