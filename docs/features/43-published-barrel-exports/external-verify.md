@@ -17,3 +17,14 @@ Spot check: bun test test/issue-43-fetch-models-barrel.test.ts → match (6 pass
 Verdict: VERIFIED
 
 2026-12-30 — external verifier, aw-review@5.0.1 projection (local route — this repository is not the aw-review owner; one-shot routing targets live only there), via @gtrabanco/agentic-workflow@5.1.0-canary.20261227.2 (resolved pin).
+
+## Triage (2026-12-30, triage-issue receipt mode)
+
+```
+REVIEW FINDING <advisory, SPEC.md:125 DIFF row> — api-delta citation names an unrunnable input
+Checked: `bun run scripts/api-delta.ts --before main-snapshot --after test/public-surface.snapshot.json --fail-on-removal` at head 4691a5581 → stdout "api-delta: no dist/ directory under main-snapshot — nothing to diff", exit 2 (same refusal at base 098d64470 — pre-code path, `kindOf` maps the token to a nonexistent directory). Property reproduces with real paths: `--before test/public-surface.snapshot.json --after . --fail-on-removal` → "no delta", exit 0; snapshot-vs-snapshot diff over base/head trees +19/−0 on ./ and ./core (the exact S2 list). Known-issues crosscheck: not in the agentic-workflow corpus (300 issues scanned 2026-12-30, no `api-delta` row) and not in this repo's docs/LOGS.md, ROADMAP.md Fixes or known-issues records → novel, project-side, doc-citation defect (not fix code).
+VERDICT: fix-in-unit 43
+Action taken: triage note recorded in this receipt's source-of-truth carrier (this file); row routed to unit 43's own fold at its next fold-able event (PR #46 is the open unit). Smallest action: correct the DIFF row citation to `--before test/public-surface.snapshot.json --after .` (two real delta surfaces).
+```
+
+↳ triaged 2026-12-30: fix-in-unit 43 — correction belongs to the unit's own batch, not a new review cycle.
