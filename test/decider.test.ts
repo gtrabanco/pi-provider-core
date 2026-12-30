@@ -594,3 +594,39 @@ describe("the recommendation skill", () => {
     expect(body).toContain("+codemode");
   });
 });
+
+describe("zero-budget fail-fast (corrections batch 1, O1)", () => {
+  test("each helper answers undefined immediately on timeoutMs 0 with zero classify spend", async () => {
+    activateProfile(ACME);
+    let classifyCalls = 0;
+    const registry = {
+      findOfType: () => classifier(DECIDER_MODEL_ID, "acme"),
+      getProviderAuthStatus: () => ({ configured: true }),
+      classify: async () => {
+        classifyCalls += 1;
+        return {
+          stopReason: "stop",
+          answers: { complexity: { type: "choice", choice: "complex" } },
+        };
+      },
+    };
+    const shared = { registry: registry as never, timeoutMs: 0 };
+    const started = Date.now();
+    // The budget is spent before the classify call is even made: the
+    // fail-fast path must answer undefined without spending a credit.
+    expect(await decideComplexity("p", shared)).toBeUndefined();
+    expect(await decideRetry("f", shared)).toBeUndefined();
+    expect(await decideBlock({ toolName: "bash" }, shared)).toBeUndefined();
+    expect(await decideContinue("o", shared)).toBeUndefined();
+    expect(await decideCompaction("prep", shared)).toBeUndefined();
+    expect(Date.now() - started).toBeLessThan(100);
+    expect(classifyCalls).toBe(0);
+    // The same fail-fast class pin: negative budgets (malformed input, never
+    // emitted by config — `router.classifyTimeoutMs` parse accepts only > 0)
+    // also answer without a call.
+    expect(
+      await decideRetry("f", { registry: registry as never, timeoutMs: -5 }),
+    ).toBeUndefined();
+    expect(classifyCalls).toBe(0);
+  });
+});

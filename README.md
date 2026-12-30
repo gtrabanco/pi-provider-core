@@ -569,11 +569,11 @@ Provider-aware context-overflow classification: re-checks request size on the wa
 | `genericBadRequest`                 | function | The profile's measured generic 400 body, or `undefined` when unmeasured (classifier off). `genericBadRequest(): string \| undefined`      |
 | `isGenericNanBadRequest`            | function | Whether a terminal error carries the gateway's measured generic-400 marker. `isGenericNanBadRequest(message): boolean`                    |
 | `memoizedRequestTokens`             | function | `estimateRequestTokens` memoized per request context so two layers share one serialization. `memoizedRequestTokens(context): number`      |
-| `withContextOverflowClassification` | function | Wrap `stream`/`streamSimple` so over-window 400/524 errors surface as overflow. **Changed in: pending** — accepts optional `{ decideRetry }`; with a present decider its `abort` keeps the gateway error verbatim and a missing/undefined result keeps the existing rewrite. `withContextOverflowClassification(api, options?): ProviderStreams` |
+| `withContextOverflowClassification` | function | Wrap `stream`/`streamSimple` so over-window 400/524 errors surface as overflow. **Changed in: pending** — accepts optional `{ decideRetry }`; with a present decider its `abort` keeps the gateway error verbatim, `fallbackModel`/`retry` still apply the rewrite (the overflow path needs compaction, not a model switch — pi's model layer owns switching), and a missing/undefined result keeps the existing rewrite. `withContextOverflowClassification(api, options?): ProviderStreams` |
 
 ### `src/core/decider.ts`
 
-Shared System One decider primitive: resolves a catalog `classifier` model from the host registry in availability order (config pin → profile candidates → any available classifier), cached per profile id, and exposes five typed decision helpers on top of `registry.classify()` with the calibrated 20 s timeout and silent soft fallback. Also carries the pi hook registration (`registerDeciderHooks`), the tool-policy prefilter, the runtime seam captured from hook contexts, and the classifier catalog conversion/exclusion contract.
+Shared System One decider primitive: resolves a catalog `classifier` model from the host registry in availability order (config pin → profile candidates → any available classifier), cached per profile id, and exposes five typed decision helpers on top of `registry.classify()` with the calibrated 20 s timeout and silent soft fallback (a non-positive `timeoutMs` is a fail-fast budget: `undefined` with zero classify spend). Also carries the pi hook registration (`registerDeciderHooks`), the tool-policy prefilter, the runtime seam captured from hook contexts, and the classifier catalog conversion/exclusion contract.
 
 | Export | Kind | Description |
 | --- | --- | --- |
@@ -1106,7 +1106,7 @@ Retry guard for the gateway's cold-request capacity 400: the first request of a 
 | `COLD_JUMP_MAX_RETRIES`       | const    | Bounded re-invocations the cold-jump guard performs; the total turn retry budget stays pi's own.                                      |
 | `NO_PUBLIC_DIAGNOSTIC_SIGNAL` | const    | The gateway body of a rejected cold request; the marker a cold-jump terminal error carries.                                           |
 | `isColdJump400Message`        | function | True when a terminal message has the measured signature: that body with all-zero token usage. `isColdJump400Message(message)`         |
-| `withColdJumpRetry`           | function | Retries the cold-jump 400 at the stream layer; downstream consumers only observe the last attempt. **Changed in: pending** — options gain `decideRetry`; `abort`/`fallbackModel` stops retrying and a missing decider keeps the existing loop. `withColdJumpRetry(api, options?)` |
+| `withColdJumpRetry`           | function | Retries the cold-jump 400 at the stream layer; downstream consumers only observe the last attempt. **Changed in: pending** — options gain `decideRetry`; `abort`/`fallbackModel` stop retrying (the wrapper cannot switch models itself — `fallbackModel` means "hand the choice to pi's model layer" with the last attempt surfaced) and a missing decider keeps the existing loop. `withColdJumpRetry(api, options?)` |
 
 ### `src/core/context-ceiling-guard.ts`
 

@@ -613,6 +613,9 @@ async function callClassifier(
 ): Promise<ClassifierResultLike | undefined> {
   if (options.signal?.aborted) return undefined;
   const timeoutMs = options.timeoutMs ?? DEFAULT_DECIDER_TIMEOUT_MS;
+  // A zero budget is a fail-fast contract, not "no deadline": the assistant
+  // answered before the classify call was ever made, so it spends nothing.
+  if (timeoutMs <= 0) return undefined;
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let abortListener: (() => void) | undefined;
@@ -631,15 +634,12 @@ async function callClassifier(
         });
     });
   }
-  const deadline =
-    timeoutMs > 0
-      ? new Promise<undefined>((resolve) => {
-          timer = setTimeout(() => {
-            controller.abort();
-            resolve(undefined);
-          }, timeoutMs);
-        })
-      : undefined;
+  const deadline = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(undefined);
+    }, timeoutMs);
+  });
   try {
     const task = Promise.resolve()
       .then(() =>
