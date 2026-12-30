@@ -57,9 +57,9 @@ name: Publish
 #
 # A --dry-run decision still runs through the CLI first for human review:
 # the summary carries it and nothing else happens.
+# Manual-only (repository rule): publishing must never fire from a push
+# or a PR — an operator dispatches it explicitly with the desired mode.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       mode:
