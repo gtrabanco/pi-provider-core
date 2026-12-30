@@ -83,18 +83,18 @@ the same terminal message the iterator reports.
 
 ## Integration surfaces
 
-| Surface or consumer | Wiring this unit delivers | Status |
-|---------------------|--------------------------|--------|
+| Surface or consumer                                       | Wiring this unit delivers                                                                                               | Status                                                                                                                         |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `composeDefenseChain` / `provider-factory` chain wrappers | the guard's return value satisfies the `AssistantMessageEventStream` shape those wrappers resolve (`result()` included) | `n/a` — those wrappers own their calls; this unit only fixes the guard's return to meet the shape the wrappers already require |
 
 ## Non-functional requirements
 
-| Requirement | Applies to | Status |
-|-------------|-----------|--------|
+| Requirement         | Applies to                     | Status                                                                                                                            |
+| ------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | security-by-default | `src/core/mid-convo-system.ts` | `n/a` — no payload, env or I/O change; the stale-`result`-promise hygiene note in `## Future cost` covers the one behavioral edge |
-| error states | the repair path | covered by AC1/AC2 — every terminal state (repair success, no-repair passthrough error) resolves `result()` instead of crashing |
-| performance | `src/core/mid-convo-system.ts` | covered — no allocation on the passthrough path; the fix is closure-scoped |
-| a11y, i18n-and-copy | this unit | `n/a` — library code, no UI or copy |
+| error states        | the repair path                | covered by AC1/AC2 — every terminal state (repair success, no-repair passthrough error) resolves `result()` instead of crashing   |
+| performance         | `src/core/mid-convo-system.ts` | covered — no allocation on the passthrough path; the fix is closure-scoped                                                        |
+| a11y, i18n-and-copy | this unit                      | `n/a` — library code, no UI or copy                                                                                               |
 
 ## Retirements
 
@@ -126,9 +126,9 @@ none
 
 ## Future cost
 
-| Rule | Binds |
-|------|-------|
-| Any edit inside `lazyStream()` must keep both the iterator spin-guard on `ended` (F1) and a resolvable `result()` (this unit) — the pair is the handle's completeness contract | future sessions touching `src/core/mid-convo-system.ts` |
+| Rule                                                                                                                                                                                                                  | Binds                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Any edit inside `lazyStream()` must keep both the iterator spin-guard on `ended` (F1) and a resolvable `result()` (this unit) — the pair is the handle's completeness contract                                        | future sessions touching `src/core/mid-convo-system.ts`  |
 | The stale-`result`-promise hygiene: `result()` resolves even when a consumer iterates before the lazy module loads or the pi-ai import never resolves — pin it with tests when the failure-path suite is next touched | future sessions touching `test/mid-convo-lazy-*.test.ts` |
 
 ## Applicable tests
@@ -158,21 +158,21 @@ none
 
 ### Planning evidence
 
-| id | claim | authority | receipt |
-|---|---|---|---|
-| PE1 | The repair path's return value lacked `result()` (issue repro on shipped 1.12.1 dist; same shape on this tree) | src/core/mid-convo-system.ts:234 — `lazyStream()` builds push/end/iterator only | read this turn |
-| PE2 | Sibling guards call `stream.result()` unconditionally | context-overflow-classifier.ts:372, reasoning-only-stream-guard.ts:553, cache-anomaly.ts:425, http-attempts.ts:651, cold-jump-retry.ts:126,131 | rg this turn |
-| PE3 | pi-ai's own lazy forward guards with `hasResult(source)` before awaiting | node_modules/@earendil-works/pi-ai/dist/api/lazy.js:22 | read this turn |
-| PE4 | The family oracle resolves the factory stream directly and never failed | /pi-nan-provider/src/mid-convo-system.ts:248 | read this turn |
+| id  | claim                                                                                                          | authority                                                                                                                                      | receipt        |
+| --- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| PE1 | The repair path's return value lacked `result()` (issue repro on shipped 1.12.1 dist; same shape on this tree) | src/core/mid-convo-system.ts:234 — `lazyStream()` builds push/end/iterator only                                                                | read this turn |
+| PE2 | Sibling guards call `stream.result()` unconditionally                                                          | context-overflow-classifier.ts:372, reasoning-only-stream-guard.ts:553, cache-anomaly.ts:425, http-attempts.ts:651, cold-jump-retry.ts:126,131 | rg this turn   |
+| PE3 | pi-ai's own lazy forward guards with `hasResult(source)` before awaiting                                       | node_modules/@earendil-works/pi-ai/dist/api/lazy.js:22                                                                                         | read this turn |
+| PE4 | The family oracle resolves the factory stream directly and never failed                                        | /pi-nan-provider/src/mid-convo-system.ts:248                                                                                                   | read this turn |
 
 ### Obligations
 
-| obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
-|---|---|---|---|---|---|---|---|---|
-| OB1 | AC1 (issue #40 expected behaviour) | the repair-candidate stream exposes a callable result() resolving to the terminal assistant message | P1 | P1 | implement leg | bun test test/mid-convo-guard-result.test.ts exits 0 | Evidence row AC1 | verified |
-| OB2 | AC2 (pi-nan-provider parity contract) | a result()-only consumer observes the repair-success terminal message and the no-repair passthrough error without iterating | P1 | P1 | implement leg | bun test test/mid-convo-guard-result.test.ts exits 0 | Evidence row AC2 | verified |
-| OB3 | issue #14 F1 contract (test/mid-convo-lazy-import.test.ts) | host-free failure path unchanged: the iterator still ends with the gateway error when pi-ai cannot resolve | P2 | P2 | implement leg | bun test test/mid-convo-lazy-import.test.ts exits 0 | Evidence row — regression | verified |
-| OB4 | chain behavior contract (test/defense-chain.test.ts) | composed chain order and guards unchanged | P2 | P2 | implement leg | bun test test/defense-chain.test.ts exits 0 | Evidence row — regression | verified |
+| obligation-id | authority-source                                           | affected-use-case-or-invariant                                                                                              | phase | task | implementation-owner | validator                                            | required-evidence         | status   |
+| ------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----- | ---- | -------------------- | ---------------------------------------------------- | ------------------------- | -------- |
+| OB1           | AC1 (issue #40 expected behaviour)                         | the repair-candidate stream exposes a callable result() resolving to the terminal assistant message                         | P1    | P1   | implement leg        | bun test test/mid-convo-guard-result.test.ts exits 0 | Evidence row AC1          | verified |
+| OB2           | AC2 (pi-nan-provider parity contract)                      | a result()-only consumer observes the repair-success terminal message and the no-repair passthrough error without iterating | P1    | P1   | implement leg        | bun test test/mid-convo-guard-result.test.ts exits 0 | Evidence row AC2          | verified |
+| OB3           | issue #14 F1 contract (test/mid-convo-lazy-import.test.ts) | host-free failure path unchanged: the iterator still ends with the gateway error when pi-ai cannot resolve                  | P2    | P2   | implement leg        | bun test test/mid-convo-lazy-import.test.ts exits 0  | Evidence row — regression | verified |
+| OB4           | chain behavior contract (test/defense-chain.test.ts)       | composed chain order and guards unchanged                                                                                   | P2    | P2   | implement leg        | bun test test/defense-chain.test.ts exits 0          | Evidence row — regression | verified |
 
 ## Triaged steps
 
@@ -207,8 +207,9 @@ One row per acceptance criterion: what was run, exit status/digest, observed out
 | R-AC2 | `bun test test/mid-convo-guard-result.test.ts` | exit 0 | 3 pass / 0 fail — AC2a result()-only consumer observes the repair-success terminal message; AC2b result()-only consumer observes the no-repair passthrough error | leg 1 (P1) |
 | R-REG | `bun test test/mid-convo-lazy-success.test.ts test/mid-convo-lazy-import.test.ts test/defense-chain.test.ts` | exit 0 | 6 pass / 0 fail — F1 host-free failure path and composed chain unchanged | leg 1 (P1) |
 | R-P2 | `bun run check` at 766cf9f52 (P2 re-run: ring + full gate) | exit 0 | 1139 pass / 0 fail across 76 files; coverage-gate PASS (lines 85.97 % / funcs 87.32 %); typecheck clean 208 files | leg 2 (P2) |
+
 | R-P2-changeset | `bun run changeset --type fix --issue 40 --text …` + `prettier --check` on the fragment and the unit's code files | exit 0 | fragment `.changesets/2026-12-29-fix-68e24020.md` written (fix, issue 40, prettier-formatted); prettier-check clean on `src/core/mid-convo-system.ts`, `test/mid-convo-guard-result.test.ts`, the fragment; repo-wide `bun fmt --check` still lists 8 pre-existing offenders (none of them the unit's files) | leg 2 (P2) |
-|---|---|---|---|---|
+| -------------- | ----------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
 
 ## Progress log
 

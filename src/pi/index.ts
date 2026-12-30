@@ -45,3 +45,8 @@ export {
   GPU_MCP_SUFFIX,
 } from "../core/gate.ts";
 export { mediaToolsEnabled } from "../core/media-gate.ts";
+export {
+  evaluateDeciderToolPolicy,
+  registerDeciderHooks,
+  type DeciderHooksOptions,
+} from "../core/decider.ts";

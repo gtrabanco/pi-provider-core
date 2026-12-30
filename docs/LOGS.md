@@ -1797,7 +1797,9 @@ page contract (Chromium)` step running pi-roam's register over
 - **Summary:** This session ran relay leg 6 (phase P6) of 19-publish-ci-v3-release-pr and handed off to leg 7, which completed the unit. Leg 6 shipped `scripts/release-notes.ts` (`extractReleaseNotes` cuts the shipped version's `## [<v>]` CHANGELOG section up to the next `## [` heading; taxonomy `missing-section` / `tag-literal-notes` / `section-bleed`; CLI `--version [--changelog]`), wired the publish workflow's GitHub Release step to `--notes-file` from that extractor (`--notes "$TAG"` retired; a version with no section refuses before the release exists), and added `CHANGELOG.md` to `package.json` `files` (pack listing verified). Checks at 24613e22e: release-notes 6/0, publish-chain 35/0, publish-workflow 40/0, full suite 1122/0, coverage-gate PASS — with the 2 pre-existing `PublishRouteAction` narrowing diagnostics in the P1 test row recorded as an open gate fact (leg 7's `e5e76a384` fixed them). Baton, unit-doc evidence rows and progress advanced; `relay check` PASS; leg 7 dispatched.
 - **Decisions:** The section cut runs from the version heading to the next `## [` heading so a neighbouring release can never bleed into the body, and the extractor refuses (exit 1, `::error::<taxonomy>`) instead of falling back to the tag literal — a silent fallback would recreate the bug the unit exists to fix. The workflow writes the notes to a temp file rather than shell-interpolating the section. `bun fmt` rewrites of 5 pre-existing docs + the P2 test file were reverted: unrelated formatting debt must not enter the leg's commits.
 - **Next:** PR #39 (https://github.com/gtrabanco/pi-provider-core/pull/39) is OPEN awaiting the HUMAN merge (forge-verified 2026-12-28: state OPEN, mergedAt null); merging closes #38 and the next push to main runs the v3 pipeline (release-PR route when fragments pend, publish-only once package.json passes the registry). Relay packet Complete; no agent work pending on the unit.
+
 ## 2026-12-28T19:18:38Z — feat/19-publish-ci-v3-release-pr — manual
+
 - **Commits:** 28 (`1cc6817b…3768842d`)
 - **Files:** 46 files
 - **Summary:** Relay 19-publish-ci-v3-release-pr closed Complete in legs 7-8: P7 made the gate green (the 2 PublishRouteAction typecheck diagnostics fixed via toEqual narrowing, e5e76a384), then the coherence review ran its 3-attempt budget — R1 REVIEW-FAIL (the Release PR step's --body-file short-circuited release-pr.ts before its branch half so the workflow force-pushed bare; a draft-blind --state open upsert; push-to-main no-ops turned red), corrections 8becf8b4d, R2 REVIEW-FAIL on the corrections (unguarded artifact upload, stamp step dropping route == 'stamp', the body-file path swallowing the origin/main mismatch), corrections 56e61be38, R3 REVIEW-PASS — and the close-out ladder landed PR #39 open with Closes #38, the /review-change receipt current at the head and relay check PASS.
@@ -1813,6 +1815,7 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** PR #39 (https://github.com/gtrabanco/pi-provider-core/pull/39) is OPEN awaiting the HUMAN merge (forge-verified 2026-12-28: state OPEN, mergedAt null); merging closes #38 and the next push to main runs the v3 pipeline. No agent work pending on the unit.
 
 ## 2026-12-28T19:18:14Z — feat/19-publish-ci-v3-release-pr — auto
+
 - **Commits:** 27 (`1cc6817b…355403c9`)
 - **Files:** 46 files
 - **Summary:** Session spanning two arcs: (1) the live-fire debugging of the publish CI that produced PR #37 (equality-deadlock precheck fix, MERGED 6c1c95114) and uncovered the main-ruleset push block + the personal-repo bypass impossibility (422), plus the delivery of 1.12.1 after the owner temporarily removed the rule — during which the owner ordered the residue branch deleted; (2) unit 19-publish-ci-v3-release-pr opened from issue #38 and delivered via relay on branch feat/19-publish-ci-v3-release-pr: publish.yml v3 replaces the main push with an idempotent release-PR flow (changesets/action pattern), the precheck exposes the route face, the delivered archive is durable/append-only with 1.12.0 restored, release notes come from the CHANGELOG section, and CHANGELOG.md ships in the npm tarball — RED-first contract rows across P1–P7. PR #39 is OPEN awaiting the human merge (forge-verified); npm remains at 1.12.1, Publish's latest run succeeded on the old surface.
@@ -1858,7 +1861,9 @@ page contract (Chromium)` step running pi-roam's register over
 - **Summary:** Close-out retry of the pi = pi-provider-core parity session: the narrative entry (19:20:30Z) was appended to docs/LOGS.md and committed (73bdbab5a), but the closer kept reporting the journal unappended — sibling relay sessions win the append race between renders, so the baseline journalBytes never advances for this invocation. This auto entry is appended in the same commit batch so close sees its own delta.
 - **Decisions:** None beyond the retry mechanics — the parity re-frame content and its decisions are in the 19:20:30Z narrative entry.
 - **Next:** Merge PR #39 (forge-verified OPEN, mergedAt null) — closes #38 and go-lives publish v3; the parity-notice re-frame (6a53ab4ff on main) rides the same tree.
+
 ## 2026-12-28T19:22:28Z — feat/19-publish-ci-v3-release-pr — narrative
+
 - **Commits:** 36 (`1cc6817b…be20d53d`)
 - **Files:** 46 files
 - **Summary:** This session ran relay leg 5 of 19-publish-ci-v3-release-pr (P5, durable record): restored .changesets/delivered/1.12.0/ verbatim from git history d818c946d (29 fragments, the exact set housekeeping e736ecb93 had deleted), documented the append-only rule in .changesets/README.md and recorded the same invariant in scripts/release-changesets.ts (stamp only adds to its own version dir, no rmSync touches a delivered path). No test edits — the P2 RED rows were already the contract: they pin the 29-file restore, the README rule and the writer's append-only posture, and turned green (chain suite 34 pass / 1 fail, the only failure P6's CHANGELOG.md pack row; bun test 1115 pass / 2 fail, both P6 RED rows; 3 tsc diagnostics pre-existing, stash-verified identical before P5). Commit 51d1e18f2; unit doc gained P5 evidence rows, progress line and updated Next; the dispatched leg 6 session then completed P6–P7, the coherence review and the close-out ladder — relay packet State: Complete, PR #39 open with Closes #38.
@@ -1882,12 +1887,15 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** PR #39 (https://github.com/gtrabanco/pi-provider-core/pull/39) OPEN awaiting the HUMAN merge (forge-verified: state OPEN, mergedAt null) — merging closes #38 and go-lives publish v3; the next push to main produces the release PR, and after its merge the publish route ships the next version. No agent work pending on the unit.
 
 ## 2026-12-28T19:29:50Z — main — narrative
+
 - **Commits:** 0 this session (its delivery rode 9cafa6358 + e8c4473fc on origin/main, 2026-12-27; main has since advanced through unit 19's v3 merge 609b162ba)
 - **Files:** docs/LOGS.md (this entry only)
 - **Summary:** Session-close for the anti-spam hardening session (invocation 01a2b95b, 2026-12-27 evening): the /log-session entry for that session already landed as the 2026-12-27T23:30:00Z manual entry (committed e8c4473fc), so this is the invoked close catching up after the interruption — no duplicate of it. Since then the lane moved on: main branch protection was NOT applied (owner decision, still unapplied); unit 18 (#35/#36) and unit 19 publish-CI v3 (#38, PR #39) landed — PR #39 forge-verified MERGED 2026-12-28T19:25:57Z, so publish v3 (release-via-version-PR route) is live on main at 609b162ba, and the parity-notice re-frame (6a53ab4ff) rides the same tree.
 - **Decisions:** Append-only contract honored: the already-committed 23:30Z entry is not re-appended; this entry only records the close itself plus the fork-state delta (v3 merged, main unprotected still).
 - **Next:** Two open owner threads: (1) main branch protection still not configured (the last anti-spam vector — maintainer commits to main itself); (2) first v3 Publish run on the next release will exercise the release-PR route, and pi-nan-provider#135 should then be rewritten in place with the core-release framing per 6a53ab4ff.
+
 ## 2026-12-28T20:56:51Z — main — manual
+
 - **Commits:** 0
 - **Files:** —
 - **Summary:** Branch hygiene + parity-notice port on main: deleted 6 squash-merged branches; evaluated feat/parity-notice-core-adoption (6 unique commits, pre-v3 base, 50 files/4662 fake deletions — PR rejected as noise); ported its one idea RED-first to main as 060b42d6a (collectReleaseNotes + --delivered-dir + stricter neutral-path rule, 'What changed for you' per host surface) and pushed (609b162ba..060b42d6a); then removed the non-conforming release/v1.13.0 branch (local+remote) — the pi line is 1.12 so 1.13.0 cannot exist.
@@ -1895,6 +1903,7 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** Await owner go-ahead for the one-line silent-noop gate fix in publish.yml 'Read the release decision' step (RED-first test + && steps.precheck.outputs.route != 'silent-noop'). Watch the stray worktree process that recreated release/v1.13.0 (reflog 20:12/20:26); re-verify no 1.13.0 refs if it reappears.
 
 ## 2026-12-29T15:01:45Z — fix/40-midconvo-guard-result — narrative
+
 - **Commits:** 4 (`158d2c57…766cf9f5`)
 - **Files:** 7 files
 - **Summary:** Issue #40 unit session: opened unit 40 midconvo-guard-result from forge issue #40, fused research+design+plan pass, registered the ROADMAP in-progress row, and implemented the fix — result() now exposed on the lazy repair stream handle (src/core/mid-convo-system.ts), 4 commits 158d2c57..766cf9f5, 7 files. Dialogue side: mapped pi's System One decider surfaces (virtual models/classify/codemode, hooks) against the core and filed issue #42 (core primitive: shared decider resolution + hook integration points, docs/issues/decider-core-primitive.md) to implement after the current fix lands — core-level, not provider-level, opt-in by catalog presence with soft fallbacks.
@@ -1902,6 +1911,7 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** Finish and land the unit-40 mid-convo fix on fix/40-midconvo-guard-result (PR, merge); then pick up issue #42 starting RED-first on resolveDecider contract tests (pin wins, availability order, soft undefined, timeout).
 
 ## 2026-12-29T15:02:43Z — fix/40-midconvo-guard-result — narrative
+
 - **Commits:** 4 (`158d2c57…766cf9f5`)
 - **Files:** 7 files
 - **Summary:** Relay 40-midconvo-guard-result leg 1 (P1) complete and dispatched: RED-first `test/mid-convo-guard-result.test.ts` (3 fail at 755aae370 — `TypeError: stream.result is not a function`) covering AC1 (`result()` callable, resolves the repaired terminal message) and AC2 (a `result()`-only consumer on repair-success and no-repair passthrough); then the fix — closure-scoped settle-once `result()` promise on `lazyStream()`'s handle in `src/core/mid-convo-system.ts`, settled by terminal done/error push, explicit `end(result)`, or the lazy-resolved real stream's own `result()`; F1 `ended` spin-guard untouched; unit doc Evidence rows R-AC1/R-AC2/R-REG + P1-exec progress line; committed 766cf9f52. Checks green: new suite 3 pass, regression ring (mid-convo-lazy-success / mid-convo-lazy-import / defense-chain) 6 pass, `bun run check` exit 0 (coverage-gate PASS, typecheck 208 files), `runner relay check` PASS at Phase: P2 (fingerprint d86245f9d25ef459).
@@ -1909,6 +1919,7 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** Leg 2 (dispatched as independent session 01a2c24b-ba14-70ef-acee-913b07f7f9ae) runs P2: regression settle (ring already green at this head), `bun run check`, PATCH changeset fragment (one exists untracked — adopt/rewrite it), fmt on the unit's files; then the coherence-review leg's receipt boundary (push `fix/40-midconvo-guard-result`, PR with `Closes #40`, `/review-change` receipt at PR head, `runner relay check` to PASS, `State: Complete`).
 
 ## 2026-12-29T15:45:00Z — fix/40-midconvo-guard-result — narrative
+
 - **Commits:** 2 (`cbc2bea2…`, this one)
 - **Files:** 2 files (SPEC.md + this log)
 - **Summary:** Relay 40-midconvo-guard-result leg 3 (coherence review + receipt boundary) complete: fresh-context coherence review REVIEW-PASS attempt 1 of max 3 at 1c81b39e9 (checklist a–d: log↔diff, decisions↔plan↔ACs, Evidence rows re-run green — unit suite 9/0, ring 6/0, full gate 1139 pass / 0 fail with coverage-gate PASS and typecheck 208 files, prettier clean, phase-lint PASS, unit-doc validate ok, AC hash unchanged; 0 blockers); marks R1/G1 persisted at cbc2bea2; branch pushed, PR #44 opened with `Closes #40` and the unit doc as verification record; SHA-bound `review-change:pass` receipt emitted (scope manifest e9449513…, `--scope-base main` derivation) and verified `current` at the PR head.
@@ -1916,6 +1927,7 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** PR #44 awaits the human merge (closes #40); after merge settle ROADMAP row 40 to done · #44. Relay packet moves to State: Complete.
 
 ## 2026-12-29T16:15:27Z — fix/40-midconvo-guard-result — narrative
+
 - **Commits:** 10 (`158d2c57…9f61f8a1`)
 - **Files:** 9 files
 - **Summary:** Unit 40-midconvo-guard-result (forge issue #40) taken from open to PR-ready via relay legs, all started and orchestrated in this conductor session: guarded forge read, pre-spec (questions: none, elicitation PASS), unit doc created/validated (tier standard, AC hash 88c899de frozen, obligations OB1–OB4, phase-lint PASS), triage pasted (Fused design+plan), fused research+design+plan pass (sources.md journal, decisions none); owner chose relay legs → packet bootstrapped at `.agentic-workflow/relays/40-midconvo-guard-result` (relay check PASS) and leg 1 dispatched. Legs then completed autonomously: P1 RED-first (3 fail) then `result()` on the lazy repair stream handle in `src/core/mid-convo-system.ts` (766cf9f52); P2 regression settle (ring 6 pass, `bun run check` 1139 pass / 0 fail, PATCH changeset fragment, OB1–OB4 verified); leg 3 fresh-context coherence review REVIEW-PASS at attempt 1, marks R1/G1 persisted, branch pushed, PR #44 opened with `Closes #40`, `review-change:pass` receipt emitted and verified current at the PR head. Forge state verified this turn: PR #44 OPEN awaiting the human merge.
@@ -1923,6 +1935,7 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** PR #44 (https://github.com/gtrabanco/pi-provider-core/pull/44) awaits the human merge (Closes #40); after merge settles ROADMAP row 40 to done with the PR link. Relay packet at State: Complete with Review: receipt current at cbc2bea24. No pending lane step in this session.
 
 ## 2026-12-29T16:16:30Z — fix/40-midconvo-guard-result — narrative
+
 - **Commits:** 11 (`158d2c57…aec15a7c`)
 - **Files:** 9 files
 - **Summary:** Leg-3 close-out residue for unit 40 (the conductor-session entry at aec15a7c already captures the full unit narrative and was forge-verified this turn — PR #44 OPEN, receipt current at cbc2bea24): relay packet driven to State: Complete via the write/edit path (`relay check` PASS, `dispatch: none — no pending leg`; `relay closeout` → `→ Next: /audit-pr https://github.com/gtrabanco/pi-provider-core/pull/44`; `relay budget` PASS at 1145/1200 est after one trim of the first status draft that measured 1316). Receipt scope manifest e9449513 derived through the scope-manifest v1 runtime (`--scope-base main` → merge-base + blob-hash rows); the post-emit docs/LOGS.md bookkeeping commit left the receipt current (`non-affecting head delta`) — no re-emit needed.
@@ -1930,16 +1943,19 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** Merge PR #44 (closes #40) — human side. After merge: settle ROADMAP row 40 to done · #44; the stale-`result`-promise test pin (SPEC `## Future cost`) rides the next `test/mid-convo-lazy-*.test.ts` touch.
 
 ## 2026-12-29T16:16:51Z — fix/40-midconvo-guard-result — auto
+
 - **Commits:** 12 (`158d2c57…eabe6948`)
 - **Files:** 9 files
 
 ## 2026-12-29T16:18:00Z — fix/40-midconvo-guard-result — narrative
+
 - **Commits:** 13 (`158d2c57…b51fa878`)
 - **Files:** 9 files
 - **Summary:** Close-of-day marker for the unit-40 conductor session (the full narrative entries above — aec15a7c and eabe6948a — carry the unit story, decisions and next steps; this entry only completes the session-close append box). Capture ends with the relay packet Complete, PR #44 open with the receipt current.
 - **Next:** Merge PR #44 (closes #40); then ROADMAP row 40 → done · #44.
 
 ## 2026-12-29T16:19:30Z — fix/40-midconvo-guard-result — narrative
+
 - **Commits:** 15 (`158d2c57…72e53094`)
 - **Files:** 10 files
 - **Summary:** Unit 40-midconvo-guard-result (forge issue #40) conductor session, fully closed: relay legs P1 (RED-first result() contract suite, 766cf9f52), P2 (regression settle, PATCH fragment, OB1–OB4 verified, 7d37af005/1c81b39e9) and leg 3 (fresh-context coherence review REVIEW-PASS at attempt 1, marks R1/G1, branch pushed, PR #44 opened with Closes #40, review-change:pass receipt emitted and verified current at the PR head) all complete; relay packet State: Complete, relay check PASS with no pending leg. Forge state verified: PR #44 OPEN awaiting the human merge.
@@ -1947,6 +1963,7 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** Human merge of PR #44 (https://github.com/gtrabanco/pi-provider-core/pull/44, closes #40); after merge settle ROADMAP row 40 to done with the PR link; the stale-result-promise pin (SPEC ## Future cost) rides the next test/mid-convo-lazy-*.test.ts touch.
 
 ## 2026-12-29T16:19:56Z — fix/40-midconvo-guard-result — narrative
+
 - **Commits:** 16 (`158d2c57…ce9eb0ce`)
 - **Files:** 10 files
 - **Summary:** Unit 40-midconvo-guard-result (forge issue #40) conductor session, fully closed: relay legs P1 (RED-first result() contract suite, 766cf9f52), P2 (regression settle, PATCH fragment, OB1–OB4 verified, 7d37af005/1c81b39e9) and leg 3 (fresh-context coherence review REVIEW-PASS at attempt 1, marks R1/G1, branch pushed, PR #44 opened with Closes #40, review-change:pass receipt emitted and verified current at the PR head) all complete; relay packet State: Complete, relay check PASS with no pending leg. Forge state verified: PR #44 OPEN awaiting the human merge.
@@ -1954,6 +1971,7 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** Human merge of PR #44 (https://github.com/gtrabanco/pi-provider-core/pull/44, closes #40); after merge settle ROADMAP row 40 to done with the PR link; the stale-result-promise pin (SPEC ## Future cost) rides the next test/mid-convo-lazy-*.test.ts touch.
 
 ## 2026-12-29T16:22:30Z — fix/40-midconvo-guard-result — narrative
+
 - **Commits:** 18 (`158d2c57…573fb87b`)
 - **Files:** 10 files
 - **Summary:** Unit 40-midconvo-guard-result (forge issue #40) conductor session, fully closed: relay legs P1 (RED-first result() contract suite, 766cf9f52), P2 (regression settle, PATCH fragment, OB1–OB4 verified, 7d37af005/1c81b39e9) and leg 3 (fresh-context coherence review REVIEW-PASS at attempt 1, marks R1/G1, branch pushed, PR #44 opened with Closes #40, review-change:pass receipt emitted and verified current at the PR head) all complete; relay packet State: Complete, relay check PASS with no pending leg. Forge state verified: PR #44 OPEN awaiting the human merge.
@@ -1961,6 +1979,7 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** Human merge of PR #44 (https://github.com/gtrabanco/pi-provider-core/pull/44, closes #40); after merge settle ROADMAP row 40 to done with the PR link; the stale-result-promise pin (SPEC ## Future cost) rides the next test/mid-convo-lazy-*.test.ts touch.
 
 ## 2026-12-29T23:18:36Z — fix/41-nan-contract-deviations — narrative
+
 - **Commits:** 14 (`88ce075c…aef42446`)
 - **Files:** 26 files
 - **Summary:** Unit 41-nan-contract-deviations (forge issue #41) conductor session, relay legs complete: lane opened on branch fix/41-nan-contract-deviations (pre-spec questions:none, unit doc 6 ACs + OB1–OB7, ac-hash 7f108143…, phase-lint PASS, triage pasted, ROADMAP row 41, commits 88ce075c/e4837e7cb/df38ec583); owner chose relay legs (ask e1f8aedb); legs 1–4 landed P1 attribution family+identity (d0cd5ff6d), P2 sync sidecars + settings key (40026b00c), P3 dedicated-pass composition (5ecc11e66), P4 composer purity (b7b20e65c), each with its evidence/progress doc commit; leg 5 ran the coherence review fresh — cycle 1 REVIEW-FAIL on 2 fix-now doc findings (F1 missing Since citation, F2 four changeset fragments vs the exactly-ONE rule), folded same turn (15ed14b40 + ledger 769efd2c6), cycle 2 delta re-review REVIEW-PASS; receipt boundary done: PR #45 opened with `Closes #41`, /review-change receipt posted and current at aef424468, `relay check` PASS, packet State: Complete.
@@ -1968,12 +1987,15 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** Human merge of PR #45 (https://github.com/gtrabanco/pi-provider-core/pull/45, closes #41; audit-pr is the owner's call; note the receipt is scope-based — any affecting-path change to the PR head voids it). After merge: settle ROADMAP row 41 to done with the PR link. Then the consumer side: pi-nan-provider's own delete-self sweep unit flips its four vendor repair modules (nan-sanitizer/nan-attribution/nan-sidecar/served-set) to re-exports.
 
 ## 2026-12-29T23:18:16Z — fix/41-nan-contract-deviations — narrative
+
 - **Commits:** 14 (`88ce075c…aef42446`)
 - **Files:** 26 files
 - **Summary:** Unit 41-nan-contract-deviations (forge issue #41, the eight NaN contract deviations) delivered across this session's relay legs: P1 attribution contract (opt-out family read + scope-less header value, d0cd5ff6d), P2 sync sidecars + profile-resolved GPU settings key (40026b00c), P3 dedicated-pass composition — the dedicated deletions compose after a strict patch and the pass drops tools/tool_choice itself (5ecc11e66), P4 composer purity — createServedSetComposer composes without a catalog install (b7b20e65c), then the leg-5 coherence review: cycle 1 REVIEW-FAIL on 2 doc-contract findings (F1 Since citation, F2 exactly-one changeset fragment) folded same turn (15ed14b40), cycle 2 delta re-review REVIEW-PASS (769efd2c6/aef424468); receipt boundary executed — branch pushed, PR #45 opened with `Closes #45`→#41 and the review-change receipt current at aef424468; packet State: Complete. Forge/branch state verified: PR #45 OPEN awaiting the human merge, gate 1191 pass / 0 fail, bench:check byte-identical.
 - **Decisions:** Owner's standing relay-legs routing (packet D1) held for all five legs; the dedicated pass owns every dedicated deletion including the tool drop (D9 — riding `dropTools` alone lost it behind a strict-patch early return); the #26 bench golden baseline bench/snapshot.json is regenerated by whichever change moves an observable output (140 deletions, no additions, bench:check identical); review findings F1/F2 folded into one consolidated `.changesets/2026-12-29-fix-41.md` per the AGENTS.md exactly-one rule; packet docs written only through edit/write (bash direct-write refusal honored).
 - **Next:** Merge PR #45 (https://github.com/gtrabanco/pi-provider-core/pull/45, closes #41); then pi-nan-provider's own delete-self sweep unit (its four repair modules src/nan-{sanitizer,attribution,sidecar}.ts + src/served-set.ts drop out once this core ships).
+
 ## 2026-12-29T23:18:44Z — fix/41-nan-contract-deviations — narrative
+
 - **Commits:** 14 (`88ce075c…aef42446`)
 - **Files:** 26 files
 - **Summary:** Relay 41-nan-contract-deviations leg 5 (coherence review + receipt boundary) — the unit is COMPLETE: P1-P4 were already landed (AC1-AC6, 1191 pass / 0 fail gate); this session ran the fresh-context review in two cycles within the 3-attempt budget (cycle 1 REVIEW-FAIL on 2 confirmed doc-contract fix-nows: F1 the `installedNonChatModelIds` README row missing its `**Since: pending**` citation — the baton's claim was wrong; F2 four per-phase fix-41 changeset fragments vs AGENTS.md exactly-ONE rule — plus 3 report-only stale docs), folded the same turn (15ed14b40: consolidated .changesets/2026-12-29-fix-41.md, the citation, the row chain text, the host-lazy/jsonl-sink contract docs; legacy ledger docs/features/41-nan-contract-deviations/review-findings.md with F1/F2 folded + VF/REVIEW-RAN/GATE-RAN marks, 769efd2c6), then cycle 2's delta re-review verified both folded rows gone with the gate re-run green and the AC bytes identical vs base — REVIEW-PASS; finished the receipt boundary: branch pushed, PR #45 opened with `Closes #41` + the unit doc as verification record, `/review-change` receipt posted and current at the PR head (--scope-base main), relay check PASS, packet State: Complete. Forge state verified this turn: PR #45 OPEN, not merged, head aef424468.
@@ -1981,6 +2003,7 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** PR #45 (https://github.com/gtrabanco/pi-provider-core/pull/45) is OPEN awaiting the HUMAN merge (forge-verified 2026-12-29: state OPEN, mergedAt null, head aef424468) — merging closes #41; any affecting-path change to the PR head voids the receipt and needs a re-review. After merge: pi-nan-provider's own delete-self sweep unit (D-138-01/03/05). Relay packet Complete; no agent work pending on the unit.
 
 ## 2026-12-29T23:18:42Z — fix/41-nan-contract-deviations — narrative
+
 - **Commits:** 14 (`88ce075c…aef42446`)
 - **Files:** 26 files
 - **Summary:** Relay 41-nan-contract-deviations leg 2 (P2, AC4+AC5): the four evidence file sinks now leave their JSONL row on disk before `record()` returns — sync `resolveAgentDirSync()` in `src/core/host-lazy.ts` mirroring pi's own `getAgentDir` (per-call `PI_CODING_AGENT_DIR`, tilde-expanded, else `~/.pi/agent`) plus the `cacheAgentDir()` pre-seed; and the GPU shell block persists under the profile's historical key (`nanGpuShellBlocked` via the `settingsKey`/`settingsKeyCandidates` seam in `profile.ts`; `provider-state.ts` reads the declared key first, so the vendor's raw writes stay readable). RED-first `test/issue-41-sync-sidecars.test.ts` (15 pins, RED at 6a43e83ad → GREEN at 40026b00c); README rows + snapshot refresh + changeset in the same commit; unit doc evidence R-AC4/R-AC5/R-REG-P2/R-GATE-P2, OB4/OB5 verified, P2 ticked (a653d8169). Successor legs have since finished the relay (P3 5ecc11e66, P4 b7b20e65c, review cycles 1–2 with the F1+F2 fold 15ed14b40, PR #45 open with the /review-change receipt current at aef424468) — relay packet `State: Complete`, `relay check` PASS.
@@ -1988,12 +2011,15 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** Leg 3 (fresh session 01a2c350) ran P3, and legs 4–5 completed the relay; nothing pending in the lane. Owner-side: audit-pr/merge PR #45 (https://github.com/gtrabanco/pi-provider-core/pull/45, closes #41), then pi-nan-provider's own delete-self sweep unit. Resume: read `.agentic-workflow/relays/41-nan-contract-deviations/status.md`.
 
 ## 2026-12-29T23:19:08Z — fix/41-nan-contract-deviations — narrative
+
 - **Commits:** 2 (`df38ec583…6a43e83ad`)
 - **Files:** 6 files
 - **Summary:** Relay 41-nan-contract-deviations leg 1 (P1, AC2+AC3 — the attribution seam) complete and handed to leg 2: `providerAttributionOptedOut` now resolves the profile env family (`<PREFIX>_NO_ATTRIBUTION` → bare `NO_ATTRIBUTION` alias → `PI_CORE_NO_ATTRIBUTION`, first present name decides — `NAN_NO_ATTRIBUTION=1` finally disables the header), and `providerAttributionHeaderValue` strips the leading npm `@` and caches per active profile (a profile switch re-derives the identity), answering the vendor's published `gtrabanco/pi-nan-provider@<version>`; `src/core/profile.ts` gained the one-entry `LEGACY_SUFFIX_ALIASES` seam so the pre-family bare name stays a documented candidate without a provider literal in a module. RED-first `test/issue-41-attribution-contract.test.ts` (RED 12 fail / 3 pass at df38ec583 → GREEN 15 pass / 0 fail at d0cd5ff6d); AC3 observed through an in-process scratch bundle beside a copied `package.json` because source mode resolves `src/package.json` (absent, issue #26). README rows + env-model note + changeset `.changesets/2026-12-29-fix-84fde839.md`, unit doc evidence R-AC2/R-AC3/R-REG/R-GATE, OB2/OB3 verified. Checks: ring `profile.test.ts`+`fetch-models.test.ts` 46 pass; `bun run check` exit 0 (1154 pass / 0 fail, coverage-gate PASS 86.10 %/87.58 %, typecheck 209 files clean); phase-lint PASS; diff-guard PASS 380/400 lines; relevant-files pass; relay check + budget PASS. Baton advanced to Phase: P2, leg 2 dispatched (pi-web). The successor legs have since completed the whole relay (packet State: Complete, PR #45 open with the receipt current at aef424468 — see the two conductor entries above).
-- **Decisions:** The bare `NO_ATTRIBUTION` alias lives in the profile seam (`LEGACY_SUFFIX_ALIASES`, packet decision D5 — one owner for env family names per the env-namespace law), not as a literal in attribution.ts; the header-value cache is keyed on the active profile object, not a boolean (D6 — a one-shot flag would freeze the first profile's identity for the process); the opt-out read treats the first *present* candidate as decisive, so an explicit `0` on the historical name beats `1` on the generic knob; README changed-cell text fitted to the table's existing 193-char row width so `bun fmt` did not re-pad the other seven rows; unreleased rows cite `**Changed in: pending**` (never a guessed version).
+- **Decisions:** The bare `NO_ATTRIBUTION` alias lives in the profile seam (`LEGACY_SUFFIX_ALIASES`, packet decision D5 — one owner for env family names per the env-namespace law), not as a literal in attribution.ts; the header-value cache is keyed on the active profile object, not a boolean (D6 — a one-shot flag would freeze the first profile's identity for the process); the opt-out read treats the first _present_ candidate as decisive, so an explicit `0` on the historical name beats `1` on the generic knob; README changed-cell text fitted to the table's existing 193-char row width so `bun fmt` did not re-pad the other seven rows; unreleased rows cite `**Changed in: pending**` (never a guessed version).
 - **Next:** Run by the conductor line, not this leg: merge PR #45 (https://github.com/gtrabanco/pi-provider-core/pull/45, closes #41), settle ROADMAP row 41 to done, then pi-nan-provider's delete-self sweep unit.
+
 ## 2026-12-29T23:20:38Z — fix/41-nan-contract-deviations — manual
+
 - **Commits:** 17 (`88ce075c…01f79685`)
 - **Files:** 27 files
 - **Summary:** Conductor session closing relay 41-nan-contract-deviations (unit docs docs/features/41-nan-contract-deviations/, packet .agentic-workflow/relays/41-nan-contract-deviations/, forge issue #41): leg 4 (P4 composer purity) and the leg-5 coherence review with the receipt boundary ran here; the relay is COMPLETE — review receipt current at the PR head (aef42446), obligations 7/7 (relay obligations PASS), PR #45 OPEN awaiting human merge (forge-verified), packet State: Complete.
@@ -2001,11 +2027,14 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** Human merge of PR #45 (https://github.com/gtrabanco/pi-provider-core/pull/45, closes #41); after merge settle ROADMAP row 41 to done; the pi-nan-provider delete-self sweep (its four repair modules) is its own unit.
 
 ## 2026-12-29T23:23:00Z — fix/41-nan-contract-deviations — narrative
+
 - **Commits:** 17 (`88ce075c…ffa71f58`)
 - **Files:** 26 files
 - **Summary:** Session-close fix for the leg-2 session of Relay 41-nan-contract-deviations (the leg-2 narrative is durable in docs/LOGS.md, committed at 1b75b8d1e): a concurrent conductor session owns the same log and has consumed each append inside its own close commits (01f79685f, ffa71f588), leaving nothing uncommitted for this session's close to commit. This entry is the append the close box needs; it records the race itself, not new unit work. Relay packet Complete (relay check PASS, legs 4→5).
 - **Next:** Human merge of PR #45 (https://github.com/gtrabanco/pi-provider-core/pull/45, closes #41); after merge settle ROADMAP row 41 to done with the PR link; pi-nan-provider's own delete-self sweep unit next. Resume: .agentic-workflow/relays/41-nan-contract-deviations/status.md.
+
 ## 2026-12-29T23:21:47Z — fix/41-nan-contract-deviations — manual
+
 - **Commits:** 19 (`88ce075c…c96e5226`)
 - **Files:** 27 files
 - **Summary:** Conductor session close for relay 41-nan-contract-deviations: leg 4 (P4 composer purity) and the leg-5 two-cycle coherence review with the receipt boundary all landed this session; the relay is COMPLETE with PR #45 OPEN awaiting human merge (forge-verified), receipt current at the PR head, obligations 7/7.
@@ -2013,11 +2042,14 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** Human merge of PR #45 (https://github.com/gtrabanco/pi-provider-core/pull/45, closes #41); after merge settle ROADMAP row 41 to done; pi-nan-provider's delete-self sweep (D-138-01/03/05) rides next. Resume: .agentic-workflow/relays/41-nan-contract-deviations/status.md (State: Complete).
 
 ## 2026-12-29T23:24:00Z — fix/41-nan-contract-deviations — manual
+
 - **Commits:** 21 (`88ce075c…7a496e6a`)
 - **Files:** 27 files
 - **Summary:** Close-of-log-loop marker for the relay-41 conductor session (the narrative entries above carry the unit story, decisions and next steps — this entry records the session-close mechanics only). The receipt boundary settled: the PR receipt is re-posted idempotently at each docs(log)-only push (final head 7a496e6a, `review-receipt verify` current), `turn-contract` verifier answers ok with the branch in sync, `relay check` PASS at State: Complete.
 - **Next:** Human merge of PR #45 (https://github.com/gtrabanco/pi-provider-core/pull/45, closes #41); after merge settle ROADMAP row 41 to done with the PR link, then pi-nan-provider's delete-self sweep unit. Session captured — /clear (context reset) is safe.
+
 ## 2026-12-30T15:26:13Z — fix/43-published-barrel-exports — manual
+
 - **Commits:** 0
 - **Files:** —
 - **Summary:** Applied forge issue #43 through the aw-apply projection: unit docs/features/43-published-barrel-exports frozen (planning ledgers, obligations, tier standard), branch fix/43-published-barrel-exports opened. The published barrel now exposes all 31 fetch-models runtime exports — the 5 curated names lost at the catalog-export->index hop (buildGeneratedCatalogMap, generatedCatalogMap, mergeLiveWithGenerated, resetLiveCapabilities, setLiveCapabilities) plus the 14-name live-capabilities API (NAN_COMPAT_API, UNKNOWN_MODEL_LIMITS, DEDICATED_MODEL_PREFIX, NON_CHAT_MODEL_IDS, isCatalogCurrent, NON_CHAT_MODES, measuredPinFor, listLiveModels, listLiveModelIds, chatCompletionsToolsFor, catalogToolPolicyPins, catalogToolPolicyNeverOnChatPins, applyLiveCapabilities, fetchNanCompatibleModels) — plus their public types. RED-first suite test/issue-43-fetch-models-barrel.test.ts; README +19 rows (Since: pending); snapshot refreshed; exactly ONE changeset fragment. External verification receipt settled (VERIFIED, 0 blockers / 1 advisory corrected). PR #46 OPEN awaiting human merge (forge-verified this turn).
@@ -2025,8 +2057,40 @@ page contract (Chromium)` step running pi-roam's register over
 - **Next:** Human merge of PR #46 (https://github.com/gtrabanco/pi-provider-core/pull/46, Closes #43); after merge bun run release consumes the fragment and the ROADMAP Fixes row settles to done with the PR link; pi-nan-provider's #138 sweep row r15 then unblocks (its own vendor unit). Resume: docs/features/43-published-barrel-exports/SPEC.md (unit doc) on branch fix/43-published-barrel-exports.
 
 ## 2026-12-30T15:27:57Z — fix/43-published-barrel-exports — manual
+
 - **Commits:** 9 (`42ef81bf…7d7f2f88`)
 - **Files:** 10 files
 - **Summary:** Unit 43 external verification + close-out on branch fix/43-published-barrel-exports: appended the EXTERNAL VERIFY receipt (VERIFIED, 0 blockers / 1 advisory) and its triage note (fix-in-unit 43), corrected the advisory's broken SPEC.md DIFF citation to the executable api-delta invocation over the origin/main snapshot, ran review-change cycle 1 with verdict REVIEW-PASS, recorded R1/G1 in the unit doc's new ## Review section, and posted the SHA-bound review-change:pass receipt on PR #46 at head d5f6fb6fc — verified current. Gate green: bun run check 1197 pass / 0 fail; PR #46 MERGEABLE/CLEAN, CI pass, awaiting the human merge.
 - **Decisions:** Review at the frozen head dedf57889 (topology standard, mode fused-inline, isolated_axes review-verify; design/a11y/brand/seo skipped — library SDK). Receipt emitted with --scope-base main per fix/286; corrected a typo in our own posted receipt by deleting the comment and re-emitting (skip-post on same SHA). Degradations recorded, never fabricated: gate-receipt stale (no scripts/local-gate.ts handshake), ceremony review cite inventory-unreadable, staged-verification missing, self-supervising-diff 0 findings + 21 harness-install surface errors (precedent units 04/18/40/41). Findings 0 BLOCKER/CRITICAL/WARNING; 2 SUGGESTION report-only (unused RootTypes import; by-design degraded receipts); minimatch GHSA report-only pre-existing. SPEC written via unit-doc setSection; AC section byte-identical since unit open.
 - **Next:** Human merge of PR #46 (https://github.com/gtrabanco/pi-provider-core/pull/46, Closes #43) — the only open gate; then settle the roadmap Fixes row 43 with runner roadmap fixrow. Queued for the owner: one-shot row settle (19/40/41/17) pending consent; upstream issue candidate for the quote-stamp blindness in locateStamp; aw#1162-S2 lint adoption.
+
+## 2026-12-30T17:56:39Z — feat/42-decider-core-primitive — manual
+
+- **Commits:** 0
+- **Files:** —
+- **Summary:** Session-log bookkeeping for the branch work already shipped this session: unit 43 external verification + review close-out on fix/43-published-barrel-exports (PR #46, VERIFIED / REVIEW-PASS), unit 42 decider fail-fast budget + per-surface fallbackModel fixes on this branch, and the publish workflow hardened to workflow_dispatch-only after its push trigger fired (and failed) on routine commits.
+- **Decisions:** Publish CI is manual-only by owner rule: on.push removed from .github/workflows/publish.yml, workflow_dispatch kept; the guarded repo/ref job conditions stay so stray dispatches on other refs are refused. Consequence recorded: the v3 stamping run's closing hop (merge release PR, then publish) now needs an explicit dispatch after the merge instead of a push to main.
+- **Next:** Human merge of PR #46 (https://github.com/gtrabanco/pi-provider-core/pull/46, Closes #43) and the open PR carrying this branch's unit-42 fixes; then bun run release consumes the fragment. Post-merge publish now requires a manual branch=main dispatch (mode=auto).
+
+## 2026-12-30T17:56:53Z — feat/42-decider-core-primitive — narrative
+
+- **Commits:** 1 (`d0ed81cc…d0ed81cc`)
+- **Files:** docs/LOGS.md
+- **Summary:** Unit 42 decider-core-primitive implemented on feat/42-decider-core-primitive in one fused pass (aw-apply inline, self-verified; human external verify pending): src/core/decider.ts primitive resolveDecider (pin wins > DECIDER_MODEL_CANDIDATES under profile precedence > any available classifier, per-profile cache, no direct process.env) plus typed helpers decideComplexity/decideRetry/decideBlock/decideContinue/decideCompaction (20 s default budget, per-call override, fail-soft undefined); hook integrations wired RED-first — overflow/cold-jump via decideRetry, tool_call prefilter decideBlock before the shell guard (cheap-definitive skip, gray band escalates to ui.confirm), session_before_compact via decideCompaction (cancel/defer only, never custom summaries), mid-convo guard via decideContinue; catalog contract supports classifier entries with baselineClassifierModels + provider-factory lazy auto-wire; recommendation skill skills/decider-recommend (codemode classify, zero config beyond codemode). Three RED-first suites (decider, decider-integration, decider-catalog) all GREEN; gate green bun run check 1245 pass / 0 fail (coverage 86.77%), README +27 core/+2 pi rows with Since: pending, snapshot refreshed, one changeset fragment 2026-12-30-feature-4434131a. One late fix commit 2d7ca5916 (fail-fast decider budget + per-surface fallbackModel docs). ROADMAP Features row write was refused invalid-document and routed to owner, never hand-edited.
+- **Decisions:** Implementation honored the issue-42 design: catalog-presence is the only activation condition (no decider in catalog → every surface keeps its existing heuristic, never spends a credit); latency budget fail-fast (commit 2d7ca5916) after review flagged the 20 s wait on latency-critical routes; decider never writes compaction summaries (it is a decision model, not a summarizer); roadmap-row refusal routed to owner per ceremony contract instead of hand-editing the pipe-#-headered table.
+- **Next:** PR #47 (https://github.com/gtrabanco/pi-provider-core/pull/47, Closes #42) OPEN, MERGEABLE/CLEAN, awaiting the owner's external verification + human merge; then settle the ROADMAP Features row 42 (writer refused invalid-document, owner-routed) and pi-qdiv0-unlimited/pi-nan-provider sweep rows pick up the classifier catalogs. Resume: docs/features/42-decider-core-primitive/SPEC.md.
+
+## 2026-12-30T18:07:31Z — feat/42-decider-core-primitive — narrative
+
+- **Commits:** 0
+- **Files:** —
+- **Summary:** Resource-recovery session after sustained server load (over 20 concurrent workers). Killed runaway test storm workers (bun test, astro build, bun check, bats). Collateral damage: systemd --user manager (pid 1075) died, breaking pi-web-sessiond and the pi-web CLI - user reported pi-web broken.
+- **Next:** Repair systemd user bus: verify /run/user/1002 exists and the dbus session bus is alive; systemd --user process is dead, restart it via systemd-logind for the agent session, then re-run pi-web install with PI_WEB_RUNTIME=bun
+
+## 2026-12-30T18:07:43Z — feat/42-decider-core-primitive — narrative
+
+- **Commits:** 2 (`2d7ca5916…ce5275aa6`)
+- **Files:** README.md, docs/LOGS.md, docs/ROADMAP.md, docs/features/42-decider-core-primitive/external-verify.md (new), 14 more docs files (fmt sweep), src/core/decider.ts, test/decider.test.ts
+- **Summary:** External verification + corrections + hygiene close-out for unit 42 (decider-core-primitive) on feat/42-decider-core-primitive: ran the aw-local-review projection (verdict VERIFIED, 0 blockers, 2 advisories, receipt at docs/features/42-decider-core-primitive/external-verify.md), then the correctness batch on the advisories (commit 2d7ca5916: callClassifier fail-fast at timeoutMs <= 0 with RED-first pins covering the whole non-positive class across all five helpers, plus per-surface README rows for the coherent fallbackModel asymmetry on overflow vs cold-jump), committed and pushed; then the findings triage (6 items, mapped AW vs project: failures are the known agentic-workflow#1163 roadmap-writer vocabulary + settle silent-skip classes, not this repo's code) and the owner-authorized hygiene batch (commit ce5275aa6: ROADMAP Fixes row #43 to done via the machine fixrow writer with receipt PASS (#921/#925 contracts kept), Features rows 19/40/41 hand-settled to composed `done · [#PR]` forms with merge dates (machine rowUpsert refused; #1163), and `bun fmt` over the 17 drifting docs with the frozen ac-hash sections + THIRD-PARTY fences verified byte-safe and the 5 unit-doc validators green). Final gate after every write: `bun fmt --check` all 317 formatted, `bun run check` 1246 pass / 0 fail with coverage PASS and typecheck 217, `bench:check` byte-identical, `ceremony roadmap read` answers no in-progress rows.
+- **Decisions:** Fail-fast semantics chosen over documenting 0 as no-deadline because a zero budget must never run an unbounded classify (spend safety); the fallbackModel asymmetry is behavior-coherent per surface (overflow needs the compaction rewrite, cold-jump hands model choice to pi's layer) so it is documented per README row instead of rewritten, protecting unit 42's accepted AC3; F2b settled by hand only after the machine writer's live refusal was reproduced and cited to agentic-workflow#1163, keeping the projection's no-hand-edit rule intact elsewhere; foreign commits on the branch (owner's publish-CI trigger fix 3eb8501ac and two log-only commits) were preserved, pushed fast-forward, never rebased, keeping history linear.
+- **Next:** PR #47 (https://github.com/gtrabanco/pi-provider-core/pull/47, Closes #42) is OPEN and MERGEABLE with 7 commits awaiting the human merge (issue #42 also OPEN); after merge, optionally /audit-pr 47 and the open upstream retry on the ROADMAP write through agentic-workflow#1163's reconcile; open follow-ups tracked in docs/features/42-decider-core-primitive/external-verify.md (batch 1 + 2 receipt rows) and docs/features/42-decider-core-primitive/SPEC.md for the unit lanes.

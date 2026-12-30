@@ -9,6 +9,10 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+  evaluateDeciderToolPolicy,
+  type DeciderHooksOptions,
+} from "./decider.ts";
 import { activeProfile } from "./profile.ts";
 import { gpuCliBin } from "./cli.ts";
 import { readGpuShellBlocked } from "./provider-state.ts";
@@ -294,8 +298,17 @@ export function isGpuShellInvocation(command: string, depth = 0): boolean {
   return false;
 }
 
-export function registerGpuShellGuard(pi: ExtensionAPI): void {
+export function registerGpuShellGuard(
+  pi: ExtensionAPI,
+  options: DeciderHooksOptions = {},
+): void {
   if (typeof pi.on !== "function") return;
+  // The System One decider prefilter runs before the deterministic guard: a
+  // missing classifier resolves to no opinion and this guard's behavior is
+  // unchanged.
+  pi.on("tool_call", async (event, ctx) =>
+    evaluateDeciderToolPolicy(event as never, ctx as never, options),
+  );
   pi.on("tool_call", async (event) => {
     if (!(await gpuShellBlocked())) return;
     if (!event || typeof event !== "object") return;

@@ -49,35 +49,28 @@ import {
   type ResolvedRouterConfig,
   type RouterPolicy,
 } from "./qdiv0-config.ts";
-
-/**
- * The preferred physical classifier model id for the decider: Clef 2
- * (launched 2026-12-12, https://qdiv0.com/es/blog/nuevos-modelos-ia-pdf-busqueda-web/).
- * It is a `public:`-tier id — pay-as-you-go credit spend measured in input
- * tokens (220.8 credits/Mtok per the pricing page, 2026-12-12) — so the
- * resolver treats it as PREFERENTIAL, not exclusive: when clef-2 is not
- * available, the plan's clef-flash (execution-priced, included in the
- * membership) answers instead. Pin either id through `router.decider.model`.
- */
-export const DECIDER_MODEL_ID = "public:clef-2";
-
-/**
- * The fallback classifier when the preferred one is unavailable: the plan's
- * execution-priced clef-flash (0 credits within the membership's model list).
- * Availability order per provider: clef-2 first, then clef-flash.
- */
-export const DECIDER_FALLBACK_MODEL_ID = "subscription:cloudflare/clef-flash";
-
-/** The classifier ids the resolver probes, in availability order. */
-export const DECIDER_MODEL_CANDIDATES = [
-  DECIDER_MODEL_ID,
+import {
+  COMPLEXITY_QUESTION,
+  DECIDER_API,
   DECIDER_FALLBACK_MODEL_ID,
-] as const;
+  DECIDER_MODEL_CANDIDATES,
+  DECIDER_MODEL_ID,
+  deciderProviderPin,
+  deciderProviderPrecedence,
+  resolveDecider as resolveDeciderModel,
+  type DeciderRegistry,
+} from "./decider.ts";
 
-/** Provider ids probed, in precedence order, for a System One decider. */
-export function deciderProviderPrecedence(): readonly string[] {
-  return [activeProfile().id];
-}
+export {
+  COMPLEXITY_QUESTION,
+  DECIDER_API,
+  DECIDER_FALLBACK_MODEL_ID,
+  DECIDER_MODEL_CANDIDATES,
+  DECIDER_MODEL_ID,
+  deciderProviderPin,
+  deciderProviderPrecedence,
+};
+export type { DeciderRegistry };
 
 /**
  * The provider ids probed for a decider, in precedence order (the active
@@ -95,14 +88,6 @@ export const DECIDER_PROVIDER_PRECEDENCE: readonly string[] = new Proxy(
     get: (_target, key) => (deciderProviderPrecedence() as never)[key],
   },
 ) as readonly string[];
-
-/**
- * The config-pin value that names the active profile's own provider (the
- * `router.decider.provider` spelling that pins it). Never a vendor literal.
- */
-export function deciderProviderPin(): string {
-  return activeProfile().id;
-}
 
 /**
  * The provider id the router's virtual model is listed under: the active
@@ -155,9 +140,6 @@ export function pinnedDeciderWarnMessage(
   );
 }
 
-/** The classifier API pi-ai's shared System One transport serves. */
-export const DECIDER_API = "typesafe-system-one" as const;
-
 /** Clef's image format in the shared transport (data URLs; per-model limit in inputLimits.images.maxPerRequest). */
 export const DECIDER_IMAGE_INPUT = "images" as const;
 
@@ -207,19 +189,6 @@ export interface ResolvedDecider {
 }
 
 /**
- * A registry slice of the host ModelRegistry: the classifier lookup plus the
- * provider-id auth question. `getProviderAuthStatus` is the provider-id API
- * — `hasConfiguredAuth` takes a Model, so a resolver that passes a provider
- * id there reads `undefined` and silently skips every provider.
- */
-export interface DeciderRegistry {
-  findOfType?(type: "classifier", provider: string, id: string): unknown;
-  getProviderAuthStatus?(
-    provider: string,
-  ): { configured?: boolean } | undefined;
-}
-
-/**
  * Find the first classifier model from `DECIDER_MODEL_CANDIDATES` on one
  * provider from the host registry. Returns undefined when the provider is
  * unknown, unconfigured for classifiers, or lacks every candidate id.
@@ -247,49 +216,31 @@ export function providerConfigured(
 }
 
 /**
- * Resolve the decider for one session. `explicit` is the config-pinned
- * provider (or undefined for `auto`); `available` is the ordered list of
- * provider ids the host registry knows (see DECIDER_PROVIDER_PRECEDENCE).
- * A provider qualifies when it registers the classifier model AND its auth
- * status is configured — an unconfigured provider never spends a credit.
- * The classifier implementation itself is resolved lazily by the loader
- * (issue #8 pattern); the caller binds it from the resolved provider/model.
+ * Router-private wrapper over the shared primitive: returns the resolved
+ * decider plus the provider id it came from, or undefined when nothing
+ * qualifies. Kept with its original three-argument signature for the router
+ * tests and callers; the public `resolveDecider(registry, ctx?)` primitive
+ * returns the bare `ClassifierModel`.
  */
 export function resolveDecider(
   registry: DeciderRegistry,
   config: ResolvedRouterConfig,
-  availableProviders: readonly string[],
+  _availableProviders?: readonly string[],
 ): ResolvedDecider | undefined {
-  const pin = deciderProviderPin();
-  const wantedProvider = config.deciderProvider === pin ? pin : undefined;
-  const wantedModel = config.deciderModel;
-  const order = wantedProvider
-    ? [wantedProvider]
-    : [...deciderProviderPrecedence()];
-  for (const providerId of order) {
-    const model = findDeciderModel(registry, providerId);
-    if (!model) continue;
-    if (!providerConfigured(registry, providerId)) continue;
-    // The config-pin wins on the probe order: a configured candidate that is
-    // not the pinned model is skipped (the pin asked for a specific id).
-    if (wantedModel && model.id !== wantedModel) continue;
-    return { provider: providerId, model, classify: undefined as never };
-  }
-  return undefined;
+  const model = resolveDeciderModel(registry, { config });
+  if (!model) return undefined;
+  const provider =
+    typeof (model as { provider?: unknown }).provider === "string"
+      ? (model as { provider: string }).provider
+      : config.deciderProvider !== "auto"
+        ? config.deciderProvider
+        : deciderProviderPin();
+  return {
+    provider,
+    model: model as ClassifierModel<"typesafe-system-one">,
+    classify: undefined as never,
+  };
 }
-
-/** The classification question, byte-stable so prompt-cached replays compare. */
-export const COMPLEXITY_QUESTION = {
-  complexity: {
-    type: "choice",
-    instructions:
-      "How demanding is the software engineering work requested in `prompt`?",
-    criteria: {
-      standard: "Ordinary features, fixes, reviews, or questions",
-      complex: "Subtle design, cross-cutting changes, or hard debugging",
-    },
-  },
-} as const;
 
 /** Extract the last user text of a transcript for the classifier state. */
 export function lastUserText(

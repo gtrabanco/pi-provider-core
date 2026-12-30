@@ -40,6 +40,11 @@ import type {
   Model,
   TranscriptContext,
 } from "@earendil-works/pi-ai";
+import {
+  activeDeciderRuntime,
+  decideRetry,
+  type RetryDecision,
+} from "./decider.ts";
 
 /** The body the gateway returns for a rejected cold request (measured 2026-12-16). */
 export const NO_PUBLIC_DIAGNOSTIC_SIGNAL =
@@ -65,6 +70,12 @@ export const COLD_JUMP_MAX_RETRIES = 3;
  */
 const BACKOFF_BASE_MS = 15_000;
 
+/** The failure state handed to the cold-jump retry decision. */
+export interface ColdJumpFailure {
+  kind: "cold-jump";
+  errorMessage?: string;
+}
+
 export interface ColdJumpRetryOptions {
   /** Sleep implementation for tests (default: real timer). */
   sleep?: (ms: number) => Promise<void>;
@@ -72,6 +83,37 @@ export interface ColdJumpRetryOptions {
   retryDelayMs?: (attempt: number) => number;
   /** Max re-invocations (default 3). */
   maxRetries?: number;
+  /** Optional retry-decision seam (defaults to the active decider runtime). */
+  decideRetry?: (
+    failure: ColdJumpFailure,
+  ) => Promise<RetryDecision | undefined> | RetryDecision | undefined;
+  timeoutMs?: number;
+}
+
+async function coldJumpRetryDecision(
+  message: AssistantMessage,
+  options: ColdJumpRetryOptions,
+): Promise<RetryDecision | undefined> {
+  const failure: ColdJumpFailure = {
+    kind: "cold-jump",
+    ...(typeof message.errorMessage === "string"
+      ? { errorMessage: message.errorMessage }
+      : {}),
+  };
+  if (options.decideRetry) {
+    try {
+      return await options.decideRetry(failure);
+    } catch {
+      return undefined;
+    }
+  }
+  const runtime = activeDeciderRuntime();
+  if (!runtime) return undefined;
+  return decideRetry(failure, {
+    registry: runtime.registry,
+    config: runtime.config,
+    timeoutMs: options.timeoutMs ?? runtime.timeoutMs,
+  });
 }
 
 /** True when a terminal message carries the measured cold-jump signature. */
@@ -126,6 +168,9 @@ export function withColdJumpRetry(
       let message = await current.result();
       for (let retry = 0; retry < maxRetries; retry++) {
         if (!isColdJump400Message(message)) return message;
+        const decision = await coldJumpRetryDecision(message, options);
+        if (decision === "abort" || decision === "fallbackModel")
+          return message;
         await sleep(backoff(retry));
         current = run();
         message = await current.result();

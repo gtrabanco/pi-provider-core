@@ -11,6 +11,19 @@ import type { OpenAICompletionsCompat } from "@earendil-works/pi-ai";
 export interface GeneratedModelEntry {
   id: string;
   name: string;
+  /**
+   * Catalog model type. Omitted (or `"chat"`) is an ordinary chat model;
+   * `"classifier"` is a System One decision model excluded from every chat
+   * surface and converted by `baselineClassifierModels`.
+   */
+  type?: "chat" | "classifier";
+  /** Provider input limits forwarded verbatim to pi-ai models. */
+  inputLimits?: {
+    images?: {
+      maxPerRequest?: number;
+      resize?: { maxBytes?: number };
+    };
+  };
   reasoning: boolean;
   input: ("text" | "image")[];
   cost: {

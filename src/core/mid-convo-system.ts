@@ -66,6 +66,11 @@ import { getAgentDir } from "./host-lazy.ts";
 import { envFamilyName } from "./base-url.ts";
 import { activeProfile, resolveEnv, sidecarFile } from "./profile.ts";
 import {
+  activeDeciderRuntime,
+  decideContinue,
+  type ContinueDecision,
+} from "./decider.ts";
+import {
   memoizedRequestTokens,
   isGenericNanBadRequest,
 } from "./context-overflow-classifier.ts";
@@ -298,11 +303,43 @@ function lazyStream(): AssistantMessageEventStream {
   return proxy;
 }
 
+/** The state handed to the mid-conversation continue/stop decision. */
+export interface MidConvoContinueOutcome {
+  kind: "mid-convo-system";
+  model?: string;
+  errorMessage?: string;
+}
+
 export interface MidConvoSystemGuardOptions {
   /** Sink for the repair receipts; defaults to the agent-dir sidecar. */
   sink?: MidConvoCollapseSink;
   /** Injectable clock for the receipt timestamp. */
   now?: () => Date;
+  /** Optional continue/stop decision seam (defaults to the active decider runtime). */
+  decideContinue?: (
+    outcome: MidConvoContinueOutcome,
+  ) => Promise<ContinueDecision | undefined> | ContinueDecision | undefined;
+  timeoutMs?: number;
+}
+
+async function midConvoContinueDecision(
+  outcome: MidConvoContinueOutcome,
+  options: MidConvoSystemGuardOptions,
+): Promise<ContinueDecision | undefined> {
+  if (options.decideContinue) {
+    try {
+      return await options.decideContinue(outcome);
+    } catch {
+      return undefined;
+    }
+  }
+  const runtime = activeDeciderRuntime();
+  if (!runtime) return undefined;
+  return decideContinue(outcome, {
+    registry: runtime.registry,
+    config: runtime.config,
+    timeoutMs: options.timeoutMs ?? runtime.timeoutMs,
+  });
 }
 
 interface GuardModel {
@@ -390,6 +427,21 @@ export function withMidConvoSystemGuard(
             !receivedEvent &&
             midConvoRepairApplies(event.error, model, context)
           ) {
+            const decision = await midConvoContinueDecision(
+              {
+                kind: "mid-convo-system",
+                model: model.id,
+                ...(typeof event.error?.errorMessage === "string"
+                  ? { errorMessage: event.error.errorMessage }
+                  : {}),
+              },
+              options,
+            );
+            if (decision === "stop") {
+              output.push(event);
+              output.end();
+              return;
+            }
             try {
               const { collapseSystemMessages } = await loadPiAi();
               const retried = inner(
