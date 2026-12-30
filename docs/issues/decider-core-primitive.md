@@ -45,8 +45,8 @@ inherits them with no code change, per the provider recipe.
   3. any available classifier via `findOfType("classifier", …)` /
      `getModelsOfType("classifier")` as last resort without credit-pricing
      preference.
-  Returns the resolved model or `undefined` (soft contract, mirrors
-  jev-router.ts's `if (!jev) return TERRA`).
+     Returns the resolved model or `undefined` (soft contract, mirrors
+     jev-router.ts's `if (!jev) return TERRA`).
 - Typed decision helpers on top of `ctx.modelRegistry.classify()` with the
   calibrated timeout (default 20 s per `qdiv0-config.ts` measurement — each
   call site may pass a tighter budget for latency-critical points):
@@ -66,15 +66,15 @@ inherits them with no code change, per the provider recipe.
 
 Ordered by value/effort, from pi's documented hook list:
 
-| Point | Hook | Behavior when decider present | Fallback when absent |
-|---|---|---|---|
-| Complexity phase | virtual model `route()` | current `decision-router` behavior | current |
-| Overflow recovery | error classification + retry path | `decideRetry` on `context-overflow-classifier` outcomes | existing rules |
-| Cold jump / idle watchdog | `after_provider_response` / stream guards | `decideRetry` for retry vs abort | existing rules |
-| Tool policy prefilter | `tool_call` | `decideBlock` before `shell-guard`/`gate`; escalate to human `ui.confirm` when probability is in the gray band | existing guards only |
-| Mid-conversation system | `context`/`context_with_system` | `decideContinue`-style question when deciding to inject | existing heuristic |
-| Compaction boundary | `session_before_compact` | `decideCompaction` to compact/defer/cancel; never write custom summaries with the decider (it is a decision model, not a summarizer) | pi default |
-| Skill for recommendations | new skill | thin skill body calling codemode `models.classify()` with the resolved catalog model for "recommend an approach" requests | skill unavailable if codemode disabled (`defaultTools: ["+codemode"]` remains opt-in) |
+| Point                     | Hook                                      | Behavior when decider present                                                                                                        | Fallback when absent                                                                  |
+| ------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| Complexity phase          | virtual model `route()`                   | current `decision-router` behavior                                                                                                   | current                                                                               |
+| Overflow recovery         | error classification + retry path         | `decideRetry` on `context-overflow-classifier` outcomes                                                                              | existing rules                                                                        |
+| Cold jump / idle watchdog | `after_provider_response` / stream guards | `decideRetry` for retry vs abort                                                                                                     | existing rules                                                                        |
+| Tool policy prefilter     | `tool_call`                               | `decideBlock` before `shell-guard`/`gate`; escalate to human `ui.confirm` when probability is in the gray band                       | existing guards only                                                                  |
+| Mid-conversation system   | `context`/`context_with_system`           | `decideContinue`-style question when deciding to inject                                                                              | existing heuristic                                                                    |
+| Compaction boundary       | `session_before_compact`                  | `decideCompaction` to compact/defer/cancel; never write custom summaries with the decider (it is a decision model, not a summarizer) | pi default                                                                            |
+| Skill for recommendations | new skill                                 | thin skill body calling codemode `models.classify()` with the resolved catalog model for "recommend an approach" requests            | skill unavailable if codemode disabled (`defaultTools: ["+codemode"]` remains opt-in) |
 
 Explicitly out of scope: using the decider as compaction summarizer, as image
 model, or as chat model.
@@ -105,10 +105,10 @@ a profile, catalog nothing and the whole feature silently no-ops there.
 ## Acceptance
 
 - [ ] `resolveDecider` + typed helpers exported from `src/core/index.ts`
-  with contract tests (pin wins, availability order, soft undefined, timeout)
+      with contract tests (pin wins, availability order, soft undefined, timeout)
 - [ ] At least the overflow/retry and tool-policy integration points wired
-  with preserved fallback behavior
+      with preserved fallback behavior
 - [ ] Provider catalogs define classifier entries for profiles that have one
-  at the gateway; feature no-ops gracefully elsewhere
+      at the gateway; feature no-ops gracefully elsewhere
 - [ ] Recommendation skill added, no extra config needed beyond codemode
 - [ ] `bun run check`, `bun fmt`, changeset + README snapshot done

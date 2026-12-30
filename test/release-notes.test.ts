@@ -92,7 +92,7 @@ describe("release notes — the shipped version's CHANGELOG section (AC6)", () =
     expect(notes).not.toContain("## [1.12.0]");
   });
 
-  test("the workflow wires the GH Release body to the extractor, not --notes \"$TAG\"", () => {
+  test('the workflow wires the GH Release body to the extractor, not --notes "$TAG"', () => {
     const workflow = readFileSync(
       join(REPO_ROOT, ".github", "workflows", "publish.yml"),
       "utf8",

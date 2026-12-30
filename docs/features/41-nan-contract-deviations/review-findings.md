@@ -7,10 +7,10 @@ severity | class | route | folded |`). Rows are appended by `review-change`;
 `folded: no → yes` is the fold's only flip; marks (`REVIEW-RAN`, `GATE-RAN`,
 `VF-`) report runs and verifications, never findings.
 
-| id | file:line | axis | severity | class | route | folded |
-|---|---|---|---|---|---|---|
-| F1 | README.md:791 | api-docs | WARNING | source | fold | yes |
-| F2 | .changesets/2026-12-29-fix-84fde839.md:1 | conventions | WARNING | source | fold | yes |
+| id  | file:line                                | axis        | severity | class  | route | folded |
+| --- | ---------------------------------------- | ----------- | -------- | ------ | ----- | ------ |
+| F1  | README.md:791                            | api-docs    | WARNING  | source | fold  | yes    |
+| F2  | .changesets/2026-12-29-fix-84fde839.md:1 | conventions | WARNING  | source | fold  | yes    |
 
 - **VF-1** — README.md:791 · reviewer review-change · HEAD 3830f6189d75470b78141dc21631f8dc3f8c6d20 · recheck direct read (the `installedNonChatModelIds` row carried no `**Since: pending**` citation while the sibling added rows `settingsKey`/`settingsKeyCandidates` both carry it; AGENTS.md README-discipline row "added → **Since: pending** until released") · confirmed
 - **VF-2** — .changesets/2026-12-29-fix-84fde839.md:1 (and the three per-phase fix-41 fragments) · reviewer review-change · HEAD 3830f6189d75470b78141dc21631f8dc3f8c6d20 · recheck direct read (the branch adds four `fix` issue-41 fragments while AGENTS.md version policy demands "exactly ONE changeset fragment under `.changesets/`" per PR that changes `src/`) · confirmed

@@ -12,13 +12,13 @@ D1 | 2026-12-28 | decision | Q1 | human-owner (chat 2026-12-28: "--from issue #3
 
 ## Preconditions (design closure, DESIGN.md §Precondition closure)
 
-| prerequisite | resolution | receipt |
-|---|---|---|
-| npm registry is reachable from the publish run (the precheck probe) | exists (path:line) | .github/workflows/publish.yml:121-122 (`bunx npm view` live probe, the v2 authority) |
-| the release branch push is allowed to create/update a PR with GITHUB_TOKEN | exists (documented permission) | .github/workflows/publish.yml:68-72 (`contents: write` on the publish job — PR creation is a contents write) |
-| `.changesets/delivered/1.12.0/` recoverable | exists (git history) | d818c946d carries all 29 fragments (INV-009) |
-| CHANGELOG.md parseable for section extraction | exists (path:line) | CHANGELOG.md `## [1.12.1] - 2026-12-28` structure (INV-012) |
-| dispatch-on-push recursion | confirmed-absent (GitHub's documented GITHUB_TOKEN anti-recursion) | issue #38 §Diseño objetivo item 4 (owner answer, INV-015) |
+| prerequisite                                                               | resolution                                                         | receipt                                                                                                      |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| npm registry is reachable from the publish run (the precheck probe)        | exists (path:line)                                                 | .github/workflows/publish.yml:121-122 (`bunx npm view` live probe, the v2 authority)                         |
+| the release branch push is allowed to create/update a PR with GITHUB_TOKEN | exists (documented permission)                                     | .github/workflows/publish.yml:68-72 (`contents: write` on the publish job — PR creation is a contents write) |
+| `.changesets/delivered/1.12.0/` recoverable                                | exists (git history)                                               | d818c946d carries all 29 fragments (INV-009)                                                                 |
+| CHANGELOG.md parseable for section extraction                              | exists (path:line)                                                 | CHANGELOG.md `## [1.12.1] - 2026-12-28` structure (INV-012)                                                  |
+| dispatch-on-push recursion                                                 | confirmed-absent (GitHub's documented GITHUB_TOKEN anti-recursion) | issue #38 §Diseño objetivo item 4 (owner answer, INV-015)                                                    |
 
 ## Assumptions
 
@@ -48,6 +48,6 @@ changelog section extractor (release-notes source) | row:publish.yml GitHub Rele
 
 ## Questions resolution
 
-| Asked | Resolution |
-|---|---|
-| none — no questions: every claim was settled by provenance or the issue's own answers (routing D1 closed by the owner's chat instruction + the `relays` seam) | — |
+| Asked                                                                                                                                                         | Resolution |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| none — no questions: every claim was settled by provenance or the issue's own answers (routing D1 closed by the owner's chat instruction + the `relays` seam) | —          |

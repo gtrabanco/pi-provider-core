@@ -157,20 +157,20 @@ dual-maintenance window D-138 opened.
 
 ## Integration surfaces
 
-| Surface or consumer | Wiring this unit delivers | Status |
-|---------------------|--------------------------|--------|
+| Surface or consumer                           | Wiring this unit delivers                                                                                                                                                       | Status                                                                                      |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `pi-nan-provider` vendor layer (its own unit) | every repair module's self-delete clause becomes actionable: nan-attribution (2+3), nan-sanitizer (1), nan-sidecar sync sinks (4) + settings key (5), served-set composer (6–7) | `n/a` — those files live in the consumer repo; the delete-self flips are its own sweep rows |
-| `debug-report.ts` | reads the four sidecars via the same paths; sync default paths make its `await default*Path()` calls unchanged-in-value | `n/a` — pure consumer of the sidecar path helpers; behavior identical |
-| `defense-chain.ts` / `provider-factory.ts` | sink construction unchanged at call sites; `record()` now leaves rows on disk synchronously | covered by AC4 |
+| `debug-report.ts`                             | reads the four sidecars via the same paths; sync default paths make its `await default*Path()` calls unchanged-in-value                                                         | `n/a` — pure consumer of the sidecar path helpers; behavior identical                       |
+| `defense-chain.ts` / `provider-factory.ts`    | sink construction unchanged at call sites; `record()` now leaves rows on disk synchronously                                                                                     | covered by AC4                                                                              |
 
 ## Non-functional requirements
 
-| Requirement | Applies to | Status |
-|-------------|-----------|--------|
-| security-by-default | attribution family read | covered by AC2 — the privacy switch works under the documented name; `PI_CORE_NO_ATTRIBUTION` stays as the generic knob (AGENTS.md env-namespace law: precedence historical → aliases → `PI_CORE_*`); the header value keeps its `readFileSync` best-effort plus cache |
-| error states | sink path resolution | covered by AC4 — best-effort never throws; sync derivation failure falls back to async resolution (lazy import) and warns once through the same channel |
-| performance | sanitizer (dedicated pass), composer (no registry call), sinks (sync path no promise) | covered — the dedicated pass reuses the strict pass's copy; compose drops one registry indirection; record() drops one promise hop on the default path |
-| a11y, i18n-and-copy | `n/a` — library code, no UI or copy | `n/a` — this unit touches no UI |
+| Requirement         | Applies to                                                                            | Status                                                                                                                                                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| security-by-default | attribution family read                                                               | covered by AC2 — the privacy switch works under the documented name; `PI_CORE_NO_ATTRIBUTION` stays as the generic knob (AGENTS.md env-namespace law: precedence historical → aliases → `PI_CORE_*`); the header value keeps its `readFileSync` best-effort plus cache |
+| error states        | sink path resolution                                                                  | covered by AC4 — best-effort never throws; sync derivation failure falls back to async resolution (lazy import) and warns once through the same channel                                                                                                                |
+| performance         | sanitizer (dedicated pass), composer (no registry call), sinks (sync path no promise) | covered — the dedicated pass reuses the strict pass's copy; compose drops one registry indirection; record() drops one promise hop on the default path                                                                                                                 |
+| a11y, i18n-and-copy | `n/a` — library code, no UI or copy                                                   | `n/a` — this unit touches no UI                                                                                                                                                                                                                                        |
 
 ## Retirements
 
@@ -209,11 +209,11 @@ none
 
 ## Future cost
 
-| Rule | Binds |
-|------|-------|
-| Attribution identity + opt-out reads must stay profile-family reads (`envCandidates`/`envFamilyName`), never bare `process.env` (AGENTS.md env-namespace law) | future sessions touching `src/core/attribution.ts` |
+| Rule                                                                                                                                                              | Binds                                                                                                        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Attribution identity + opt-out reads must stay profile-family reads (`envCandidates`/`envFamilyName`), never bare `process.env` (AGENTS.md env-namespace law)     | future sessions touching `src/core/attribution.ts`                                                           |
 | Sink default paths stay sync; an async host re-introduction must keep `record()` synchronous by falling back to the last-resolved dir (the cache is the contract) | future sessions touching `src/core/http-attempts.ts`, `response-rays.ts`, `cache-anomaly.ts`, `admission.ts` |
-| Compose stays registry-free: a new composer stage must take its data through `deps` or its own map, never `catalogRegistry()` | future sessions touching `src/core/provider-factory.ts` |
+| Compose stays registry-free: a new composer stage must take its data through `deps` or its own map, never `catalogRegistry()`                                     | future sessions touching `src/core/provider-factory.ts`                                                      |
 
 ## Applicable tests
 
@@ -236,42 +236,42 @@ none
 ## Tasks
 
 - [x] P1 — Attribution contract (AC2+AC3): family-read opt-out + scope-less identity in `src/core/attribution.ts`; red-first `test/issue-41-attribution-contract.test.ts` (validator: `bun test test/issue-41-attribution-contract.test.ts` exits 0, and `bun test test/profile.test.ts test/fetch-models.test.ts` stays green)
-  (Implements: S2, S3)
+      (Implements: S2, S3)
   - Relevant files: src/core/attribution.ts, test/issue-41-attribution-contract.test.ts
 - [x] P2 — Sync sidecars + settings key (AC4+AC5): sync agent-dir resolver in `src/core/host-lazy.ts`, string-returning `resolvePath` in the four sinks' defaults, profile-resolved GPU key in `src/core/provider-state.ts` (+ `src/core/profile.ts` settings-key seam); red-first `test/issue-41-sync-sidecars.test.ts`; regression `test/shell-guard.test.ts test/admission.test.ts` (validator: `bun test test/issue-41-sync-sidecars.test.ts test/shell-guard.test.ts test/admission.test.ts` exits 0)
-  (Implements: S4, S5)
+      (Implements: S4, S5)
   - Relevant files: src/core/host-lazy.ts, src/core/http-attempts.ts, src/core/response-rays.ts, src/core/cache-anomaly.ts, src/core/admission.ts, src/core/jsonl-sink.ts, src/core/provider-state.ts, src/core/profile.ts, test/issue-41-sync-sidecars.test.ts, README.md, test/public-surface.snapshot.json, .changesets/2026-12-29-fix-41.md
 - [x] P3 — Dedicated-pass composition (AC1): dedicated deletions composed after strict patches + drop-tools in the dedicated pass in `src/core/openai-compat-sanitizer.ts`; red-first `test/issue-41-dedicated-composition.test.ts`; regression `test/sanitizer.test.ts` (validator: `bun test test/issue-41-dedicated-composition.test.ts test/sanitizer.test.ts` exits 0)
-  (Implements: S1)
+      (Implements: S1)
   - Relevant files: src/core/openai-compat-sanitizer.ts, test/issue-41-dedicated-composition.test.ts, README.md, bench/snapshot.json, .changesets/2026-12-29-fix-41.md
 - [x] P4 — Composer purity (AC6): catalog-registry decoupling in `src/core/provider-factory.ts` (+ `src/core/catalog-access.ts` seam if needed); red-first `test/issue-41-served-set-composer.test.ts`; regression `test/fetch-models.test.ts test/defense-chain.test.ts` (validator: `bun test test/issue-41-served-set-composer.test.ts test/fetch-models.test.ts test/defense-chain.test.ts` exits 0)
-  (Implements: S6)
+      (Implements: S6)
   - Relevant files: src/core/provider-factory.ts, src/core/catalog-access.ts, test/issue-41-served-set-composer.test.ts, README.md, test/public-surface.snapshot.json, .changesets/2026-12-29-fix-41.md
 
 ### Planning evidence
 
-| id | claim | authority | receipt |
-|---|---|---|---|
-| PE1 | All eight reproducers measured live on this tree this turn (probes archived) | probes in the unit's sources.md R1 receipt | measured 2026-12-29 |
-| PE2 | The vendor layer's published contracts state the expected behaviour and carry self-delete clauses | pi-nan-provider D-138-01/03/05 (`docs/features/138-pi-provider-core-import-sweep/decisions.md` lines 8–10, D-138-03 table, D-138-05 final line) | read this turn |
-| PE3 | Dedicated pass: patch branch returns before the dedicated pass; the dedicated pass itself drops no tools | src/core/openai-compat-sanitizer.ts:838-850 (`changed ? return out : dedicated branch`), `sanitizeDedicatedPayload` body (drops reasoning/image/response_format only) | read + measured this turn |
-| PE4 | Opt-out reads bare suffix; value uses raw packageName | src/core/attribution.ts:114-124 (`env[PROVIDER_ATTRIBUTION_OPTOUT_SUFFIX]`), :45-46 + :69-78 (`PACKAGE_IDENTITY = () => activeProfile().packageName`) | read this turn |
-| PE5 | Bounded sink supports string resolvePath; shipped sink wrappers pass `async` helpers; cache-anomaly has its own async append | src/core/jsonl-sink.ts:141-146 (string branch); :183-198 + the four wrapper definitions (`resolvePath: async () => …`) | read this turn |
-| PE6 | Host exports map is import-only; createRequire on the tree fails to resolve it; the host's own getAgentDir is sync and reads env per call | pi-coding-agent package.json exports (no require condition); measured MODULE_NOT_FOUND this turn; pi-coding-agent dist/config.js:517-523 | read + measured this turn |
-| PE7 | Composer calls the registry on every compose; healthy-set fast path exists but is gated behind the throw | src/core/provider-factory.ts:399 (`NON_CHAT_MODEL_IDS()` → `catalogRegistry()`), measured throw this turn; vendor pure composer `src/served-set.ts:41-45` (module-level constant) | read + measured this turn |
-| PE8 | GPU key is the fixed `gpuShellBlocked`; the vendor persists/reads `nanGpuShellBlocked` via a raw `as never` patch | src/core/provider-state.ts:57,280-286; pi-nan-provider src/nan-sidecar.ts:201-213 | read this turn |
+| id  | claim                                                                                                                                     | authority                                                                                                                                                                         | receipt                   |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| PE1 | All eight reproducers measured live on this tree this turn (probes archived)                                                              | probes in the unit's sources.md R1 receipt                                                                                                                                        | measured 2026-12-29       |
+| PE2 | The vendor layer's published contracts state the expected behaviour and carry self-delete clauses                                         | pi-nan-provider D-138-01/03/05 (`docs/features/138-pi-provider-core-import-sweep/decisions.md` lines 8–10, D-138-03 table, D-138-05 final line)                                   | read this turn            |
+| PE3 | Dedicated pass: patch branch returns before the dedicated pass; the dedicated pass itself drops no tools                                  | src/core/openai-compat-sanitizer.ts:838-850 (`changed ? return out : dedicated branch`), `sanitizeDedicatedPayload` body (drops reasoning/image/response_format only)             | read + measured this turn |
+| PE4 | Opt-out reads bare suffix; value uses raw packageName                                                                                     | src/core/attribution.ts:114-124 (`env[PROVIDER_ATTRIBUTION_OPTOUT_SUFFIX]`), :45-46 + :69-78 (`PACKAGE_IDENTITY = () => activeProfile().packageName`)                             | read this turn            |
+| PE5 | Bounded sink supports string resolvePath; shipped sink wrappers pass `async` helpers; cache-anomaly has its own async append              | src/core/jsonl-sink.ts:141-146 (string branch); :183-198 + the four wrapper definitions (`resolvePath: async () => …`)                                                            | read this turn            |
+| PE6 | Host exports map is import-only; createRequire on the tree fails to resolve it; the host's own getAgentDir is sync and reads env per call | pi-coding-agent package.json exports (no require condition); measured MODULE_NOT_FOUND this turn; pi-coding-agent dist/config.js:517-523                                          | read + measured this turn |
+| PE7 | Composer calls the registry on every compose; healthy-set fast path exists but is gated behind the throw                                  | src/core/provider-factory.ts:399 (`NON_CHAT_MODEL_IDS()` → `catalogRegistry()`), measured throw this turn; vendor pure composer `src/served-set.ts:41-45` (module-level constant) | read + measured this turn |
+| PE8 | GPU key is the fixed `gpuShellBlocked`; the vendor persists/reads `nanGpuShellBlocked` via a raw `as never` patch                         | src/core/provider-state.ts:57,280-286; pi-nan-provider src/nan-sidecar.ts:201-213                                                                                                 | read this turn            |
 
 ### Obligations
 
-| obligation-id | authority-source | affected-use-case-or-invariant | phase | task | implementation-owner | validator | required-evidence | status |
-|---|---|---|---|---|---|---|---|---|
-| OB1 | AC1 (D-138-01 table; issue #41 §1–2) | dedicated payloads are schema-conformant on every measured shape | P3 | P3 | implement phase | `bun test test/issue-41-dedicated-composition.test.ts` exits 0 | Evidence row AC1 | verified |
-| OB2 | AC2 (vendor README env table row 52; D-138-03 row 1) | the documented privacy switch works per profile family | P1 | P1 | implement phase | `bun test test/issue-41-attribution-contract.test.ts` exits 0 | Evidence row AC2 | verified |
-| OB3 | AC3 (vendor README rows 106/167; D-138-03 row 2) | the header value matches the documented format (no leading `@`) | P1 | P1 | implement phase | same suite as OB2 | Evidence row AC3 | verified |
-| OB4 | AC4 (issue #77 contract; D-138-03 row 3) | evidence rows exist on disk when record() returns | P2 | P2 | implement phase | `bun test test/issue-41-sync-sidecars.test.ts` exits 0 | Evidence row AC4 | verified |
-| OB5 | AC5 (vendor README 346; D-138-03 row 4) | the persisted GPU block key keeps its historical identity | P2 | P2 | implement phase | same suite as OB4 | Evidence row AC5 | verified |
-| OB6 | AC6 (D-138-05 table; vendor #65 C2/C3/D-65-04) | compose is registry-free with identical #65 semantics | P4 | P4 | implement phase | `bun test test/issue-41-served-set-composer.test.ts` exits 0 | Evidence row AC6 | verified |
-| OB7 | regression ring (the unit's Applicable tests) | sanitizer/shell-guard/profile/admission/fetch-models/defense-chain suites stay green | P1–P4 | each | implement phase | `bun test <ring>` exits 0 per phase | Evidence rows (regression) | verified |
+| obligation-id | authority-source                                     | affected-use-case-or-invariant                                                       | phase | task | implementation-owner | validator                                                      | required-evidence          | status   |
+| ------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------ | ----- | ---- | -------------------- | -------------------------------------------------------------- | -------------------------- | -------- |
+| OB1           | AC1 (D-138-01 table; issue #41 §1–2)                 | dedicated payloads are schema-conformant on every measured shape                     | P3    | P3   | implement phase      | `bun test test/issue-41-dedicated-composition.test.ts` exits 0 | Evidence row AC1           | verified |
+| OB2           | AC2 (vendor README env table row 52; D-138-03 row 1) | the documented privacy switch works per profile family                               | P1    | P1   | implement phase      | `bun test test/issue-41-attribution-contract.test.ts` exits 0  | Evidence row AC2           | verified |
+| OB3           | AC3 (vendor README rows 106/167; D-138-03 row 2)     | the header value matches the documented format (no leading `@`)                      | P1    | P1   | implement phase      | same suite as OB2                                              | Evidence row AC3           | verified |
+| OB4           | AC4 (issue #77 contract; D-138-03 row 3)             | evidence rows exist on disk when record() returns                                    | P2    | P2   | implement phase      | `bun test test/issue-41-sync-sidecars.test.ts` exits 0         | Evidence row AC4           | verified |
+| OB5           | AC5 (vendor README 346; D-138-03 row 4)              | the persisted GPU block key keeps its historical identity                            | P2    | P2   | implement phase      | same suite as OB4                                              | Evidence row AC5           | verified |
+| OB6           | AC6 (D-138-05 table; vendor #65 C2/C3/D-65-04)       | compose is registry-free with identical #65 semantics                                | P4    | P4   | implement phase      | `bun test test/issue-41-served-set-composer.test.ts` exits 0   | Evidence row AC6           | verified |
+| OB7           | regression ring (the unit's Applicable tests)        | sanitizer/shell-guard/profile/admission/fetch-models/defense-chain suites stay green | P1–P4 | each | implement phase      | `bun test <ring>` exits 0 per phase                            | Evidence rows (regression) | verified |
 
 ## Triaged steps
 
@@ -298,8 +298,9 @@ One row per acceptance criterion: what was run, exit status/digest, observed out
 | R-GATE-P3 | `bun run check` at 5ecc11e66 | exit 0 | 1178 pass / 0 fail across 79 files; coverage-gate PASS (lines 86.37 % / funcs 88.31 %); typecheck clean 211 files | leg 3 (P3) |
 | R-AC6 | RED at 0006a98b2 then GREEN at b7b20e65c: `bun test test/issue-41-served-set-composer.test.ts` | RED exit 1 · GREEN exit 0 | RED: 3 pass / 10 fail (`createServedSetComposer` threw `no catalog access installed` from `NON_CHAT_MODEL_IDS()` → `catalogRegistry()`) → GREEN: 13 pass / 0 fail — pure compose no throw, healthy set same array, non-chat table read from `deps.nonChatModelIds` (default: the installed access, `{}` when absent), every #65 contract holds with and without a catalog install | leg 4 (P4) |
 | R-REG-P4 | `bun test test/issue-41-served-set-composer.test.ts test/fetch-models.test.ts test/defense-chain.test.ts` | exit 0 | 41 pass / 0 fail — fetch-models and defense-chain contracts unchanged | leg 4 (P4) |
+
 | R-GATE-P4 | `bun run check` at b7b20e65c | exit 0 | 1191 pass / 0 fail across 80 files; coverage-gate PASS (lines 86.70 % / funcs 88.70 %); typecheck clean 212 files | leg 4 (P4) |
-|---|---|---|---|---|
+| --------- | ---------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------- | ---------- |
 
 ## Progress log
 
