@@ -251,6 +251,30 @@ description, accepts, apply, show }` — and derives the usage line, the shell
 completions, the state render (with the env-override note) and the
 read-modify-write persistence (`<command>-menu.json`) from it.
 
+### 5b. Optional System One decider hooks — `registerDeciderHooks(pi)`
+
+If your generated catalog carries a `type: "classifier"` entry (a System One
+model such as the Clef rows), the core resolves it from the host registry with
+zero configuration:
+
+```ts
+import { registerDeciderHooks, baselineClassifierModels } from "pi-provider-core";
+
+registerDeciderHooks(pi); // tool_call prefilter + session_before_compact decision
+```
+
+`baselineClassifierModels(source)` converts the installed catalog's classifier
+rows into pi-ai `ClassifierModel`s in `DECIDER_MODEL_CANDIDATES` order and
+returns `[]` when none is catalogued. `resolveDecider(registry, ctx?)` applies
+the availability order (explicit `router.decider` pin, then the active profile's
+candidate ids, then any available classifier) and the five typed helpers
+(`decideComplexity`, `decideRetry`, `decideBlock`, `decideContinue`,
+`decideCompaction`) all fail soft to `undefined`: every hook keeps its existing
+deterministic fallback and spends no credit when no classifier is present. The
+overflow classifier, cold-jump retry and mid-conversation guard pick the same
+decider up once a hook captures `ctx.modelRegistry` (or via the explicit
+`decideRetry` / `decideContinue` options).
+
 ### 6. Images (declared via capabilities; engine included)
 
 ```ts
@@ -545,7 +569,37 @@ Provider-aware context-overflow classification: re-checks request size on the wa
 | `genericBadRequest`                 | function | The profile's measured generic 400 body, or `undefined` when unmeasured (classifier off). `genericBadRequest(): string \| undefined`      |
 | `isGenericNanBadRequest`            | function | Whether a terminal error carries the gateway's measured generic-400 marker. `isGenericNanBadRequest(message): boolean`                    |
 | `memoizedRequestTokens`             | function | `estimateRequestTokens` memoized per request context so two layers share one serialization. `memoizedRequestTokens(context): number`      |
-| `withContextOverflowClassification` | function | Wrap `stream`/`streamSimple` so over-window 400/524 errors surface as overflow. `withContextOverflowClassification(api): ProviderStreams` |
+| `withContextOverflowClassification` | function | Wrap `stream`/`streamSimple` so over-window 400/524 errors surface as overflow. **Changed in: pending** — accepts optional `{ decideRetry }`; with a present decider its `abort` keeps the gateway error verbatim and a missing/undefined result keeps the existing rewrite. `withContextOverflowClassification(api, options?): ProviderStreams` |
+
+### `src/core/decider.ts`
+
+Shared System One decider primitive: resolves a catalog `classifier` model from the host registry in availability order (config pin → profile candidates → any available classifier), cached per profile id, and exposes five typed decision helpers on top of `registry.classify()` with the calibrated 20 s timeout and silent soft fallback. Also carries the pi hook registration (`registerDeciderHooks`), the tool-policy prefilter, the runtime seam captured from hook contexts, and the classifier catalog conversion/exclusion contract.
+
+| Export | Kind | Description |
+| --- | --- | --- |
+| `COMPLEXITY_QUESTION` | const | **Since: pending** — The byte-stable complexity choice question (`complex` vs `standard`) shared with the decision router. |
+| `DECIDER_API` | const | **Since: pending** — The System One classifier API id: `"typesafe-system-one"`. |
+| `DECIDER_BLOCK_THRESHOLD` | const | **Since: pending** — `decideBlock` probability at or above which a call is blocked (`0.75`). |
+| `DECIDER_ESCALATE_THRESHOLD` | const | **Since: pending** — `decideBlock` probability at or above which the gray band escalates to a human (`0.35`). |
+| `DECIDER_FALLBACK_MODEL_ID` | const | **Since: pending** — The fallback classifier id (`subscription:cloudflare/clef-flash`). |
+| `DECIDER_MODEL_CANDIDATES` | const | **Since: pending** — The classifier ids the resolver probes in availability order (preferred first). |
+| `DECIDER_MODEL_ID` | const | **Since: pending** — The preferred physical classifier id (`public:clef-2`). |
+| `DECIDER_TOOL_TIMEOUT_MS` | const | **Since: pending** — Default tighter budget for the tool-policy prefilter (`1_500` ms). |
+| `DEFAULT_DECIDER_TIMEOUT_MS` | const | **Since: pending** — Calibrated default classify deadline (`20_000` ms). |
+| `activeDeciderRuntime` | function | **Since: pending** — The host registry slice captured from the latest hook context, or undefined before any hook runs. `activeDeciderRuntime(): DeciderRuntimeOptions \| undefined` |
+| `baselineClassifierModels` | function | **Since: pending** — Converts generated catalog rows with `type: "classifier"` into `ClassifierModel`s, candidates first, `[]` when none exists. `baselineClassifierModels(source, generated?): ClassifierModel<ClassifierApi>[]` |
+| `clearDeciderCache` | function | **Since: pending** — Test/refresh hook: drop the per-registry resolution cache. `clearDeciderCache(registry?): void` |
+| `decideBlock` | function | **Since: pending** — Typed tool-call decision: `allow \| block \| escalate`, threshold-pinned, soft `undefined` on failure. `decideBlock(call, options?): Promise<BlockDecision \| undefined>` |
+| `decideCompaction` | function | **Since: pending** — Typed compaction-boundary decision: `compact \| defer \| cancel`, soft `undefined`. `decideCompaction(preparation, options?): Promise<CompactionDecision \| undefined>` |
+| `decideComplexity` | function | **Since: pending** — Typed complexity phase decision: `complex \| standard`, soft `undefined`. `decideComplexity(prompt, options?): Promise<ComplexityDecision \| undefined>` |
+| `decideContinue` | function | **Since: pending** — Typed continue/stop decision, soft `undefined`. `decideContinue(outcome, options?): Promise<ContinueDecision \| undefined>` |
+| `decideRetry` | function | **Since: pending** — Typed retry decision: `retry \| fallbackModel \| abort`, soft `undefined`. `decideRetry(failure, options?): Promise<RetryDecision \| undefined>` |
+| `deciderProviderPin` | function | **Since: pending** — The config-pin value naming the active profile's provider. `deciderProviderPin(): string` |
+| `deciderProviderPrecedence` | function | **Since: pending** — Provider ids probed for a decider, in precedence order. `deciderProviderPrecedence(): readonly string[]` |
+| `evaluateDeciderToolPolicy` | function | **Since: pending** — One `tool_call` policy evaluation: block, allow, or escalate the gray band through `ui.confirm`; cheap definitive tools skip classification. `evaluateDeciderToolPolicy(event, ctx, options?): Promise<{ block: boolean; reason: string } \| undefined>` |
+| `registerDeciderHooks` | function | **Since: pending** — Registers the `tool_call` prefilter and `session_before_compact` decision hooks on a pi API, capturing `ctx.modelRegistry` for the stream-layer call sites. `registerDeciderHooks(pi, options?): () => void` |
+| `resolveDecider` | function | **Since: pending** — Resolves a `ClassifierModel` in availability order (pin → profile candidates → any available classifier) or `undefined`; cached per profile id. `resolveDecider(registry, ctx?): ClassifierModel<ClassifierApi> \| undefined` |
+| `setDeciderRuntime` | function | **Since: pending** — Installs or clears the host registry slice used by stream-layer integrations. `setDeciderRuntime(runtime): void` |
 
 ### `src/core/profile.ts`
 
@@ -607,7 +661,7 @@ Mid-conversation system messages: a read-time env kill-switch for the catalog co
 | `midConvoRepairApplies`            | function       | Whether a terminal error is repairable: generic 400, in-place, not over-window. `midConvoRepairApplies(message, model, context): boolean`    |
 | `midConvoSystemLogFile`            | function       | Sidecar file name for the active profile (`<sidecarPrefix>-mid-convo-system.jsonl`). `midConvoSystemLogFile(): string`                       |
 | `resolveMidConvoSystemSetting`     | function       | Parse the kill-switch env value; `undefined` leaves the catalog value in place. `resolveMidConvoSystemSetting(env?): boolean \| undefined`   |
-| `withMidConvoSystemGuard`          | function       | Wrap a stream so mid-convo system messages collapse and retry once on opaque 400s. `withMidConvoSystemGuard(api, options?): ProviderStreams` |
+| `withMidConvoSystemGuard`          | function       | Wrap a stream so mid-convo system messages collapse and retry once on opaque 400s. **Changed in: pending** — options gain `decideContinue`; a `stop` surfaces the gateway error instead of repairing. `withMidConvoSystemGuard(api, options?): ProviderStreams` |
 
 ### `src/core/attribution.ts`
 
@@ -697,6 +751,8 @@ Gateway cache-anomaly evidence capture: it reads `cf-ray` from pi-ai's `onRespon
 
 Runtime model catalog for provider-compatible gateways: a committed generated snapshot composed at every read with the live `GET /models` fetch, where live rows win over the snapshot. It merges ids, modes, capability flags and token limits, degrading to the generated fallback when the fetch fails.
 
+`GeneratedModelEntry` accepts `type: "classifier"` (with the per-model `inputLimits` measurement) for System One decision models; classifier rows are excluded from every chat surface (`baselineModels`, `resolveCatalog`, `mergeLiveWithGenerated`, overlays) and converted by `baselineClassifierModels` in `src/core/decider.ts`.
+
 | Export                         | Kind           | Description                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ------------------------------ | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DEFAULT_MODELS_TIMEOUT_MS`    | const          | Timeout for the live `/models` fetch: `3_000` ms, matching the pi-synthetic-provider precedent.                                                                                                                                                                                                                                                                                                                       |
@@ -762,6 +818,11 @@ Resolves the `openai-completions`/`openai-responses` streaming API factory from 
 | `resolveOpenAIResponsesApi`         | async function | Same anchor contract as `resolveOpenAICompletionsApi`, but for the `openai-responses` streaming API factory. `resolveOpenAIResponsesApi(host?: PiAiLoaderHost): Promise<OpenAICompletionsApiFactory>`                                                                 |
 | `resolvePiAiSpecifier`              | function       | Resolves a pi-ai specifier the way the host runtime does; with an anchor, failure throws instead of retrying extension-relative. `resolvePiAiSpecifier(specifier: string, options?: PiAiSpecifierResolution): string`                                                 |
 
+| `TYPESAFE_SYSTEM_ONE_FACTORY_EXPORT` | const | **Since: pending** — Export name of the System One classifier factory on its lazy entrypoint: `"typesafeSystemOneApi"`. |
+| `TYPESAFE_SYSTEM_ONE_LAZY_ENTRY` | const | **Since: pending** — Package-relative path of pi-ai's System One classifier entrypoint: `"api/typesafe-system-one.lazy.js"`. |
+| `resolveTypesafeSystemOneApi` | async function | **Since: pending** — Resolves the System One classifier factory from the host pi-ai instance; answers `undefined` softly when the build has none. `resolveTypesafeSystemOneApi(host?): Promise<TypesafeSystemOneApiFactory \| undefined>` |
+| `typesafeSystemOneApiFrom` | function | **Since: pending** — Extracts the `typesafeSystemOneApi` factory from a module namespace. `typesafeSystemOneApiFrom(namespace): TypesafeSystemOneApiFactory \| undefined` |
+
 ### `src/core/response-rays.ts`
 
 Persistent per-response `cf-ray` capture: every stream that produced a gateway `id` and saw a `cf-ray` response header appends one JSONL record, success or failure, so the debug report can join `cf_ray` onto any turn without waiting for an anomaly recurrence.
@@ -825,7 +886,7 @@ Shared factory for OpenAI-compatible providers registered from this package: one
 
 | Export                        | Kind           | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ----------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createNanCompatibleProvider` | async function | Builds a complete pi-ai Provider: stored-key auth, baseline chat+image models, live `fetchModels` overlay, image API and the host-resolved streaming APIs. `createNanCompatibleProvider(config: OpenAICompatibleProviderConfig, options?: NanCompatibleProviderOptions): Promise<Provider<"openai-completions">>`                                                                                                                                                     |
+| `createNanCompatibleProvider` | async function | Builds a complete pi-ai Provider: stored-key auth, baseline chat+image models, live `fetchModels` overlay, image API and the host-resolved streaming APIs. **Changed in: pending** — classifier catalog rows are registered with the lazy System One classifier factory when present (no-op when absent). `createNanCompatibleProvider(config: OpenAICompatibleProviderConfig, options?: NanCompatibleProviderOptions): Promise<Provider<"openai-completions">>`                                                                                                                                                     |
 | `createServedSetComposer`     | function       | Builds the read-time composer for one served set: controls resolved once, then stale-id filter, overlay, kill-switch and attribution strip. **Changed in: pending** — composes without a catalog install; the stale-id filter reads the table from `deps.nonChatModelIds` (default: the installed access, `{}` when none). `createServedSetComposer(overlayMap: Map<string, OverlayEntry>, deps?: ServedSetDeps): <T extends ServedModel>(base: readonly T[]) => T[]` |
 
 ### `src/core/policy.ts`
@@ -1008,7 +1069,7 @@ GPU shell block guard: while the persisted block is on, a `tool_call` hook rejec
 | `gpuShellBlockReason`   | function       | The block reason phrased from the active profile, pointing to the slash command or the settings command.                                    |
 | `gpuShellBlocked`       | async function | Whether the persisted gpuShell block is on. `gpuShellBlocked(): Promise<boolean>`                                                           |
 | `isGpuShellInvocation`  | function       | Detects whether a shell string invokes the GPU CLI `gpu` subcommand across quotes, wrappers and nested shells; ignores `--version`.         |
-| `registerGpuShellGuard` | function       | Registers the `tool_call` hook that blocks shell commands invoking the GPU CLI while the persisted block is on. `registerGpuShellGuard(pi)` |
+| `registerGpuShellGuard` | function       | Registers the `tool_call` hook that blocks shell commands invoking the GPU CLI while the persisted block is on. **Changed in: pending** — registers the decider `tool_call` prefilter first; a missing classifier keeps the guard unchanged. `registerGpuShellGuard(pi, options?)` |
 
 ### `src/core/payload-bytes.ts`
 
@@ -1045,7 +1106,7 @@ Retry guard for the gateway's cold-request capacity 400: the first request of a 
 | `COLD_JUMP_MAX_RETRIES`       | const    | Bounded re-invocations the cold-jump guard performs; the total turn retry budget stays pi's own.                                      |
 | `NO_PUBLIC_DIAGNOSTIC_SIGNAL` | const    | The gateway body of a rejected cold request; the marker a cold-jump terminal error carries.                                           |
 | `isColdJump400Message`        | function | True when a terminal message has the measured signature: that body with all-zero token usage. `isColdJump400Message(message)`         |
-| `withColdJumpRetry`           | function | Retries the cold-jump 400 at the stream layer; downstream consumers only observe the last attempt. `withColdJumpRetry(api, options?)` |
+| `withColdJumpRetry`           | function | Retries the cold-jump 400 at the stream layer; downstream consumers only observe the last attempt. **Changed in: pending** — options gain `decideRetry`; `abort`/`fallbackModel` stops retrying and a missing decider keeps the existing loop. `withColdJumpRetry(api, options?)` |
 
 ### `src/core/context-ceiling-guard.ts`
 
@@ -1265,7 +1326,7 @@ PI WEB host detection for this package. Detection uses the host's documented `PI
 
 ## API pi namespace
 
-Published as `pi-provider-core/pi` (20 names): the pi coding-agent adapters.
+Published as `pi-provider-core/pi` (22 names): the pi coding-agent adapters.
 
 ### `src/core/gate.ts`
 
@@ -1324,7 +1385,16 @@ The provider's debug command — deterministic, redacted evidence collection: pa
 
 | Export                  | Kind     | Description                                                                                                                           |
 | ----------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `registerGpuShellGuard` | function | Install the `tool_call` hook that blocks shell invocations of the GPU CLI while the gpuShell block is on. `registerGpuShellGuard(pi)` |
+| `registerGpuShellGuard` | function | Install the `tool_call` hook that blocks shell invocations of the GPU CLI while the gpuShell block is on. **Changed in: pending** — runs the decider prefilter first; no classifier keeps the existing behavior. `registerGpuShellGuard(pi, options?)` |
+
+### `src/core/decider.ts` (pi adapter re-exports)
+
+The pi hook adapters for the System One decider; every hook is a no-op when the catalog carries no `classifier` entry.
+
+| Export | Kind | Description |
+| --- | --- | --- |
+| `evaluateDeciderToolPolicy` | function | **Since: pending** — Run one `tool_call` policy decision (block, allow, or escalate the gray band through `ui.confirm`). `evaluateDeciderToolPolicy(event, ctx, options?)` |
+| `registerDeciderHooks` | function | **Since: pending** — Register the `tool_call` prefilter and `session_before_compact` decider hooks on pi. `registerDeciderHooks(pi, options?): () => void` |
 
 ### `src/pi/menu-command.ts`
 
@@ -1672,6 +1742,9 @@ skills/         the internal skills that run this repo (see below)
 - `skills/api-facts-ledger/SKILL.md` — the ledger of consumed APIs, modified
   behavior, bugs needing workarounds; pruned each release when upstream
   removes the need.
+- `skills/decider-recommend/SKILL.md` — the shipped recommendation skill: a
+  thin codemode `models.classify()` call over the catalog's `classifier` model
+  (no configuration beyond `defaultTools: ["+codemode"]`).
 
 Read them before touching `src/core/`.
 

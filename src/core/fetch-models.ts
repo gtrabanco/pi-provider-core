@@ -225,7 +225,9 @@ export function baselineModels(
   // every read. The capped copy is re-marked because `catalogBuilt` is keyed
   // by object identity. With no caps in force this is a no-op (same objects).
   return generatedModels()
-    .filter((entry) => !NON_CHAT_MODEL_IDS()[entry.id])
+    .filter(
+      (entry) => entry.type !== "classifier" && !NON_CHAT_MODEL_IDS()[entry.id],
+    )
     .map((entry) =>
       markCatalogBuilt(applyLiveCapabilities(toModel(entry, source))),
     );
@@ -921,9 +923,11 @@ export function mergeLiveWithGenerated(
     const liveMode = capsById.get(id)?.mode;
     const nonChatReason =
       NON_CHAT_MODEL_IDS()[id] ??
-      (liveMode !== undefined && liveMode !== "chat"
-        ? `mode: ${liveMode}`
-        : undefined);
+      (byId.get(id)?.type === "classifier"
+        ? "classifier model (System One decider)"
+        : liveMode !== undefined && liveMode !== "chat"
+          ? `mode: ${liveMode}`
+          : undefined);
     if (nonChatReason) {
       nonChat.push(id);
       continue;
@@ -995,6 +999,7 @@ export function mergeLiveWithGenerated(
   const liveIdSet = new Set(liveIds);
   const twinSuffix = "-responses";
   for (const entry of generated) {
+    if (entry.type === "classifier") continue;
     if ((entry.api ?? NAN_COMPAT_API) !== "openai-responses") continue;
     if (!entry.id.endsWith(twinSuffix)) continue;
     if (liveIdSet.has(entry.id)) continue; // the gateway itself lists it (never seen)
@@ -1261,7 +1266,12 @@ export function generatedCatalogMeta() {
 export function buildGeneratedCatalogMap(
   generated: readonly GeneratedModelEntry[] = generatedModels(),
 ): Map<string, GeneratedModelEntry> {
-  return new Map(generated.map((entry) => [entry.id, entry]));
+  const map = new Map<string, GeneratedModelEntry>();
+  for (const entry of generated) {
+    if (entry.type === "classifier") continue;
+    map.set(entry.id, entry);
+  }
+  return map;
 }
 
 /**
@@ -1318,6 +1328,7 @@ export function overlayGeneratedCapabilities(
   // this catalog.
   if (
     entry &&
+    entry.type !== "classifier" &&
     (model.api === NAN_COMPAT_API || model.api === "openai-responses")
   ) {
     return withLiveCaps(
@@ -1385,8 +1396,9 @@ export function buildOverlayMap(
   imageModels?: ImageModel<string>[],
 ): Map<string, OverlayEntry> {
   const overlay = new Map<string, OverlayEntry>();
-  // Chat models from the generated catalog.
+  // Chat models from the generated catalog (classifier rows stay out).
   for (const entry of generated) {
+    if (entry.type === "classifier") continue;
     overlay.set(entry.id, { chat: toModel(entry, source) });
   }
   // Image models from the baseline (these live under a different api id

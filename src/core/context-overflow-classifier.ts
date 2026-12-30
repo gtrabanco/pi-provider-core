@@ -76,6 +76,11 @@
  */
 
 import { activeProfile, resolveEnv } from "./profile.ts";
+import {
+  activeDeciderRuntime,
+  decideRetry,
+  type RetryDecision,
+} from "./decider.ts";
 import type {
   AssistantMessage,
   AssistantMessageEventStream,
@@ -351,22 +356,86 @@ export function classifyContextOverflowError<T extends AssistantMessage>(
   return message;
 }
 
+/** The failure state handed to the overflow retry decision. */
+export interface ContextOverflowFailure {
+  kind: "context-overflow";
+  errorMessage?: string;
+  contextWindow?: number;
+  estimatedTokens?: number;
+}
+
+/** Optional retry-decision seam for overflow recovery (defaults to the active decider runtime). */
+export interface ContextOverflowDecisionOptions {
+  decideRetry?: (
+    failure: ContextOverflowFailure,
+  ) => Promise<RetryDecision | undefined> | RetryDecision | undefined;
+  timeoutMs?: number;
+}
+
+async function overflowRetryDecision(
+  message: AssistantMessage,
+  model: { contextWindow?: number } | undefined,
+  estimatedTokens: number,
+  options: ContextOverflowDecisionOptions | undefined,
+): Promise<RetryDecision | undefined> {
+  const failure: ContextOverflowFailure = {
+    kind: "context-overflow",
+    ...(typeof message.errorMessage === "string"
+      ? { errorMessage: message.errorMessage }
+      : {}),
+    ...(typeof model?.contextWindow === "number"
+      ? { contextWindow: model.contextWindow }
+      : {}),
+    estimatedTokens,
+  };
+  if (options?.decideRetry) {
+    try {
+      return await options.decideRetry(failure);
+    } catch {
+      return undefined;
+    }
+  }
+  const runtime = activeDeciderRuntime();
+  if (!runtime) return undefined;
+  return decideRetry(failure, {
+    registry: runtime.registry,
+    config: runtime.config,
+    timeoutMs: options?.timeoutMs ?? runtime.timeoutMs,
+  });
+}
+
 /**
  * Wrap a provider stream so its terminal error is classified against the size
  * of the request that produced it. Both the `error` event and `result()` yield
  * the same (mutated) message, so iterating consumers and `result()`-only
- * consumers agree.
+ * consumers agree. When a System One decider is present its `decideRetry`
+ * answer decides whether the overflow rewrite applies (`abort` keeps the
+ * gateway error verbatim); a missing decider or `undefined` keeps the existing
+ * rewrite rule.
  */
 export function classifyStreamContextOverflow(
   stream: AssistantMessageEventStream,
   model: { contextWindow?: number } | undefined,
   estimatedInputTokens: EstimatedInputTokens,
+  options?: ContextOverflowDecisionOptions,
 ): AssistantMessageEventStream {
   const estimate = onceResolved(estimatedInputTokens);
-  const rewrite = (
+  const rewrite = async (
     message: AssistantMessage | undefined,
-  ): AssistantMessage | undefined => {
-    if (message) classifyContextOverflowError(message, model, estimate);
+  ): Promise<AssistantMessage | undefined> => {
+    if (!message) return message;
+    if (message.stopReason !== "error") return message;
+    const probe = { ...message };
+    classifyContextOverflowError(probe, model, estimate);
+    if (probe.errorMessage === message.errorMessage) return message;
+    const decision = await overflowRetryDecision(
+      message,
+      model,
+      estimate(),
+      options,
+    );
+    if (decision === "abort") return message;
+    message.errorMessage = probe.errorMessage;
     return message;
   };
   const resultPromise = stream.result().then(rewrite);
@@ -381,7 +450,7 @@ export function classifyStreamContextOverflow(
             async next() {
               const step = await iterator.next();
               if (!step.done && step.value?.type === "error")
-                rewrite(step.value.error);
+                await rewrite(step.value.error);
               return step;
             },
             async return(value?: unknown) {
@@ -416,6 +485,7 @@ export function classifyStreamContextOverflow(
  */
 export function withContextOverflowClassification(
   api: ProviderStreams,
+  decisionOptions?: ContextOverflowDecisionOptions,
 ): ProviderStreams {
   return {
     ...api,
@@ -424,12 +494,14 @@ export function withContextOverflowClassification(
         api.stream(model, context, options),
         model,
         () => memoizedRequestTokens(context as never),
+        decisionOptions,
       ),
     streamSimple: (model, context, options) =>
       classifyStreamContextOverflow(
         api.streamSimple(model, context, options),
         model,
         () => memoizedRequestTokens(context as never),
+        decisionOptions,
       ),
   };
 }

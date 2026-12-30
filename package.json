@@ -48,8 +48,14 @@
     "dist/",
     "dist-bun/",
     "README.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "skills/"
   ],
+  "pi": {
+    "skills": [
+      "./skills/decider-recommend"
+    ]
+  },
   "scripts": {
     "build": "bun run scripts/build.ts",
     "test": "bun test",

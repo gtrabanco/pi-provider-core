@@ -435,6 +435,12 @@ export const OPENAI_RESPONSES_FACTORY_EXPORT = "openAIResponsesApi";
 /** Package-relative path of the lazy openai-responses entrypoint. */
 export const OPENAI_RESPONSES_LAZY_ENTRY = "api/openai-responses.lazy.js";
 
+/** Export name of the typesafe-system-one classifier factory on its lazy entrypoint. */
+export const TYPESAFE_SYSTEM_ONE_FACTORY_EXPORT = "typesafeSystemOneApi";
+
+/** Package-relative path of pi-ai's typesafe-system-one classifier entrypoint. */
+export const TYPESAFE_SYSTEM_ONE_LAZY_ENTRY = "api/typesafe-system-one.lazy.js";
+
 /** Extract the openai-responses factory from a module namespace, if present. */
 export function openAIResponsesApiFrom(
   namespace: unknown,
@@ -535,4 +541,69 @@ export async function resolveOpenAIResponsesApi(
   }
 
   throw loudError(rootUrl, attemptedUrls, lastError);
+}
+
+/** pi-ai's lazy System One classifier factory shape. */
+export type TypesafeSystemOneApiFactory = () => unknown;
+
+/** Extract the typesafe-system-one classifier factory from a module namespace. */
+export function typesafeSystemOneApiFrom(
+  namespace: unknown,
+): TypesafeSystemOneApiFactory | undefined {
+  if (namespace === null || typeof namespace !== "object") return undefined;
+  const candidate = (namespace as ModuleNamespace)[
+    TYPESAFE_SYSTEM_ONE_FACTORY_EXPORT
+  ];
+  return typeof candidate === "function"
+    ? (candidate as TypesafeSystemOneApiFactory)
+    : undefined;
+}
+
+let defaultHostClassifierCache: TypesafeSystemOneApiFactory | undefined;
+
+/**
+ * Resolve pi-ai's System One classifier factory from the same host pi-ai
+ * instance the streaming resolvers use. Soft contract: a build without the
+ * classifier factory answers `undefined` so a provider with classifier catalog
+ * rows never fails startup; the decider simply stays unrouted.
+ */
+export async function resolveTypesafeSystemOneApi(
+  host?: PiAiLoaderHost,
+): Promise<TypesafeSystemOneApiFactory | undefined> {
+  const usesDefaultHost = host === undefined;
+  if (usesDefaultHost && defaultHostClassifierCache)
+    return defaultHostClassifierCache;
+  const activeHost = host ?? (await defaultPiAiLoaderHost());
+  const fromRoot = typesafeSystemOneApiFrom(activeHost.namespace);
+  if (fromRoot) {
+    if (usesDefaultHost) defaultHostClassifierCache = fromRoot;
+    return fromRoot;
+  }
+  if (typeof activeHost.resolveSpecifier !== "function") return undefined;
+  let rootUrl: string | undefined;
+  try {
+    rootUrl = activeHost.resolveSpecifier(PI_AI_PACKAGE_SPECIFIER);
+  } catch {
+    return undefined;
+  }
+  if (!rootUrl) return undefined;
+  const { rootDir, candidates } = candidateUrlsFor(
+    rootUrl,
+    TYPESAFE_SYSTEM_ONE_LAZY_ENTRY,
+  );
+  for (const candidate of candidates) {
+    if (!candidate.startsWith(rootDir.href)) continue;
+    try {
+      const factory = typesafeSystemOneApiFrom(
+        await activeHost.importModule(candidate),
+      );
+      if (factory) {
+        if (usesDefaultHost) defaultHostClassifierCache = factory;
+        return factory;
+      }
+    } catch {
+      // Try the next candidate; the classifier stays optional.
+    }
+  }
+  return undefined;
 }

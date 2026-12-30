@@ -16,6 +16,7 @@ export * from "./openai-compat-sanitizer.ts";
 export * from "./reasoning-only-stream-guard.ts";
 export * from "./mid-convo-system.ts";
 export * from "./context-overflow-classifier.ts";
+export * from "./decider.ts";
 export * from "./admission.ts";
 export * from "./cache-anomaly.ts";
 export * from "./http-attempts.ts";

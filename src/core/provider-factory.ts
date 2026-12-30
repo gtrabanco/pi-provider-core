@@ -101,7 +101,9 @@ import {
 import {
   resolveOpenAICompletionsApi,
   resolveOpenAIResponsesApi,
+  resolveTypesafeSystemOneApi,
 } from "./pi-ai-loader.ts";
+import { baselineClassifierModels, DECIDER_API } from "./decider.ts";
 import { sanitizeOpenAICompatPayload } from "./openai-compat-sanitizer.ts";
 
 export interface OpenAICompatibleProviderConfig {
@@ -407,7 +409,9 @@ export function createServedSetComposer(
   // outside the stale-restore scenario.
   const nonChatModelIds = deps.nonChatModelIds ?? installedNonChatModelIds();
   const isStoredNonChatChatEntry = (model: ServedModel): boolean =>
-    model.type !== "image" && nonChatModelIds[model.id] !== undefined;
+    model.type !== "image" &&
+    model.type !== "classifier" &&
+    nonChatModelIds[model.id] !== undefined;
 
   return <T extends ServedModel>(base: readonly T[]): T[] => {
     const attributionEnabled = deps.attributionEnabled();
@@ -511,6 +515,16 @@ export async function createNanCompatibleProvider(
   };
 
   const imageModels = baselineImageModels(source);
+  const classifierModels = baselineClassifierModels(source);
+  let classifierApi: unknown;
+  if (classifierModels.length > 0) {
+    try {
+      const factory = await resolveTypesafeSystemOneApi();
+      classifierApi = factory ? factory() : undefined;
+    } catch {
+      classifierApi = undefined;
+    }
+  }
   const overlayMap = buildOverlayMap(source, generatedModels(), imageModels);
   const midConvoSink = options.midConvoSink ?? createMidConvoCollapseFileSink();
   const admissionSink =
@@ -536,7 +550,14 @@ export async function createNanCompatibleProvider(
       auth: {
         apiKey: piAi.envApiKeyAuth(`${config.name} API key`, config.envVars),
       },
-      models: [...baselineModels(source), ...imageModels],
+      models: [
+        ...baselineModels(source),
+        ...classifierModels,
+        ...imageModels,
+      ] as never,
+      ...(classifierApi
+        ? { classifiers: { [DECIDER_API]: classifierApi } as never }
+        : {}),
       images: {
         [`${imageApiId()}`]: createProviderImagesApi({
           fetchImpl: options.fetchImpl,

@@ -68,6 +68,7 @@ import {
 import { getAgentDir } from "./host-lazy.ts";
 import { isPiWebHost } from "./pi-web-host.ts";
 import { activeProfile } from "./profile.ts";
+import { setDeciderRuntime } from "./decider.ts";
 
 /**
  * Virtual model id: selectable as `<provider>/auto`.
@@ -171,6 +172,9 @@ export async function registerQdiv0AutoRouter(
     ): Promise<ModelRoute<RouterState>> {
       const registry =
         ctx.modelRegistry as unknown as RoutableContext["modelRegistry"];
+      if (registry && typeof registry === "object") {
+        setDeciderRuntime({ registry: registry as never, config });
+      }
       const phases = resolvePhaseModels(
         config,
         (providerId, modelId) =>
