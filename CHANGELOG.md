@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 MAJOR and MINOR follow the pi release line this package is verified against;
 PATCH is this package's own cadence.
 
+## [1.12.2] - 2026-12-30
+
+### Added
+
+- Add the shared System One decider primitive (resolveDecider + typed decision helpers), wire it into overflow/retry, cold-jump, tool-call policy, mid-conversation and compaction hooks with preserved fallbacks, and ship the classifier catalog contract plus the codemode recommendation skill. (#42)
+
+### Fixed
+
+- The eight #41 contract deviations land their published-contract behaviour in the core, so pi-nan-provider's four vendor repair modules delete themselves (D-138-01/03/05): - Attribution: the opt-out resolves the profile env family (`NAN_NO_ATTRIBUTION` → bare `NO_ATTRIBUTION` alias → `PI_CORE_NO_ATTRIBUTION`) and the header value drops the leading npm scope glyph (`gtrabanco/pi-nan-provider@<version>`), so the attribution repair deletes itself. - Dedicated-pass composition: `sanitizeOpenAICompatPayload({dedicated: true})` composes the dedicated deletions after a top-level strict patch (a payload carrying `store`, `stream_options`, `max_completion_tokens` or an empty `tools` array still loses reasoning controls, remote image URLs and an incompatible `response_format`) and the dedicated pass itself drops function `tools` + `tool_choice` (the D-138-01 drop-tools contract), so the sanitizer repair deletes itself. - Sync sidecars: `createHttpAttemptFileSink`, `createResponseRayFileSink`, `createCacheAnomalyFileSink` and `createAdmissionShadowFileSink` leave their JSONL row on disk before `record()` returns (the #77 contract, via the sync agent-dir resolver in `host-lazy.ts`), so the sidecar repair deletes itself. - Settings key: the GPU shell block persists under the profile's historical key (`nanGpuShellBlocked` on the nan profile, `gpuShellBlocked` generic) with the core reader honouring the vendor's raw writes (`settingsKey`/`settingsKeyCandidates` seam). - Composer purity: `createServedSetComposer` composes without a catalog install — the #32 stale non-chat filter reads the table from `deps.nonChatModelIds` (default: the installed access, `{}` when none is installed, via the new lenient `installedNonChatModelIds`), so the compose path no longer calls `catalogRegistry()` and never throws for a missing install; every #65 contract (same-array healthy set, `not.toBe` for sets needing work, non-chat drop, kill-switch, attribution strip) holds with and without a catalog install. (#41)
+- El stream perezoso del mid-convo guard expone result(): la promesa settle-once se arma al construir el handle y se resuelve desde el evento terminal done/error (o el result() del stream real cuando aterriza la importación perezosa), así los wrappers de la cadena defensiva que resuelven stream.result() dejan de reventar el turno con TypeError antes de que salga la petición. (#40)
+- Publish the omitted fetch-models barrel exports: the five forgotten catalog-export names (buildGeneratedCatalogMap, generatedCatalogMap, mergeLiveWithGenerated, resetLiveCapabilities, setLiveCapabilities) and the 14-name live-capabilities API now resolve from the pi-provider-core root and ./core like the .d.ts announces; the catalog facade and README rows move with them. (#43)
+
 ## [1.12.1] - 2026-12-28
 
 ### Fixed
