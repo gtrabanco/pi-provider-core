@@ -258,7 +258,7 @@ describe("manifest → import agreement (S1/S2)", () => {
     expect(undeclared).toEqual([]);
   });
 
-  test("no src/ module imports a @earendil-works/* value at module evaluation", () => {
+  test("only the host registration module imports a @earendil-works/* value at module evaluation", () => {
     const outsideRegistration = staticHostValueImportHits(SRC_ROOT)
       .filter((hit) => resolve(hit.file) !== HOST_REGISTRATION_MODULE)
       .map(formatStaticHostImport);

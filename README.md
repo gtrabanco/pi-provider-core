@@ -35,8 +35,9 @@ about to write provider code.
 npm i pi-provider-core
 ```
 
-Four published namespaces; the root (`.`) re-exports `./core` verbatim, so a
-provider package normally imports everything from the bare specifier.
+Four published namespaces; the root (`.`) re-exports `./core` verbatim. A
+provider plugin imports the core from the bare specifier and must also import
+`pi-provider-core/pi`, which connects the core to Pi.
 
 | specifier                  | resolves to             | what it carries                                                              |
 | -------------------------- | ----------------------- | ---------------------------------------------------------------------------- |
@@ -61,9 +62,9 @@ provider package normally imports everything from the bare specifier.
   it so the core can reach Pi's packages through Pi's extension loader.
 - `bun run build` emits `dist/` from `src/` (`tsc -p tsconfig.build.json`, ESM
   only). `dist/` is not tracked; the publish workflow builds before publishing.
-- **Import rule for provider packages:** import only the bare
-  `pi-provider-core` root (and `pi-provider-core/pi` /
-  `pi-provider-core/pi-roam` when you need that adapter), never a
+- **Import rule for provider packages:** import the bare `pi-provider-core`
+  root and `pi-provider-core/pi` (plus `pi-provider-core/pi-roam` when you need
+  that adapter), never a
   `@earendil-works/pi-ai` subpath — pi's extension loader aliases the bare
   root, and a subpath fails to load the extension entirely.
 

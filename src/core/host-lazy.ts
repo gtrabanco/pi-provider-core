@@ -115,7 +115,8 @@ export function registerHostPackages(packages: HostPackages): void {
 }
 
 // The fallback imports cover unit tests and non-Pi consumers, where the host
-// peer resolves from the tree.
+// peer resolves from the tree. A plugin that never imports `./pi` also lands
+// here, and on a clean Pi install the import fails (issue #51).
 async function loadHostCodingAgent(): Promise<HostCodingAgentModule> {
   return codingAgentModule ?? import("@earendil-works/pi-coding-agent");
 }
