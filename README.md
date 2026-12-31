@@ -116,17 +116,17 @@ activateProfile({
 });
 ```
 
-| field                           | meaning                                                                                                                                            |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`, `name`                    | runtime id and display name                                                                                                                        |
-| `envPrefix`                     | provider-historical env namespace; wins over `PI_CORE_*`                                                                                           |
-| `envAliases`                    | extra names per family suffix, e.g. `{ API_KEY: ["NAN_GPU_KEY"] }`                                                                                 |
-| `sidecarPrefix`                 | prefix of every `<prefix>-<name>.jsonl` evidence file                                                                                              |
-| `logTag`, `settingsFile`        | warning prefix; persisted settings file name                                                                                                       |
-| `defaultBaseUrl`, `packageName` | documented OpenAI-compatible base URL; package for debug reports                                                                                   |
-| `packageVersion`                | **Since: pending** — provider package version for `X-Pi-Provider`, `versions.provider` and `--report` drafts; unset falls back to the core version |
-| `signals`                       | measured gateway facts the classifiers key on (see below)                                                                                          |
-| `defaults`                      | optional overrides: `feedbackModel`, `gpuCliBin`                                                                                                   |
+| field                           | meaning                                                                                                                                                     |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `name`                    | runtime id and display name                                                                                                                                 |
+| `envPrefix`                     | provider-historical env namespace; wins over `PI_CORE_*`                                                                                                    |
+| `envAliases`                    | extra names per family suffix, e.g. `{ API_KEY: ["NAN_GPU_KEY"] }`                                                                                          |
+| `sidecarPrefix`                 | prefix of every `<prefix>-<name>.jsonl` evidence file                                                                                                       |
+| `logTag`, `settingsFile`        | warning prefix; persisted settings file name                                                                                                                |
+| `defaultBaseUrl`, `packageName` | documented OpenAI-compatible base URL; package for debug reports                                                                                            |
+| `packageVersion`                | **Since: pending** — provider package version for `X-Pi-Provider`, `versions.provider` and `--report` drafts; trimmed, blank or unset uses the core version |
+| `signals`                       | measured gateway facts the classifiers key on (see below)                                                                                                   |
+| `defaults`                      | optional overrides: `feedbackModel`, `gpuCliBin`                                                                                                            |
 
 `signals` entries are **measurements of your own gateway**; an absent signal
 means "unmeasured" and switches its classifier off — never invent a sentinel.
@@ -672,7 +672,7 @@ Mid-conversation system messages: a read-time env kill-switch for the catalog co
 
 Provider attribution: an `X-Pi-Provider` identity header carrying this package and its exact version on every outgoing request. The header is additive and best-effort (missing version omits it), behind a privacy gate re-evaluated on every read.
 
-The value is `<identity>@<version>` where identity is the profile's package name without the leading npm scope `@` (`gtrabanco/pi-nan-provider@<version>`) and version is the profile's `packageVersion`, falling back to the core package version when unset.
+The value is `<identity>@<version>` where identity is the profile's package name without the leading npm scope `@` (`gtrabanco/pi-nan-provider@<version>`) and version is the profile's `packageVersion`.
 
 | Export                               | Kind     | Description                                                                                                                                                |
 | ------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |

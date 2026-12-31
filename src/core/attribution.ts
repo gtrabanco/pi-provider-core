@@ -32,7 +32,7 @@
  * enabled.
  */
 
-import { readFileSync } from "node:fs";
+import { reportedPackageVersion } from "./package-version.ts";
 import { activeProfile, envCandidates } from "./profile.ts";
 
 /** Header added to every model registered by this package's providers. */
@@ -73,7 +73,7 @@ function cache(): AttributionCache {
 
 /**
  * The attribution header value: ``${PACKAGE_IDENTITY()}@`<version>`, or
- * `undefined` when this package's version cannot be read (header omitted).
+ * `undefined` when the reported provider version cannot be read (header omitted).
  */
 export function providerAttributionHeaderValue(): string | undefined {
   const state = cache();
@@ -81,25 +81,9 @@ export function providerAttributionHeaderValue(): string | undefined {
   if (state.resolved && state.profile === profile) return state.value;
   state.resolved = true;
   state.profile = profile;
-  state.value = undefined;
-  if (
-    typeof profile.packageVersion === "string" &&
-    profile.packageVersion.length > 0
-  ) {
-    state.value = `${PACKAGE_IDENTITY()}@${profile.packageVersion}`;
-    return state.value;
-  }
-  try {
-    const pkg = JSON.parse(
-      readFileSync(new URL("../package.json", import.meta.url), "utf-8"),
-    ) as { version?: unknown };
-    if (typeof pkg.version === "string" && pkg.version.length > 0) {
-      state.value = `${PACKAGE_IDENTITY()}@${pkg.version}`;
-    }
-  } catch {
-    // Unreadable package.json (virtual-module bundle, atypical loader):
-    // attribution is best-effort — omit the header, never fail a request.
-  }
+  const version = reportedPackageVersion();
+  state.value =
+    version === undefined ? undefined : `${PACKAGE_IDENTITY()}@${version}`;
   return state.value;
 }
 

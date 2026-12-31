@@ -1,27 +1,8 @@
-/**
- * Issue #49 — a provider package reports its own version.
- *
- * `CoreProfile.packageVersion` replaces the core `package.json` version in
- * both places that report the provider version:
- *   - the `X-Pi-Provider` header value (`providerAttributionHeaderValue`);
- *   - `packageVersion()`, which feeds `versions.provider` in the debug report
- *     and the client version in `--report` feedback drafts.
- *
- * Without `packageVersion` every output keeps today's fallback: the core
- * manifest version where it is readable (the built bundle), `unknown` in
- * source mode.
- */
-
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import { providerAttributionHeaderValue } from "../src/core/attribution.ts";
 import { setCatalogMeta } from "../src/core/catalog-meta.ts";
 import { buildDebugReport, packageVersion } from "../src/core/debug-report.ts";
 import {
@@ -29,13 +10,7 @@ import {
   deactivateProfile,
   type CoreProfile,
 } from "../src/core/profile.ts";
-
-const REPO_ROOT = resolve(import.meta.dir, "..");
-const MANIFEST_VERSION = (
-  JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf-8")) as {
-    version: string;
-  }
-).version;
+import { MANIFEST_VERSION, bundledVersionProbe } from "./helpers/index.ts";
 
 const PROFILE: CoreProfile = {
   id: "micro",
@@ -62,52 +37,7 @@ afterEach(() => {
   deactivateProfile();
 });
 
-/**
- * The source-mode fallback never sees the core manifest (`src/package.json`
- * is absent), so the real fallback is probed from a small bundle beside a
- * copied manifest, the same technique issue #41 uses for the header.
- */
-interface VersionBundle {
-  activateProfile: (profile: CoreProfile) => void;
-  providerAttributionHeaderValue: () => string | undefined;
-  packageVersion: () => string;
-}
-
-let probeBundle: Promise<VersionBundle> | undefined;
-
-function bundledVersionProbe(): Promise<VersionBundle> {
-  if (!probeBundle) {
-    probeBundle = (async () => {
-      const root = mkdtempSync(join(tmpdir(), "issue-49-version-bundle-"));
-      const outdir = join(root, "dist");
-      mkdirSync(outdir);
-      writeFileSync(
-        join(root, "package.json"),
-        readFileSync(join(REPO_ROOT, "package.json")),
-      );
-      const entry = join(root, "probe-entry.ts");
-      await Bun.write(
-        entry,
-        [
-          `export { activateProfile } from ${JSON.stringify(join(REPO_ROOT, "src", "core", "profile.ts"))};`,
-          `export { providerAttributionHeaderValue } from ${JSON.stringify(join(REPO_ROOT, "src", "core", "attribution.ts"))};`,
-          `export { packageVersion } from ${JSON.stringify(join(REPO_ROOT, "src", "core", "debug-report.ts"))};`,
-        ].join("\n"),
-      );
-      const built = await Bun.build({
-        entrypoints: [entry],
-        outdir,
-        target: "bun",
-      });
-      expect(built.success).toBe(true);
-      process.on("exit", () => rmSync(root, { recursive: true, force: true }));
-      return (await import(built.outputs[0]!.path)) as VersionBundle;
-    })();
-  }
-  return probeBundle;
-}
-
-describe("R1/R2 — a profile with packageVersion reports its own version", () => {
+describe("provider package version", () => {
   test("the header carries the profile's packageVersion", async () => {
     const bundle = await bundledVersionProbe();
     bundle.activateProfile({ ...PROFILE, packageVersion: "9.8.7" });
@@ -116,7 +46,7 @@ describe("R1/R2 — a profile with packageVersion reports its own version", () =
     );
   });
 
-  test("a scoped package name keeps drop-the-scope formatting with the profile version", async () => {
+  test("a scoped package name drops the scope glyph with the profile version", async () => {
     const bundle = await bundledVersionProbe();
     bundle.activateProfile({
       ...PROFILE,
@@ -134,25 +64,24 @@ describe("R1/R2 — a profile with packageVersion reports its own version", () =
     expect(bundle.packageVersion()).toBe("9.8.7");
   });
 
-  test("packageVersion() in source mode answers the profile's packageVersion", () => {
-    activateProfile({ ...PROFILE, packageVersion: "9.8.7" });
-    expect(packageVersion()).toBe("9.8.7");
+  test("packageVersion is trimmed and a blank one counts as unset", async () => {
+    const bundle = await bundledVersionProbe();
+    bundle.activateProfile({ ...PROFILE, packageVersion: "  9.8.7  " });
+    expect(bundle.packageVersion()).toBe("9.8.7");
+    bundle.activateProfile({ ...PROFILE, packageVersion: "   " });
+    expect(bundle.packageVersion()).toBe(MANIFEST_VERSION);
   });
 
-  test("debug report versions.provider carries the profile's packageVersion", async () => {
+  test("the debug report versions.provider carries the profile's packageVersion", async () => {
     activateProfile({ ...PROFILE, packageVersion: "9.8.7" });
     const report = await buildDebugReport({ agentDir: scratch });
     expect(report.metadata.versions).toMatchObject({ provider: "9.8.7" });
   });
 });
 
-describe("R3 — without packageVersion the fallback is unchanged", () => {
-  test("the header falls back to the core manifest version", async () => {
-    const bundle = await bundledVersionProbe();
-    bundle.activateProfile(PROFILE);
-    expect(bundle.providerAttributionHeaderValue()).toBe(
-      `pi-micro-provider@${MANIFEST_VERSION}`,
-    );
+describe("package version fallback", () => {
+  test("the header is omitted when no version can be read", () => {
+    expect(providerAttributionHeaderValue()).toBeUndefined();
   });
 
   test("packageVersion() falls back to the core manifest version", async () => {
@@ -161,14 +90,12 @@ describe("R3 — without packageVersion the fallback is unchanged", () => {
     expect(bundle.packageVersion()).toBe(MANIFEST_VERSION);
   });
 
-  test("debug report versions.provider keeps the core fallback", async () => {
+  test("the debug report keeps the core fallback", async () => {
     const report = await buildDebugReport({ agentDir: scratch });
-    expect(report.metadata.versions).toMatchObject({
-      provider: packageVersion(),
-    });
+    expect(report.metadata.versions).toMatchObject({ provider: "unknown" });
   });
 
-  test("packageVersion() without an active profile keeps the core fallback", () => {
+  test("packageVersion() works with no active profile", () => {
     deactivateProfile();
     expect(packageVersion()).toBe("unknown");
   });

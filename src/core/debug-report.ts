@@ -40,6 +40,7 @@ import {
 } from "node:fs";
 import { homedir as osHomedir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { reportedPackageVersion } from "./package-version.ts";
 import { activeProfile } from "./profile.ts";
 import { getAgentDir, piAiVersion, piCodingAgentVersion } from "./host-lazy.ts";
 import { catalogMeta } from "./catalog-meta.ts";
@@ -958,20 +959,7 @@ function round1(value: number): number {
 }
 
 export function packageVersion(): string {
-  try {
-    const declared = activeProfile().packageVersion;
-    if (typeof declared === "string" && declared.length > 0) return declared;
-  } catch {
-    // No active profile: keep the core-manifest fallback below.
-  }
-  try {
-    const pkg = JSON.parse(
-      readFileSync(new URL("../package.json", import.meta.url), "utf8"),
-    ) as { version?: unknown };
-    return typeof pkg.version === "string" ? pkg.version : "unknown";
-  } catch {
-    return "unknown";
-  }
+  return reportedPackageVersion() ?? "unknown";
 }
 
 function listSessionFiles(root: string): string[] {
