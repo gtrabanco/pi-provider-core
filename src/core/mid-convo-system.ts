@@ -60,8 +60,8 @@ import type {
   TranscriptContext,
 } from "@earendil-works/pi-ai";
 // The pi-ai value surface is resolved lazily (issue #14): these imports are
-// type-only on top, and the two runtime helpers come from a function-scoped
-// dynamic import so module evaluation never resolves the host package.
+// type-only on top, and the two runtime helpers come from `loadHostPiAi()` so
+// module evaluation never resolves the host package.
 import { getAgentDir, loadHostPiAi } from "./host-lazy.ts";
 import { envFamilyName } from "./base-url.ts";
 import { activeProfile, resolveEnv, sidecarFile } from "./profile.ts";
@@ -411,7 +411,7 @@ export function withMidConvoSystemGuard(
 
     const first = inner(model as never, context, streamOptions as never);
     // The repair path is the only branch that needs pi-ai's stream factory, so
-    // the host package resolves inside this call — never at module evaluation
+    // the host package is read inside this call through the registered loader
     // (issue #14). The output is buffered until the real stream exists.
     const output: AssistantMessageEventStream = lazyStream();
     void (async () => {

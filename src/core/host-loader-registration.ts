@@ -1,17 +1,15 @@
 /**
- * Registers Pi-mapped host package loaders for the root and `./core` entries.
+ * Registers the host packages for the `./pi` entry.
  *
- * The static `typebox` peer keeps this module's chunk out of Node's native
- * loader in a clean Pi plugin install, so Pi's jiti extension loader
- * transpiles it and rewrites the dynamic host imports below through Pi's
- * extension module mapping (issue #51). Those entries already resolve typebox
- * statically; `./pi` and `./pi-roam` do not import this module.
+ * Pi's loader maps static host imports; a dynamic import in a natively loaded
+ * chunk does not reach that mapping (jiti detail Pi does not document:
+ * https://github.com/earendil-works/pi/issues/10228). Keeping the host
+ * packages in the `./pi` static graph gives the core the namespaces Pi
+ * resolved, without host packages at the root/core/pi-roam evaluation sites.
  */
 
-import "typebox";
-import { registerHostPackageLoaders } from "./host-lazy.ts";
+import * as piCodingAgent from "@earendil-works/pi-coding-agent";
+import * as piAi from "@earendil-works/pi-ai";
+import { registerHostPackages } from "./host-lazy.ts";
 
-registerHostPackageLoaders({
-  codingAgent: () => import("@earendil-works/pi-coding-agent"),
-  piAi: () => import("@earendil-works/pi-ai"),
-});
+registerHostPackages({ codingAgent: piCodingAgent, piAi });

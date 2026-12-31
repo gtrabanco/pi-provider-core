@@ -199,25 +199,25 @@ pi-ai-loader.ts` resolves the streaming factories from the host's instance —
 
 # Host package imports under Pi's extension loader (issue #51)
 
-- **Verified 2026-12-31 on Pi 1.12.0 (Node 22/24/26, clean npm and bun
-  installs).** Pi extension packages receive `@earendil-works/pi-coding-agent`,
-  `@earendil-works/pi-ai` and `typebox` only through its extension loader
-  (`docs/packages.md`): jiti maps those specifiers for modules it transpiles,
-  while an ESM `.js` chunk under a `"type": "module"` package is native-imported
-  by jiti when its static imports resolve. A native chunk cannot resolve the
-  host peers on a clean install: dynamic `import("@earendil-works/...")` fails
-  with `Cannot find package`, and `typebox` resolves only when the chunk
-  happens to fail native import.
-  - **Workaround:** `src/core/host-loader-registration.ts` lives in the
-    root/core-only chunk, keeps a static `typebox` edge so Pi's loader
-    transpiles it, and registers jiti-mapped host loaders for the core's lazy
-    host reads. `src/core/host-lazy.ts` derives the agent dir from
-    `PI_CODING_AGENT_DIR` / `~/.pi/agent` exactly like Pi's `getAgentDir`, and
-    every other host read goes through the registered loaders (with
-    function-scoped fallback imports outside Pi). `./pi` and `./pi-roam` stay
-    free of that registration edge and import without host peers. Enforced by
-    `test/issue-51-host-module-mapping.test.ts` (packed core away from the
-    repository's `node_modules`, jiti virtual host modules).
-  - **Drop condition:** Pi maps host specifiers for native ESM chunks loaded by
-    extensions, or exports a resolution API usable from extension dependencies;
-    then the registration chunk and loader seam shrink to direct imports.
+- **Rule:** Pi's jiti extension loader maps host packages only for modules it
+  transpiles; a dynamic `import()` in a natively loaded ESM chunk resolves from
+  the plugin's node_modules, where Pi installs no peers (jiti detail Pi does
+  not document: https://github.com/earendil-works/pi/issues/10228). A static
+  host import in the chunk fixes it even when `typebox` is installed nearby,
+  because Node then loads the whole graph natively and no native failure
+  triggers jiti.
+- **Workaround:** `src/core/host-loader-registration.ts` statically imports
+  `@earendil-works/pi-coding-agent` and `@earendil-works/pi-ai` and is imported
+  only by `src/pi/index.ts`; `host-lazy.ts` uses those namespaces for stored
+  credentials, versions, provider creation and mid-conversation repair, while
+  deriving the agent dir from Pi's env rule. Root, `./core` and `./pi-roam`
+  stay free of static host imports; `./pi` needs Pi.
+- **Evidence:** clean installs of `pi-qdiv0-unlimited@1.12.1` on Pi 1.12.0
+  list models and complete a loopback chat turn on Node (macOS and Linux) and
+  the Bun binary, with and without `typebox`; `origin/main` fails, as does the
+  previous typebox-trigger fix when `typebox` is installed nearby.
+- **Enforced by:** `test/issue-51-host-module-mapping.test.ts` (packed core
+  under Pi's alias and virtual-module loaders, with and without typebox) and
+  the static-import reachability checks in `test/manifest-contract.test.ts`.
+- **Drop condition:** Pi maps dynamic host imports in natively loaded chunks,
+  or exports a resolution API usable from extension dependencies.

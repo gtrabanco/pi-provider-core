@@ -1,3 +1,5 @@
+import "../core/host-loader-registration.ts";
+
 /**
  * The pi coding-agent namespace: adapters that wire the core onto the
  * `@earendil-works/pi-coding-agent` ExtensionAPI (commands, tools, provider

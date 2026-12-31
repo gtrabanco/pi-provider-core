@@ -166,24 +166,77 @@ function importsByFile(root: string): Map<string, string[]> {
   return map;
 }
 
+interface StaticHostImport {
+  file: string;
+  line: number;
+  specifier: string;
+}
+
+function formatStaticHostImport(hit: StaticHostImport): string {
+  return `${hit.file.slice(REPO_ROOT.length + 1)}:${hit.line} → ${hit.specifier}`;
+}
+
 /**
  * A `@earendil-works/*` value import at module evaluation scope: any static
  * `import`/`export ... from` the parser reports. Dynamic `import()` is
  * `dynamic-import` and stays allowed; type-only imports are erased by the
  * parser and never appear here.
  */
-function staticHostValueImports(root: string): string[] {
-  const hits: string[] = [];
+function staticHostValueImportHits(root: string): StaticHostImport[] {
+  const hits: StaticHostImport[] = [];
   for (const file of moduleFiles(root)) {
     for (const item of runtimeImports(file)) {
       if (item.kind !== "import-statement") continue;
       if (!item.path.startsWith("@earendil-works/")) continue;
-      hits.push(
-        `${file.slice(REPO_ROOT.length + 1)}:${item.line} → ${item.path}`,
-      );
+      hits.push({ file, line: item.line, specifier: item.path });
     }
   }
   return hits;
+}
+
+const HOST_REGISTRATION_MODULE = resolve(
+  SRC_ROOT,
+  "core",
+  "host-loader-registration.ts",
+);
+
+/** Files reachable from an entry through relative runtime imports. */
+function reachableFiles(entry: string): Set<string> {
+  const seen = new Set<string>();
+  const visit = (file: string): void => {
+    const resolved = resolve(file);
+    if (seen.has(resolved) || !existsSync(resolved)) return;
+    seen.add(resolved);
+    for (const item of runtimeImports(resolved)) {
+      if (!item.path.startsWith(".")) continue;
+      visit(resolve(resolved, "..", item.path));
+    }
+  };
+  visit(entry);
+  return seen;
+}
+
+const HOST_FREE_ENTRIES = [
+  ["src/index.ts", "dist/index.js"],
+  ["src/core/index.ts", "dist/core/index.js"],
+  ["src/pi-roam/index.ts", "dist/pi-roam/index.js"],
+] as const;
+
+function emittedHostValueViolations(): string[] {
+  const piReachable = reachableFiles(join(DIST_ROOT, "pi", "index.js"));
+  const closedGraphs = HOST_FREE_ENTRIES.map(([, entry]) =>
+    reachableFiles(join(DIST_ROOT, entry)),
+  );
+  const hits = staticHostValueImportHits(DIST_ROOT);
+  if (hits.length === 0) return ["dist/ has no static host value import"];
+  return hits
+    .filter((hit) => {
+      const file = resolve(hit.file);
+      return (
+        !piReachable.has(file) || closedGraphs.some((graph) => graph.has(file))
+      );
+    })
+    .map(formatStaticHostImport);
 }
 
 describe("manifest → import agreement (S1/S2)", () => {
@@ -204,7 +257,24 @@ describe("manifest → import agreement (S1/S2)", () => {
   });
 
   test("no src/ module imports a @earendil-works/* value at module evaluation", () => {
-    expect(staticHostValueImports(SRC_ROOT)).toEqual([]);
+    const outsideRegistration = staticHostValueImportHits(SRC_ROOT)
+      .filter((hit) => resolve(hit.file) !== HOST_REGISTRATION_MODULE)
+      .map(formatStaticHostImport);
+    expect(outsideRegistration).toEqual([]);
+  });
+
+  test("the host registration module is reachable only from ./pi", () => {
+    for (const [entry] of HOST_FREE_ENTRIES) {
+      expect(
+        reachableFiles(join(SRC_ROOT, entry)).has(HOST_REGISTRATION_MODULE),
+      ).toBe(false);
+    }
+    expect(
+      reachableFiles(join(SRC_ROOT, "pi", "index.ts")).has(
+        HOST_REGISTRATION_MODULE,
+      ),
+    ).toBe(true);
+    expect(emittedHostValueViolations()).toEqual([]);
   });
 
   test("the emitted dist/ keeps the same agreement", () => {
@@ -221,7 +291,7 @@ describe("manifest → import agreement (S1/S2)", () => {
       }
     }
     expect(undeclared).toEqual([]);
-    expect(staticHostValueImports(DIST_ROOT)).toEqual([]);
+    expect(emittedHostValueViolations()).toEqual([]);
   });
 
   test("the dist scanner sees static imports in minified bundles", () => {

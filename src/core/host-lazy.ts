@@ -1,19 +1,26 @@
 /**
- * Pi's agent config directory, without a host import (#14, #41).
+ * Lazy host resolution (#14, unit 03-dependencias-host).
  *
- * Pi derives `getAgentDir()` from `PI_CODING_AGENT_DIR` (tilde-expanded) or
- * `~/.pi/agent`; `--agent-dir` sets that env var during CLI parsing, before
- * extensions load. The sync resolver below mirrors those two answers, so the
- * evidence sinks and the async callers share one host-free derivation (the
- * host peer is ESM-only and cannot be required at runtime). The env is read
- * per call, so a move after module evaluation is honoured; only the last
- * derivation is kept at module scope, keyed on that env.
+ * The peer packages (`@earendil-works/pi-coding-agent`, `@earendil-works/pi-ai`)
+ * stay declared as optional peers, which is only honest when no module resolves
+ * them at module evaluation. Importing the package must be host-free: the host
+ * specifier resolves inside a function call, never at import time, so a
+ * consumer without mounted peers can load the package and call the parts that
+ * do not need a host.
  *
- * Host package values (stored credential, pi/pi-ai versions) stay lazy: the
- * root and `./core` entry points register loader closures built in
- * `host-loader-registration.ts`, where Pi's extension loader can rewrite
- * their dynamic imports through the host module mapping (issue #51). This
- * module keeps no static host import so host-free consumers can load it.
+ * One owner for the loader: every module that reads `getAgentDir()` or a
+ * pi-coding-agent/pi-ai version asks here instead of importing the host value
+ * statically. The `./pi` entry registers the Pi-mapped host packages from
+ * `host-loader-registration.ts`.
+ *
+ * Evidence sinks need the agent dir synchronously (issue #41, deviation 4):
+ * `record()` must leave its row on disk before returning (#77). The sync
+ * resolver below derives the same two answers pi's own `getAgentDir()` gives —
+ * `PI_CODING_AGENT_DIR` (tilde-expanded) or `~/.pi/agent` — because the host
+ * peer is ESM-only and cannot be required at runtime. The env is read per
+ * call, so `--agent-dir` (which pi applies after every module has loaded) is
+ * honoured; only the last derivation is kept at module scope, keyed on that
+ * env, and `getAgentDir()` delegates to this resolver.
  */
 
 import { homedir } from "node:os";
@@ -88,37 +95,32 @@ export async function getAgentDir(): Promise<string> {
 
 type HostCodingAgentModule = typeof import("@earendil-works/pi-coding-agent");
 type HostPiAiModule = typeof import("@earendil-works/pi-ai");
-type HostLoader<T> = () => Promise<T>;
 
-let codingAgentLoader: HostLoader<HostCodingAgentModule> | undefined;
-let piAiLoader: HostLoader<HostPiAiModule> | undefined;
+let codingAgentModule: HostCodingAgentModule | undefined;
+let piAiModule: HostPiAiModule | undefined;
 
-export interface HostPackageLoaders {
-  codingAgent?: HostLoader<HostCodingAgentModule>;
-  piAi?: HostLoader<HostPiAiModule>;
+export interface HostPackages {
+  codingAgent?: HostCodingAgentModule;
+  piAi?: HostPiAiModule;
 }
 
-/**
- * Register the Pi-mapped host loaders built in a transpiled module
- * (`host-loader-registration.ts`). The fallback imports below cover unit
- * tests and non-Pi consumers, where the host peer resolves from the tree.
- */
-export function registerHostPackageLoaders(loaders: HostPackageLoaders): void {
-  if (loaders.codingAgent) codingAgentLoader = loaders.codingAgent;
-  if (loaders.piAi) piAiLoader = loaders.piAi;
+/** Register the Pi-resolved host packages provided by the `./pi` entry. */
+export function registerHostPackages(packages: HostPackages): void {
+  if (packages.codingAgent) codingAgentModule = packages.codingAgent;
+  if (packages.piAi) piAiModule = packages.piAi;
 }
 
+// The fallback imports cover unit tests and non-Pi consumers, where the host
+// peer resolves from the tree.
 async function loadHostCodingAgent(): Promise<HostCodingAgentModule> {
-  return codingAgentLoader
-    ? codingAgentLoader()
-    : import("@earendil-works/pi-coding-agent");
+  return codingAgentModule ?? import("@earendil-works/pi-coding-agent");
 }
 
 export async function loadHostPiAi(): Promise<HostPiAiModule> {
-  return piAiLoader ? piAiLoader() : import("@earendil-works/pi-ai");
+  return piAiModule ?? import("@earendil-works/pi-ai");
 }
 
-/** Read a stored credential at call time. */
+/** Read a stored credential (auth.json) at call time. */
 export async function readStoredCredential(provider: string): Promise<unknown> {
   const host = await loadHostCodingAgent();
   return host.readStoredCredential(provider);

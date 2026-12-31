@@ -537,8 +537,8 @@ export async function createNanCompatibleProvider(
   };
 
   // pi-ai resolves here, inside the factory call, never at module evaluation
-  // (issue #14): the peer stays optional and the import is a function-scoped
-  // dynamic import.
+  // (issue #14): the peer stays optional and resolution goes through the
+  // registered host packages.
   const piAi = await loadHostPiAi();
   return withStaleCatalogOverlay(
     // The cast is the toModel seam in reverse: the runtime Model objects are

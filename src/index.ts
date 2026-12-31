@@ -14,6 +14,4 @@
  * identity (profile + catalog access) at extension load.
  */
 
-import "./core/host-loader-registration.ts";
-
 export * from "./core/index.ts";

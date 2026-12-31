@@ -2,8 +2,6 @@
  * The core namespace: host-agnostic machinery every provider package shares.
  */
 
-import "./host-loader-registration.ts";
-
 // Identity & contract
 export * from "./profile.ts";
 export * from "./definition.ts";

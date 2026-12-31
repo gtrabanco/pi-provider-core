@@ -283,10 +283,9 @@ export function resolvePiAiSpecifier(
 }
 
 /**
- * The bare-root namespace the host resolves, loaded lazily: the peer is
- * optional and importing the package must not resolve it at module evaluation
- * (issue #14). The namespace is read inside the call, never cached at module
- * scope — the host instance is the one the runtime resolves for this package.
+ * The bare-root namespace the host resolves through the Pi-registered packages
+ * (or the function-scoped fallback outside Pi); the peer stays optional so
+ * importing the package never resolves it at module evaluation (issue #14).
  */
 async function loadPiAiNamespace(): Promise<ModuleNamespace> {
   // SAFETY: a module namespace is a string-keyed record; the loader seam keeps

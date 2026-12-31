@@ -53,9 +53,12 @@ provider package normally imports everything from the bare specifier.
   the provider-plugin runtime and the inline-files widget standard.
 - Peer deps are **optional** (`peerDependenciesMeta`): `@earendil-works/pi-ai`,
   `@earendil-works/pi-coding-agent`, `@earendil-works/pi-roam`, `react`,
-  `typebox`. Importing a namespace resolves none of them at module evaluation —
-  `./pi-roam` is server-safe (a host-free worker can import it), and React is
-  reached only through the lazy doors `loadWidgetGallery()` / `loadAnswerFoot()`.
+  `typebox`. The root, `./core` and `./pi-roam` namespaces resolve no
+  `@earendil-works/*` host at module evaluation — `./pi-roam` is server-safe (a
+  host-free worker can import it), and React is reached only through the lazy
+  doors `loadWidgetGallery()` / `loadAnswerFoot()`. The `./pi` entry is the Pi
+  adapter and needs Pi's packages at load time; a provider plugin must import
+  it so the core can reach Pi's packages through Pi's extension loader.
 - `bun run build` emits `dist/` from `src/` (`tsc -p tsconfig.build.json`, ESM
   only). `dist/` is not tracked; the publish workflow builds before publishing.
 - **Import rule for provider packages:** import only the bare
