@@ -21,15 +21,6 @@
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import {
   PROVIDER_ATTRIBUTION_HEADER,
   configureProviderAttribution,
   providerAttributionEnabled,
@@ -42,13 +33,7 @@ import {
   deactivateProfile,
   type CoreProfile,
 } from "../src/core/profile.ts";
-
-const REPO_ROOT = resolve(import.meta.dir, "..");
-const MANIFEST_VERSION = (
-  JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf-8")) as {
-    version: string;
-  }
-).version;
+import { MANIFEST_VERSION, bundledVersionProbe } from "./helpers/index.ts";
 
 const NAN: CoreProfile = {
   id: "nan",
@@ -193,60 +178,9 @@ describe("AC2 — opt-out resolves the profile env family", () => {
   });
 });
 
-/**
- * The header value is only observable where `package.json` is readable: from
- * `src/core/` the `new URL("../package.json", import.meta.url)` lookup hits
- * `src/package.json` (absent) by construction, exactly as issue #26 measured
- * (`test/bundle-runtime-contract.test.ts`). One tiny bundle beside the repo
- * manifest gives the real value without depending on the full build, and its
- * own copy of the profile module (the bundle re-exports `activateProfile`, so
- * the profile is installed in the bundle's namespace).
- */
-interface AttributionBundle {
-  activateProfile: (profile: CoreProfile) => void;
-  providerAttributionHeaderValue: () => string | undefined;
-}
-
-let probeBundle: Promise<AttributionBundle> | undefined;
-
-function bundledAttribution(): Promise<AttributionBundle> {
-  if (!probeBundle) {
-    probeBundle = (async () => {
-      const scratch = mkdtempSync(join(tmpdir(), "issue-41-attribution-"));
-      // The bundle's `new URL("../package.json", import.meta.url)` resolves one
-      // level above the outdir, so the scratch tree carries the real manifest.
-      const outdir = join(scratch, "dist");
-      mkdirSync(outdir);
-      writeFileSync(
-        join(scratch, "package.json"),
-        readFileSync(join(REPO_ROOT, "package.json")),
-      );
-      const entry = join(scratch, "probe-entry.ts");
-      await Bun.write(
-        entry,
-        [
-          `export { activateProfile } from ${JSON.stringify(join(REPO_ROOT, "src", "core", "profile.ts"))};`,
-          `export { providerAttributionHeaderValue } from ${JSON.stringify(join(REPO_ROOT, "src", "core", "attribution.ts"))};`,
-        ].join("\n"),
-      );
-      const built = await Bun.build({
-        entrypoints: [entry],
-        outdir,
-        target: "bun",
-      });
-      expect(built.success).toBe(true);
-      process.on("exit", () =>
-        rmSync(scratch, { recursive: true, force: true }),
-      );
-      return (await import(built.outputs[0]!.path)) as AttributionBundle;
-    })();
-  }
-  return probeBundle;
-}
-
 describe("AC3 — header value carries no npm scope glyph", () => {
   test("nan profile answers gtrabanco/pi-nan-provider@<version>", async () => {
-    const bundle = await bundledAttribution();
+    const bundle = await bundledVersionProbe();
     bundle.activateProfile(NAN);
     const value = bundle.providerAttributionHeaderValue();
     expect(value).toBe(`gtrabanco/pi-nan-provider@${MANIFEST_VERSION}`);
@@ -254,7 +188,7 @@ describe("AC3 — header value carries no npm scope glyph", () => {
   });
 
   test("a profile whose package name carries no scope glyph is unchanged", async () => {
-    const bundle = await bundledAttribution();
+    const bundle = await bundledVersionProbe();
     bundle.activateProfile(QDIV0);
     expect(bundle.providerAttributionHeaderValue()).toBe(
       `pi-qdiv0-unlimited@${MANIFEST_VERSION}`,
@@ -262,7 +196,7 @@ describe("AC3 — header value carries no npm scope glyph", () => {
   });
 
   test("the documented header format is exactly gtrabanco/pi-nan-provider@<version>", async () => {
-    const bundle = await bundledAttribution();
+    const bundle = await bundledVersionProbe();
     bundle.activateProfile(NAN);
     expect(bundle.providerAttributionHeaderValue()).toMatch(
       /^gtrabanco\/pi-nan-provider@\d+\.\d+\.\d+/,

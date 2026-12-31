@@ -105,6 +105,7 @@ activateProfile({
   logTag: "[pi-roam-nan-provider]",
   settingsFile: "nan-provider.json", // persisted settings in the agent dir
   packageName: "@gtrabanco/pi-nan-provider",
+  packageVersion: "1.12.0", // your package's own version: header + debug reports
   defaultBaseUrl: "https://api.nan.builders/v1",
   signals: {
     // measured facts about YOUR gateway; `signals: {}` is a valid answer
@@ -115,16 +116,17 @@ activateProfile({
 });
 ```
 
-| field                           | meaning                                                            |
-| ------------------------------- | ------------------------------------------------------------------ |
-| `id`, `name`                    | runtime id and display name                                        |
-| `envPrefix`                     | provider-historical env namespace; wins over `PI_CORE_*`           |
-| `envAliases`                    | extra names per family suffix, e.g. `{ API_KEY: ["NAN_GPU_KEY"] }` |
-| `sidecarPrefix`                 | prefix of every `<prefix>-<name>.jsonl` evidence file              |
-| `logTag`, `settingsFile`        | warning prefix; persisted settings file name                       |
-| `defaultBaseUrl`, `packageName` | documented OpenAI-compatible base URL; package for debug reports   |
-| `signals`                       | measured gateway facts the classifiers key on (see below)          |
-| `defaults`                      | optional overrides: `feedbackModel`, `gpuCliBin`                   |
+| field                           | meaning                                                                                                                                                     |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `name`                    | runtime id and display name                                                                                                                                 |
+| `envPrefix`                     | provider-historical env namespace; wins over `PI_CORE_*`                                                                                                    |
+| `envAliases`                    | extra names per family suffix, e.g. `{ API_KEY: ["NAN_GPU_KEY"] }`                                                                                          |
+| `sidecarPrefix`                 | prefix of every `<prefix>-<name>.jsonl` evidence file                                                                                                       |
+| `logTag`, `settingsFile`        | warning prefix; persisted settings file name                                                                                                                |
+| `defaultBaseUrl`, `packageName` | documented OpenAI-compatible base URL; package for debug reports                                                                                            |
+| `packageVersion`                | **Since: pending** — provider package version for `X-Pi-Provider`, `versions.provider` and `--report` drafts; trimmed, blank or unset uses the core version |
+| `signals`                       | measured gateway facts the classifiers key on (see below)                                                                                                   |
+| `defaults`                      | optional overrides: `feedbackModel`, `gpuCliBin`                                                                                                            |
 
 `signals` entries are **measurements of your own gateway**; an absent signal
 means "unmeasured" and switches its classifier off — never invent a sentinel.
@@ -670,7 +672,7 @@ Mid-conversation system messages: a read-time env kill-switch for the catalog co
 
 Provider attribution: an `X-Pi-Provider` identity header carrying this package and its exact version on every outgoing request. The header is additive and best-effort (missing version omits it), behind a privacy gate re-evaluated on every read.
 
-The value is `<identity>@<version>` where identity is the profile's package name without the leading npm scope `@` (`gtrabanco/pi-nan-provider@<version>`).
+The value is `<identity>@<version>` where identity is the profile's package name without the leading npm scope `@` (`gtrabanco/pi-nan-provider@<version>`) and version is the profile's `packageVersion`, else the core's.
 
 | Export                               | Kind     | Description                                                                                                                                                |
 | ------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -678,7 +680,7 @@ The value is `<identity>@<version>` where identity is the profile's package name
 | `PROVIDER_ATTRIBUTION_OPTOUT_SUFFIX` | const    | Env suffix that turns the attribution header off on truthy values (`NO_ATTRIBUTION`).                                                                      |
 | `configureProviderAttribution`       | function | Install the enablement gate, evaluated fresh on every read. `configureProviderAttribution(isEnabled: () => boolean): void`                                 |
 | `providerAttributionEnabled`         | function | Current enablement; a throwing gate falls back to enabled (pi's shipped default). `providerAttributionEnabled(): boolean`                                  |
-| `providerAttributionHeaderValue`     | function | `<identity>@<version>`, no `@`; undefined if unreadable. `providerAttributionHeaderValue(): string \| undefined` **Changed in: pending**                   |
+| `providerAttributionHeaderValue`     | function | Profile `packageVersion` or core fallback; undefined if unreadable. `providerAttributionHeaderValue(): string \| undefined` **Changed in: pending**        |
 | `providerAttributionOptedOut`        | function | Opt-out: family `<PREFIX>_NO_ATTRIBUTION` → bare `NO_ATTRIBUTION` alias → `PI_CORE_`. `providerAttributionOptedOut(env?): boolean` **Changed in: pending** |
 | `resolveProviderAttributionEnabled`  | function | Host gate: package opt-out first, then legacy `enableInstallTelemetry: false`. `resolveProviderAttributionEnabled(settings, env?): boolean`                |
 | `stripProviderAttribution`           | function | Remove the baked header on read paths so a gate flip applies without a catalog rebuild. `stripProviderAttribution<T>(model: T): T`                         |
@@ -1151,7 +1153,7 @@ Config-gated, real-token context-ceiling guard: it measures the gateway-reported
 | `debugUsageLine`            | function       | Renders the `/<id>-debug` usage, feedback and content-flag help line on demand. `debugUsageLine(): string`                                   |
 | `fetchDebugUsageWindow`     | async function | Default `--window` usage source: the same endpoint and key, returning the report or an error object. `fetchDebugUsageWindow(window, apiKey)` |
 | `findTerminalAttempt`       | function       | Correlates an errored turn with the terminal attempt of the same model. `findTerminalAttempt(attempts, model, turnEndMs, durationMs)`        |
-| `packageVersion`            | function       | Reads this package's version for the report metadata; `unknown` when unreadable. `packageVersion(): string`                                  |
+| `packageVersion`            | function       | Profile `packageVersion` or this package's version; `unknown` when unreadable. `packageVersion(): string` **Changed in: pending**            |
 | `parseDebugArgs`            | function       | Parses `/<id>-debug` arguments deterministically, with no filesystem or clock access. `parseDebugArgs(input: string): ParseDebugArgsResult`  |
 | `parseFlexibleTime`         | function       | Converts a freeform `--interval` description into a window: relative spans, ranges and single points. `parseFlexibleTime(input, now)`        |
 | `parseGatewayError`         | function       | Extracts type, code, param and message from a gateway error body; local exception text never counts. `parseGatewayError(message)`            |

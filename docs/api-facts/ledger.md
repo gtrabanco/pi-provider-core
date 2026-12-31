@@ -125,8 +125,9 @@ pi-ai-loader.ts` resolves the streaming factories from the host's instance —
 - The provider name/version header rides inference requests unless the
   opt-out family (`NO_ATTRIBUTION` → `NAN_NO_ATTRIBUTION` /
   `QDIV0_NO_ATTRIBUTION` / `PI_CORE_NO_ATTRIBUTION`) disables it. The **core's
-  identity is not allowed on the wire**: the profile's `packageName` answers,
-  so providers keep their own identity while sharing the mechanism.
+  identity is not allowed on the wire**: the profile's `packageName` and
+  `packageVersion` answer (trimmed; blank or unset falls back to the core
+  version), so providers keep their own identity while sharing the mechanism.
 
 # Version pins verified against (history)
 

@@ -10,9 +10,15 @@
  * the dummy provider doubles as the reference for porting the next provider.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type {
   CoreProfile,
   CoreProfileSignals,
@@ -138,4 +144,60 @@ export function throwawayAgentDir(
       }
     },
   };
+}
+
+/** Repository root and its manifest version, shared by manifest-comparing suites. */
+export const REPO_ROOT = resolve(import.meta.dir, "../..");
+export const MANIFEST_VERSION = (
+  JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf-8")) as {
+    version: string;
+  }
+).version;
+
+/** The bundle exports a suite probes for the reported provider version. */
+export interface VersionProbeBundle {
+  activateProfile: (profile: CoreProfile) => void;
+  providerAttributionHeaderValue: () => string | undefined;
+  packageVersion: () => string;
+}
+
+let versionProbeBundle: Promise<VersionProbeBundle> | undefined;
+
+/**
+ * Builds one small bundle beside a copy of the manifest. Source mode never
+ * sees `../package.json` from `src/core/`, so only a bundle resolves the
+ * core's manifest version fallback.
+ */
+export function bundledVersionProbe(): Promise<VersionProbeBundle> {
+  if (!versionProbeBundle) {
+    versionProbeBundle = (async () => {
+      const scratch = mkdtempSync(join(tmpdir(), "version-probe-"));
+      const outdir = join(scratch, "dist");
+      mkdirSync(outdir);
+      writeFileSync(
+        join(scratch, "package.json"),
+        readFileSync(join(REPO_ROOT, "package.json")),
+      );
+      const entry = join(scratch, "probe-entry.ts");
+      await Bun.write(
+        entry,
+        [
+          `export { activateProfile } from ${JSON.stringify(join(REPO_ROOT, "src", "core", "profile.ts"))};`,
+          `export { providerAttributionHeaderValue } from ${JSON.stringify(join(REPO_ROOT, "src", "core", "attribution.ts"))};`,
+          `export { packageVersion } from ${JSON.stringify(join(REPO_ROOT, "src", "core", "debug-report.ts"))};`,
+        ].join("\n"),
+      );
+      const built = await Bun.build({
+        entrypoints: [entry],
+        outdir,
+        target: "bun",
+      });
+      if (!built.success) throw new Error("probe bundle build failed");
+      process.on("exit", () =>
+        rmSync(scratch, { recursive: true, force: true }),
+      );
+      return (await import(built.outputs[0]!.path)) as VersionProbeBundle;
+    })();
+  }
+  return versionProbeBundle;
 }

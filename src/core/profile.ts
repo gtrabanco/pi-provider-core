@@ -49,6 +49,12 @@ export interface CoreProfile {
   readonly defaultBaseUrl: string;
   /** The package this profile ships from; used in docs and debug reports. */
   readonly packageName: string;
+  /**
+   * The provider package's own version, e.g. "1.12.0". Reported in the
+   * `X-Pi-Provider` header, in the debug report's `versions.provider` and in
+   * `--report` feedback drafts. Trimmed; blank or unset uses the core version.
+   */
+  readonly packageVersion?: string;
   /** Gateway-specific wire signals the classifiers key on (measured facts). */
   readonly signals: CoreProfileSignals;
   /** Provider-chosen defaults for shared surfaces. */
