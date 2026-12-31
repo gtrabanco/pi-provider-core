@@ -216,8 +216,8 @@ pi-ai-loader.ts` resolves the streaming factories from the host's instance —
   registered host, Pi's env rule. Root, `./core` and `./pi-roam` stay free of
   static host imports; `./pi` needs Pi.
 - **Evidence:** clean installs of `pi-qdiv0-unlimited@1.12.1` on Pi 1.12.0
-  list models and complete a loopback chat turn on Node (macOS) and the official
-  Bun binary in a Linux container, with and without `typebox`; `origin/main`
+  list models and complete a loopback chat turn on Node 26 (macOS), Node
+  22/24/26 and the official Bun binary (Linux), with and without `typebox`; `main`
   fails, as does the previous typebox-trigger fix when `typebox` is installed
   nearby.
 - **Enforced by:** `test/issue-51-host-module-mapping.test.ts` (packed core
