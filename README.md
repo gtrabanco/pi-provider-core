@@ -672,7 +672,7 @@ Mid-conversation system messages: a read-time env kill-switch for the catalog co
 
 Provider attribution: an `X-Pi-Provider` identity header carrying this package and its exact version on every outgoing request. The header is additive and best-effort (missing version omits it), behind a privacy gate re-evaluated on every read.
 
-The value is `<identity>@<version>` where identity is the profile's package name without the leading npm scope `@` (`gtrabanco/pi-nan-provider@<version>`) and version is the profile's `packageVersion`.
+The value is `<identity>@<version>` where identity is the profile's package name without the leading npm scope `@` (`gtrabanco/pi-nan-provider@<version>`) and version is the profile's `packageVersion`, else the core's.
 
 | Export                               | Kind     | Description                                                                                                                                                |
 | ------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |

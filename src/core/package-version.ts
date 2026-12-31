@@ -1,8 +1,3 @@
-/**
- * One source for the version reported for the active provider: the profile's
- * `packageVersion` when set, else the core manifest version.
- */
-
 import { readFileSync } from "node:fs";
 import { activeProfile } from "./profile.ts";
 
