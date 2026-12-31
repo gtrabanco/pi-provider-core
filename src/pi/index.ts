@@ -1,11 +1,12 @@
-import "../core/host-loader-registration.ts";
-
 /**
  * The pi coding-agent namespace: adapters that wire the core onto the
  * `@earendil-works/pi-coding-agent` ExtensionAPI (commands, tools, provider
  * registration). Populated as the first provider package migrates; consumed
  * via `pi-provider-core/pi`.
  */
+
+// Static on purpose: registers Pi's host packages (see core/host-loader-registration.ts).
+import "../core/host-loader-registration.ts";
 
 export {
   registerDebugCommand,

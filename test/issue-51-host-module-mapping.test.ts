@@ -21,6 +21,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { originalFetch } from "./network-guard";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
 const PI_CODING_AGENT_ENTRY = fileURLToPath(
@@ -78,7 +79,9 @@ const EXTENSION_SOURCE = `
 import {
   activateProfile,
   buildDebugReport,
+  createNanCompatibleProvider,
   resolveStoredProviderApiKey,
+  setCatalogAccess,
   setCatalogMeta,
   withMidConvoSystemGuard,
 } from "pi-provider-core";
@@ -107,6 +110,47 @@ export default async function load() {
   const storedKey = await resolveStoredProviderApiKey();
   const report = await buildDebugReport();
   const versions = report.metadata.versions;
+
+  setCatalogAccess({
+    generatedModels: [
+      {
+        id: "probe-chat-1",
+        name: "Probe Chat",
+        reasoning: false,
+        input: ["text"],
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+        contextWindow: 128000,
+        maxTokens: 8192,
+      },
+    ],
+    isDedicatedModelId: () => false,
+    responsesTwinBaseId: () => undefined,
+    chatCompletionsToolPolicyFor: () => "keep",
+  });
+  const provider = await createNanCompatibleProvider({
+    id: "probe",
+    name: "Probe",
+    baseUrl: process.env.PROBE_BASE_URL,
+    envVars: ["PROBE_API_KEY"],
+  });
+  const providerModels = provider.getModels().map((model) => model.id);
+  let providerText = "";
+  let providerError;
+  const providerStream = provider.stream(
+    provider.getModels()[0],
+    {
+      messages: [
+        { role: "user", content: [{ type: "text", text: "ping" }] },
+      ],
+    },
+    { apiKey: "sk-probe" },
+  );
+  for await (const event of providerStream) {
+    if (event.type === "text_delta") providerText += event.delta;
+    else if (event.type === "error")
+      providerError = event.error?.errorMessage ?? "error";
+  }
+  if (providerError) throw new Error("provider stream error: " + providerError);
 
   const gatewayError = {
     role: "assistant",
@@ -172,6 +216,7 @@ export default async function load() {
       typeof registerSettingsCommand,
     ],
     repair: { calls: repairCalls, events: repaired, collapsedRoles },
+    provider: { models: providerModels, text: providerText },
   };
 }
 `;
@@ -182,6 +227,7 @@ interface ExtensionResult {
   piAi: string;
   piEntryHandlers: string[];
   repair: { calls: number; events: string[]; collapsedRoles: string[] };
+  provider: { models: string[]; text: string };
 }
 
 let packTarball: string;
@@ -236,6 +282,76 @@ async function loaderOptions(mode: "alias" | "virtual") {
   };
 }
 
+function startProviderServer(): {
+  server: ReturnType<typeof Bun.serve>;
+  requests: { path: string; auth: string | null }[];
+  baseUrl: string;
+} {
+  const requests: { path: string; auth: string | null }[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const url = new URL(request.url);
+      if (
+        request.method === "POST" &&
+        url.pathname.endsWith("/chat/completions")
+      ) {
+        const body = (await request.json().catch(() => null)) as {
+          model?: string;
+        } | null;
+        requests.push({
+          path: url.pathname,
+          auth: request.headers.get("authorization"),
+        });
+        const model = body?.model ?? "probe-chat-1";
+        const chunks = [
+          {
+            id: "chatcmpl-provider",
+            object: "chat.completion.chunk",
+            created: 1,
+            model,
+            choices: [
+              {
+                index: 0,
+                delta: { role: "assistant", content: "provider-pong" },
+                finish_reason: null,
+              },
+            ],
+          },
+          {
+            id: "chatcmpl-provider",
+            object: "chat.completion.chunk",
+            created: 1,
+            model,
+            choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+            usage: {
+              prompt_tokens: 4,
+              completion_tokens: 1,
+              total_tokens: 5,
+            },
+          },
+        ];
+        const payload =
+          chunks.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`).join("") +
+          "data: [DONE]\n\n";
+        return new Response(payload, {
+          headers: { "content-type": "text/event-stream" },
+        });
+      }
+      if (request.method === "GET" && url.pathname.endsWith("/models")) {
+        return Response.json({ object: "list", data: [] });
+      }
+      return new Response("not found", { status: 404 });
+    },
+  });
+  return {
+    server,
+    requests,
+    baseUrl: `http://127.0.0.1:${server.port}/v1`,
+  };
+}
+
 const LOADER_CASES = [
   ["alias mapping, without typebox", "alias", false],
   ["alias mapping, with typebox", "alias", true],
@@ -261,6 +377,9 @@ describe("packed core under pi's extension module mapping", () => {
     async (_label, mode, withTypebox) => {
       const layout = installLayout(withTypebox);
       const originalAgentDir = process.env.PI_CODING_AGENT_DIR;
+      const originalBaseUrl = process.env.PROBE_BASE_URL;
+      const guardedFetch = globalThis.fetch;
+      const providerServer = startProviderServer();
       try {
         const [{ createJiti }, piCodingAgent, piAiView] = await Promise.all([
           import("jiti"),
@@ -268,6 +387,8 @@ describe("packed core under pi's extension module mapping", () => {
           import(PI_AI_VIEW_URL.href),
         ]);
         process.env.PI_CODING_AGENT_DIR = layout.agentDir;
+        process.env.PROBE_BASE_URL = providerServer.baseUrl;
+        globalThis.fetch = originalFetch;
         const jiti = createJiti(import.meta.url, {
           moduleCache: false,
           ...(await loaderOptions(mode)),
@@ -286,13 +407,29 @@ describe("packed core under pi's extension module mapping", () => {
             events: ["delta:repaired"],
             collapsedRoles: ["user"],
           },
+          provider: {
+            models: ["probe-chat-1"],
+            text: "provider-pong",
+          },
         });
+        expect(
+          providerServer.requests.some((request) =>
+            request.path.endsWith("/chat/completions"),
+          ),
+        ).toBe(true);
       } finally {
+        globalThis.fetch = guardedFetch;
         if (originalAgentDir === undefined) {
           delete process.env.PI_CODING_AGENT_DIR;
         } else {
           process.env.PI_CODING_AGENT_DIR = originalAgentDir;
         }
+        if (originalBaseUrl === undefined) {
+          delete process.env.PROBE_BASE_URL;
+        } else {
+          process.env.PROBE_BASE_URL = originalBaseUrl;
+        }
+        providerServer.server.stop(true);
         rmSync(layout.dir, { recursive: true, force: true });
       }
     },

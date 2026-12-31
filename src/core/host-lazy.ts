@@ -20,7 +20,8 @@
  * peer is ESM-only and cannot be required at runtime. The env is read per
  * call, so `--agent-dir` (which pi applies after every module has loaded) is
  * honoured; only the last derivation is kept at module scope, keyed on that
- * env, and `getAgentDir()` delegates to this resolver.
+ * env, and `getAgentDir()` uses the registered host when present, else this
+ * resolver.
  */
 
 import { homedir } from "node:os";
@@ -84,20 +85,23 @@ export function resolveAgentDirSync(): string {
   return dir;
 }
 
-/**
- * Resolve pi's agent config directory at call time. Kept async for the host
- * callers that await it; `--agent-dir` moves the env before requests, so the
- * env is read on every call.
- */
-export async function getAgentDir(): Promise<string> {
-  return resolveAgentDirSync();
-}
-
 type HostCodingAgentModule = typeof import("@earendil-works/pi-coding-agent");
 type HostPiAiModule = typeof import("@earendil-works/pi-ai");
 
 let codingAgentModule: HostCodingAgentModule | undefined;
 let piAiModule: HostPiAiModule | undefined;
+
+/**
+ * Resolve pi's agent config directory at call time: the registered host's own
+ * answer when Pi is present (it also handles `file://` URLs, Windows
+ * shell-style paths and a rebranded config variable/folder), else the sync
+ * derivation used by host-free consumers.
+ */
+export async function getAgentDir(): Promise<string> {
+  return codingAgentModule
+    ? codingAgentModule.getAgentDir()
+    : resolveAgentDirSync();
+}
 
 export interface HostPackages {
   codingAgent: HostCodingAgentModule;

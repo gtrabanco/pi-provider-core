@@ -212,8 +212,9 @@ pi-ai-loader.ts` resolves the streaming factories from the host's instance —
   `@earendil-works/pi-coding-agent` and `@earendil-works/pi-ai` and is imported
   only by `src/pi/index.ts`; `host-lazy.ts` uses those namespaces for stored
   credentials, versions, provider creation and mid-conversation repair, while
-  deriving the agent dir from Pi's env rule. Root, `./core` and `./pi-roam`
-  stay free of static host imports; `./pi` needs Pi.
+  `getAgentDir()` uses the registered host's `getAgentDir()` or, without a
+  registered host, Pi's env rule. Root, `./core` and `./pi-roam` stay free of
+  static host imports; `./pi` needs Pi.
 - **Evidence:** clean installs of `pi-qdiv0-unlimited@1.12.1` on Pi 1.12.0
   list models and complete a loopback chat turn on Node (macOS) and the official
   Bun binary in a Linux container, with and without `typebox`; `origin/main`
