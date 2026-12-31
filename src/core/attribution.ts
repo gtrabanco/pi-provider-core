@@ -82,6 +82,13 @@ export function providerAttributionHeaderValue(): string | undefined {
   state.resolved = true;
   state.profile = profile;
   state.value = undefined;
+  if (
+    typeof profile.packageVersion === "string" &&
+    profile.packageVersion.length > 0
+  ) {
+    state.value = `${PACKAGE_IDENTITY()}@${profile.packageVersion}`;
+    return state.value;
+  }
   try {
     const pkg = JSON.parse(
       readFileSync(new URL("../package.json", import.meta.url), "utf-8"),

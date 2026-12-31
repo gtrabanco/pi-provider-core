@@ -959,6 +959,12 @@ function round1(value: number): number {
 
 export function packageVersion(): string {
   try {
+    const declared = activeProfile().packageVersion;
+    if (typeof declared === "string" && declared.length > 0) return declared;
+  } catch {
+    // No active profile: keep the core-manifest fallback below.
+  }
+  try {
     const pkg = JSON.parse(
       readFileSync(new URL("../package.json", import.meta.url), "utf8"),
     ) as { version?: unknown };

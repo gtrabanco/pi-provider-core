@@ -240,6 +240,25 @@ describe("registerDebugCommand — the --report mode", () => {
     expect(readFileSync(sidecar, "utf8")).toContain("micro-model");
   });
 
+  test("the --report draft carries the profile's package version", async () => {
+    activateProfile({ ...PROFILE, packageVersion: "4.5.6" });
+    failedTurnSession();
+    const sends: Array<{ client?: { version?: string } }> = [];
+    const h = harness(
+      {
+        resolveApiKey: async () => "key-1",
+        fetchFeedback: async (_url: string, init: RequestInit) => {
+          sends.push(JSON.parse(String(init.body)));
+          return new Response(JSON.stringify({ id: "fb-1" }), { status: 200 });
+        },
+      },
+      true,
+    );
+    await h.run("--report last");
+    expect(sends).toHaveLength(1);
+    expect(sends[0]?.client?.version).toBe("4.5.6");
+  });
+
   test("a failing send answers the warning row", async () => {
     failedTurnSession();
     const h = harness(
