@@ -100,14 +100,14 @@ let codingAgentModule: HostCodingAgentModule | undefined;
 let piAiModule: HostPiAiModule | undefined;
 
 export interface HostPackages {
-  codingAgent?: HostCodingAgentModule;
-  piAi?: HostPiAiModule;
+  codingAgent: HostCodingAgentModule;
+  piAi: HostPiAiModule;
 }
 
 /** Register the Pi-resolved host packages provided by the `./pi` entry. */
 export function registerHostPackages(packages: HostPackages): void {
-  if (packages.codingAgent) codingAgentModule = packages.codingAgent;
-  if (packages.piAi) piAiModule = packages.piAi;
+  codingAgentModule = packages.codingAgent;
+  piAiModule = packages.piAi;
 }
 
 // The fallback imports cover unit tests and non-Pi consumers, where the host

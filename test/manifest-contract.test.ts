@@ -202,6 +202,8 @@ const HOST_REGISTRATION_MODULE = resolve(
 
 /** Files reachable from an entry through relative runtime imports. */
 function reachableFiles(entry: string): Set<string> {
+  const resolvedEntry = resolve(entry);
+  if (!existsSync(resolvedEntry)) throw new Error(`missing entry: ${entry}`);
   const seen = new Set<string>();
   const visit = (file: string): void => {
     const resolved = resolve(file);
@@ -212,14 +214,14 @@ function reachableFiles(entry: string): Set<string> {
       visit(resolve(resolved, "..", item.path));
     }
   };
-  visit(entry);
+  visit(resolvedEntry);
   return seen;
 }
 
 const HOST_FREE_ENTRIES = [
-  ["src/index.ts", "dist/index.js"],
-  ["src/core/index.ts", "dist/core/index.js"],
-  ["src/pi-roam/index.ts", "dist/pi-roam/index.js"],
+  ["index.ts", "index.js"],
+  ["core/index.ts", "core/index.js"],
+  ["pi-roam/index.ts", "pi-roam/index.js"],
 ] as const;
 
 function emittedHostValueViolations(): string[] {
@@ -274,7 +276,6 @@ describe("manifest → import agreement (S1/S2)", () => {
         HOST_REGISTRATION_MODULE,
       ),
     ).toBe(true);
-    expect(emittedHostValueViolations()).toEqual([]);
   });
 
   test("the emitted dist/ keeps the same agreement", () => {
