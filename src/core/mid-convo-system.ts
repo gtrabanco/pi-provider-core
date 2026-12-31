@@ -62,7 +62,7 @@ import type {
 // The pi-ai value surface is resolved lazily (issue #14): these imports are
 // type-only on top, and the two runtime helpers come from a function-scoped
 // dynamic import so module evaluation never resolves the host package.
-import { getAgentDir } from "./host-lazy.ts";
+import { getAgentDir, loadHostPiAi } from "./host-lazy.ts";
 import { envFamilyName } from "./base-url.ts";
 import { activeProfile, resolveEnv, sidecarFile } from "./profile.ts";
 import {
@@ -219,11 +219,6 @@ export function createMidConvoCollapseFileSink(
   });
 }
 
-/** Resolve the pi-ai value surface lazily (issue #14). */
-function loadPiAi(): Promise<typeof import("@earendil-works/pi-ai")> {
-  return import("@earendil-works/pi-ai");
-}
-
 /**
  * A stream handle whose implementation lands when the lazy pi-ai factory
  * resolves. Consumers iterate it immediately, so the proxy queues the read
@@ -286,7 +281,7 @@ function lazyStream(): AssistantMessageEventStream {
       }
     },
   } as unknown as AssistantMessageEventStream;
-  loadPiAi()
+  loadHostPiAi()
     .then(({ createAssistantMessageEventStream }) => {
       real = createAssistantMessageEventStream();
       for (const event of pending.splice(0)) real.push(event);
@@ -443,7 +438,7 @@ export function withMidConvoSystemGuard(
               return;
             }
             try {
-              const { collapseSystemMessages } = await loadPiAi();
+              const { collapseSystemMessages } = await loadHostPiAi();
               const retried = inner(
                 model as never,
                 collapseSystemMessages(context),

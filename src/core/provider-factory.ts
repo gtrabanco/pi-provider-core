@@ -104,6 +104,7 @@ import {
   resolveTypesafeSystemOneApi,
 } from "./pi-ai-loader.ts";
 import { baselineClassifierModels, DECIDER_API } from "./decider.ts";
+import { loadHostPiAi } from "./host-lazy.ts";
 import { sanitizeOpenAICompatPayload } from "./openai-compat-sanitizer.ts";
 
 export interface OpenAICompatibleProviderConfig {
@@ -538,7 +539,7 @@ export async function createNanCompatibleProvider(
   // pi-ai resolves here, inside the factory call, never at module evaluation
   // (issue #14): the peer stays optional and the import is a function-scoped
   // dynamic import.
-  const piAi = await import("@earendil-works/pi-ai");
+  const piAi = await loadHostPiAi();
   return withStaleCatalogOverlay(
     // The cast is the toModel seam in reverse: the runtime Model objects are
     // completions-typed, while the api map legitimately carries both keys

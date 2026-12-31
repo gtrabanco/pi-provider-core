@@ -71,6 +71,7 @@ import type { ProviderStreams } from "@earendil-works/pi-ai";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import { activeProfile } from "./profile.ts";
+import { loadHostPiAi } from "./host-lazy.ts";
 
 /** The only pi-ai specifier this package may import. */
 export const PI_AI_PACKAGE_SPECIFIER = "@earendil-works/pi-ai";
@@ -288,7 +289,9 @@ export function resolvePiAiSpecifier(
  * scope — the host instance is the one the runtime resolves for this package.
  */
 async function loadPiAiNamespace(): Promise<ModuleNamespace> {
-  return (await import("@earendil-works/pi-ai")) as unknown as ModuleNamespace;
+  // SAFETY: a module namespace is a string-keyed record; the loader seam keeps
+  // the host module's typed surface for callers that destructure it.
+  return (await loadHostPiAi()) as unknown as ModuleNamespace;
 }
 
 async function defaultPiAiLoaderHost(): Promise<PiAiLoaderHost> {
