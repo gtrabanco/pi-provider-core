@@ -120,12 +120,31 @@ function npmProbe(name: string): {
 
 const piLine = await resolvePiLine({ pkg, probe: npmProbe });
 
-// Forced mode validates against npm, never package.json: probe this package's
-// own registry latest (the same `npm view` face the pi line uses).
+// The package's own registry face (the same `npm view` probe the pi line
+// uses): `registryLatest` is forced's validation authority, `registryFloor`
+// is the stamp floor (issue #55) every stamping decision reads — the
+// published number is never proposed again.
 let registryLatest: string | undefined;
-if (requestedMode === "forced") {
+let registryFloor: string | undefined;
+{
   const own = npmProbe(pkg.name ?? "");
-  registryLatest = own.error === undefined ? own.latest : undefined;
+  if (own.error === undefined) {
+    registryLatest = own.latest;
+    registryFloor = own.latest;
+  }
+}
+// Every stamping mode (auto, manual-patch, pi-align) needs a readable floor:
+// npm is the version authority and a decision without it is refused, never
+// guessed. republish and forced keep the old authorities (own version; the
+// registry latest for validation).
+if (
+  requestedMode !== "forced" &&
+  requestedMode !== "republish" &&
+  registryFloor === undefined
+) {
+  fail(
+    `npm probe error reading the registry floor for ${pkg.name ?? ""}: npm is the version authority and a stamping decision without a readable floor is refused, never guessed`,
+  );
 }
 
 let decision: VersionDecision;
@@ -147,6 +166,7 @@ try {
           piLine,
           fragments,
           registryLatest,
+          registryFloor,
         });
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));
@@ -179,6 +199,10 @@ console.log(`release: ${fragments.length} pending fragment(s)`);
 console.log(
   `release: pi line ${piLine.line ?? "UNREADABLE"} (${piLine.source.join(" + ") || "none"})`,
 );
+// The stamp floor audit line (issue #55): the CI's release-PR tester greps
+// the floor into the stamped decision's audit trail, and a human reading a
+// dry run sees the published number the stamp may never re-propose.
+console.log(`release: registry floor ${registryFloor ?? "UNREADABLE"}`);
 // The publish gate re-verifies against the new line's pins: this fires for
 // a pi-align decision AND for a forced version that lands a new line — the
 // same hazard, the same gate. A split PATCH never moves the line.

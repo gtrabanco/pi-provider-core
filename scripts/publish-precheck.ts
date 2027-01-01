@@ -52,11 +52,21 @@ export interface PublishState {
   localVersion: string;
   /** Registry latest, or the literal "unpublished" (first publish). */
   registryVersion: string;
+  /**
+   * The registry floor (issue #55): the version npm already serves for this
+   * package, so a behind-surface stamping decision can never re-propose the
+   * published number. A semver registry value IS its own floor; the literal
+   * "unpublished" (or any malformed probe) has none. One derivation — the
+   * CLI derives it from the probed registry value; the classifier only
+   * APPLIES it when the tree really sits behind.
+   */
+  registryFloor?: string;
   /** Count of pending `.changesets/*.md` fragments (the README excluded). */
   pendingFragments: number;
 }
 
-export type PublishVerdict = "stamp" | "already-stamped" | "nothing-to-publish";
+export type PublishVerdict =
+  "stamp" | "already-stamped" | "nothing-to-publish" | "registry-ahead";
 
 /**
  * The v3 route the workflow branches on, derived from the same verdict:
@@ -65,6 +75,22 @@ export type PublishVerdict = "stamp" | "already-stamped" | "nothing-to-publish";
  */
 export type PublishRoute =
   "publish-only" | "release-pr" | "silent-noop" | "stamp";
+
+/**
+ * What the classifier hands back: the verdict + route pair, and — when
+ * package.json sits BEHIND the registry (issue #55) — the floor the stamp
+ * decision must respect so the published number is never proposed again.
+ */
+export interface PublishStateResult {
+  verdict: PublishVerdict;
+  route: PublishRoute;
+  /**
+   * The registry version this package already serves while package.json is
+   * behind it. The stamp floor: the PATCH cadence catches up past it.
+   * Absent (undefined) on every other verdict.
+   */
+  floor?: string;
+}
 
 /** Numeric triplet compare; equal digits fall through to length-equality 0. */
 export function compareTriplet(a: string, b: string): number {
@@ -83,22 +109,35 @@ export function compareTriplet(a: string, b: string): number {
  * decision step consumes them and the PATCH moves the version past the
  * registry. Pure, injectable, no I/O.
  */
-export function classifyPublishState(state: PublishState): {
-  verdict: PublishVerdict;
-  route: PublishRoute;
-} {
-  const { localVersion, registryVersion, pendingFragments } = state;
+export function classifyPublishState(state: PublishState): PublishStateResult {
+  const { localVersion, registryVersion, registryFloor, pendingFragments } =
+    state;
   const unpublished = registryVersion === "unpublished";
 
-  if (!unpublished && localVersion === registryVersion) {
+  if (unpublished) {
+    return { verdict: "stamp", route: "stamp" };
+  }
+  if (localVersion === registryVersion) {
     return pendingFragments > 0
       ? { verdict: "stamp", route: "release-pr" }
       : { verdict: "nothing-to-publish", route: "silent-noop" };
   }
-  if (!unpublished && compareTriplet(localVersion, registryVersion) > 0) {
+  if (compareTriplet(localVersion, registryVersion) > 0) {
     return { verdict: "already-stamped", route: "publish-only" };
   }
-  return { verdict: "stamp", route: "stamp" };
+  // Issue #55 (runs 53196198036+): package.json sits BEHIND the registry —
+  // the release PR loop's stamp published its version while main's tree
+  // never moved (the closed release PR is the only carrier). The v3 read —
+  // a plain stamping run — made every dispatch re-stamp the PUBLISHED
+  // version and loop forever.Named triage: with pending fragments the
+  // stamping run proceeds carrying the floor (route release-pr); without
+  // them there is nothing to release (route silent-noop — behind-equality
+  // without fragments has nothing it can stamp that would publish).
+  return {
+    verdict: "registry-ahead",
+    route: pendingFragments > 0 ? "release-pr" : "silent-noop",
+    floor: registryFloor ?? registryVersion,
+  };
 }
 
 /** Count the pending fragments exactly as `collectFragments` reads them. */
@@ -148,9 +187,14 @@ if (import.meta.main) {
 
   try {
     const pendingFragments = countPendingFragments(values["fragments-dir"]);
+    // The floor the stamp decision reads rides in the classifier call: the
+    // registry value itself, so a behind-surface decision can never re-propose
+    // the published number (issue #55). One derivation site — the classifier
+    // owns when it applies (BEHIND-equality only).
     const verdict = classifyPublishState({
       localVersion: local,
       registryVersion: registry,
+      registryFloor: SEMVER.test(registry) ? registry : undefined,
       pendingFragments,
     });
 

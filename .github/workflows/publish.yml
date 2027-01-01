@@ -46,7 +46,21 @@ name: Publish
 # registry (`publish-only`). The precheck emits the route on its diagnostics
 # line and this file branches on it; the five dispatch modes, dry_run, the
 # parity notices and the tag push are untouched.
-# #
+#
+# Publish-CI v4 (issue #55, runs 53196198036+) — npm is the version authority
+# in BOTH directions. Run 52813247924 published 1.12.2 from the stamp branch
+# and PR #48 was closed unmerged: main kept reading 1.12.1 while npm served
+# 1.12.2, and the v3 read (any behind-surface is a plain stamping run) made
+# every green dispatch re-stamp the PUBLISHED version and skip the publish on
+# equality — an infinite loop. v4 wires the floor in: the precheck triages
+# the behind state (`registry-ahead`, route = release-pr with pending
+# fragments / silent-noop without), the release CLI demands a readable
+# registry floor for every stamping mode and PATCH cadence catches up PAST
+# the floor instead of re-proposing it (a cross-line floor refuses naming the
+# closed release PR), the release-PR upsert RE-OPENS the closed PR (the bare
+# edit could not resurrect it — the friction that parked main behind npm),
+# and the publish step refuses to publish BELOW the registry. The pr-opener
+# plus the floor are what unwinds the loop.
 # Gate order (unit 15, AC4): the publish job leans on unit 13's
 # `tests.yml` `Full gate` required check — it runs NO flat full-suite
 # re-test of its own. The one exception is the pi-align track: when the
@@ -163,6 +177,10 @@ jobs:
           # The v3 route rides on the diagnostics stream beside the stdout
           # value: publish-only | release-pr | silent-noop | stamp. A refusal
           # without a route line is the equality/no-fragment silent no-op.
+          # v4 (issue #55): a behind-surface (package.json < registry) is the
+          # registry-ahead state — the release-PR loop's stamp published its
+          # version while main never moved; a plain `route=stamp` read here
+          # re-stamped the PUBLISHED number forever (runs 53196198036+).
           ROUTE=$(grep -oE 'route=[a-z-]+' "$PRECHECK_STDERR" | tail -1 | cut -d= -f2 || true)
           if [ "$PRECHECK_STATUS" -ne 0 ]; then
             if [ -z "$ROUTE" ] && grep -q 'nothing to publish' "$PRECHECK_STDERR"; then
@@ -234,6 +252,20 @@ jobs:
           if [ "$status" -ne 0 ]; then
             exit "$status"
           fi
+          # v4 (issue #55): the stamp's floor. The behind-surface loop (runs
+          # 53196198036+) re-stamped the PUBLISHED version because the
+          # decision never learned what npm already serves. The floor must be
+          # readable for every stamping mode — a floor-less probe refuses
+          # here, naming the npm-authority correction, instead of feeding the
+          # loop another forever-run.
+          PACKAGE_NAME=$(bun -e "console.log(require('./package.json').name)")
+          REG_FLOOR=$(bunx npm view "$PACKAGE_NAME" version 2>/dev/null | tr -d '[:space:]' || true)
+          if ! echo "$REG_FLOOR" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::no readable npm registry floor for $PACKAGE_NAME (got '${REG_FLOOR:-}') — npm is the version authority; fix the probe or run mode=republish/forced with an explicit check"
+            exit 1
+          fi
+          echo "REGISTRY_FLOOR=$REG_FLOOR" >> "$GITHUB_ENV"
+          echo "floor_ok=true" >> "$GITHUB_OUTPUT"
 
           # Does the decision land a NEW pi line? That is the gate condition
           # for the pin-bump re-verification (AC4) and for the stamp guard.
@@ -310,7 +342,7 @@ jobs:
 
       - name: Stamp release (fragments + version)
         id: stamp
-        if: inputs.dry_run != true && inputs.mode != 'republish' && steps.precheck.outputs.already_stamped != 'true' && (steps.precheck.outputs.route == 'release-pr' || steps.precheck.outputs.route == 'stamp') && (steps.decision.outputs.line_moved != 'true' || steps.gate.outputs.pin_gate == 'pass')
+        if: inputs.dry_run != true && inputs.mode != 'republish' && steps.precheck.outputs.already_stamped != 'true' && (steps.precheck.outputs.route == 'release-pr' || steps.precheck.outputs.route == 'stamp') && steps.decision.outputs.floor_ok == 'true' && (steps.decision.outputs.line_moved != 'true' || steps.gate.outputs.pin_gate == 'pass')
         env:
           GATE_PINS: ${{ steps.decision.outputs.line_moved }}
         run: |
@@ -376,6 +408,12 @@ jobs:
             --jq '.[0].number // empty' || true)
 
           if [ -n "$EXISTING" ]; then
+            # v4 (issue #55): a CLOSED PR still answers the --state all list,
+            # but a bare edit cannot resurrect it — closed was exactly the
+            # friction that left main behind the registry while npm already
+            # served the version. Re-open FIRST (gh pr reopen) so the loop's
+            # carrier is always a live PR the human can merge, then edit it.
+            gh pr reopen "$EXISTING" --repo "${GITHUB_REPOSITORY}" || true
             gh pr edit "$EXISTING" \
               --repo "${GITHUB_REPOSITORY}" \
               --title "release: v${STAMPED_VERSION}" \
@@ -441,6 +479,18 @@ jobs:
           if [ "$LOCAL_VERSION" = "$PUBLISHED_VERSION" ]; then
             echo "Version $LOCAL_VERSION already published — skipping."
             exit 0
+          fi
+
+          # v4 (issue #55, runs 53196198036+): the registry is the version
+          # authority in BOTH directions. A checkout at 1.12.1 while npm
+          # serves 1.12.2 must never publish BACKWARDS — the old guard only
+          # knew equality. The downgrade refusal names the closed release
+          # PR that owns the ahead version.
+          if [ "$PUBLISHED_VERSION" != "unpublished" ] && \
+             [ -n "$PUBLISHED_VERSION" ] && \
+             bun -e "const [a,b]=process.argv.slice(1).map(v=>v.split('.').map(Number)); for (let i=0;i<3;i++){ if((a[i]??0)!==(b[i]??0)) process.exit((a[i]??0)<(b[i]??0)?0:1); } process.exit(1);" "$LOCAL_VERSION" "$PUBLISHED_VERSION"; then
+            echo "::error::package.json ($LOCAL_VERSION) is BELOW the npm registry ($PUBLISHED_VERSION) — refusing to publish backwards; land the ahead version from its closed release PR (re-open and merge it) or dispatch mode=forced with a version above $PUBLISHED_VERSION"
+            exit 1
           fi
 
           echo "Publishing $PACKAGE_NAME@$LOCAL_VERSION (registry has $PUBLISHED_VERSION)..."

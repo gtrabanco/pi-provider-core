@@ -440,11 +440,68 @@ describe("publish.yml — the equality state is a stamping run, not a no-op (run
     });
   });
 
-  test("local below registry proceeds to the decision — the release CLI owns that refusal", () => {
-    expect(classify("1.11.0", "1.12.0", 0)).toEqual({
-      verdict: "stamp",
-      route: "stamp",
+  test("local below registry proceeds to the decision while the surface has real work — the release CLI cannot fix a behind-tree by itself", () => {
+    // v3 read this state as "the release CLI owns that refusal"; run
+    // 53196198036 falsified that ownership: the CLI has no move that makes
+    // a behind-surface publishable (any stamp re-proposes the published
+    // version or feeds the patch loop), so the precheck names it
+    // (registry-ahead) and carries the floor — with pending fragments the
+    // run still proceeds to the decision, which stamps PAST the floor or
+    // refuses with the release-PR/merge instruction.
+    expect(classify("1.11.0", "1.12.0", 2)).toEqual({
+      verdict: "registry-ahead",
+      route: "release-pr",
+      floor: "1.12.0",
     });
+  });
+
+  /*
+   * The registry-ahead triage (issue #55, runs 53196198036+): npm published
+   * 1.12.2 from the stamp's own release branch while main still read 1.12.1 —
+   * the release PR loop closed and main stayed behind the registry forever.
+   * The v3 classifier read that behind-surface as a plain stamping run, so
+   * every dispatch re-stamped the PUBLISHED version and the publish step
+   * skipped on equality: an infinite loop with green runs. The precheck now
+   * names the state (registry-ahead), carries the floor it read, routes
+   * behind-equality-with-fragments through release-pr and behind-equality-
+   * without-fragments through silent-noop.
+   */
+  test("local below registry with NO pending fragments classifies as registry-ahead — a silent no-op", () => {
+    // A behind-surface without pending fragments has nothing it can stamp
+    // that would ever publish: the stamp would propose the published number
+    // again (or refuse on the cross-line floor). Nothing to release, said
+    // in the summary instead of a red run. The floor rides along: the
+    // behind-state itself is the fact.
+    expect(classify("1.12.1", "1.12.2", 0)).toEqual({
+      verdict: "registry-ahead",
+      route: "silent-noop",
+      floor: "1.12.2",
+    });
+  });
+
+  test("local below registry WITH pending fragments is a release-pr stamping run carrying the floor", () => {
+    // The exact run-53196198036 precheck face: 1.12.1 on disk, 1.12.2 in
+    // npm, 7 fragments pending. The run PROCEEDS (the pending surface is
+    // real work) — but the classification carries the registry floor so the
+    // decision stamps PAST the published version, never the published one.
+    expect(classify("1.12.1", "1.12.2", 7)).toEqual({
+      verdict: "registry-ahead",
+      route: "release-pr",
+      floor: "1.12.2",
+    });
+  });
+
+  test("the CLI feeds classifyPublishState the registry value it probed — the floor is never re-derived", () => {
+    const source = readFileSync(
+      join(REPO_ROOT, "scripts", "publish-precheck.ts"),
+      "utf8",
+    );
+    const call = source.match(
+      /classifyPublishState\(\s*\{[\s\S]*?\}\s*\)/,
+    )?.[0];
+    expect(call).toBeDefined();
+    expect(call).toContain("registryVersion");
+    expect(call).toContain("registryFloor");
   });
 
   test("the precheck step delegates the triage to the module and still emits already_stamped", () => {
