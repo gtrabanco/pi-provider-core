@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 MAJOR and MINOR follow the pi release line this package is verified against;
 PATCH is this package's own cadence.
 
+## [1.12.3] - 2027-01-01
+
+### Fixed
+
+- Fix clean Pi installs so published provider plugins on the core load, list models and handle stored credentials, host versions and chat turns without host packages in the plugin tree. The `./pi` entry now needs Pi at load time, and provider plugins must import it. (#51)
+- Add optional CoreProfile.packageVersion for the X-Pi-Provider header, versions.provider and --report drafts; trimmed, blank falls back to the core version. (#49)
+- Add provider-agnostic canonical names to the shared core surface (profile config, platform features, auto-router, image sizing, CLI version, generic bad-request and the OpenAI-compatible provider family); every legacy provider-marked name stays exported as an identity-true deprecated alias. (#52)
+
 ## [1.12.2] - 2026-12-30
 
 ### Added
