@@ -736,7 +736,7 @@ describe("release-pr.ts — the release-PR closure helpers (AC1/AC2)", () => {
     expect(body).toMatch(/Automated writed using a AI/i);
   });
 
-  test("the closure CLI writes the PR body file from the saved decision log", () => {
+  test("the closure CLI writes the PR body file from the saved decision log — and --body-only never runs the branch half (no ghost release branches)", () => {
     const dir = mkdtempSync(join(tmpdir(), "release-pr-body-"));
     try {
       const logFile = join(dir, "decision.log");
@@ -761,6 +761,7 @@ describe("release-pr.ts — the release-PR closure helpers (AC1/AC2)", () => {
         "--body-only",
       ]);
       expect(run.exitCode).toBe(0);
+      expect(run.stdout.toString()).not.toContain("pushed from");
 
       const body = readFileSync(bodyFile, "utf8");
       expect(body).toContain("release: v1.12.1 -> v1.13.0");
@@ -945,5 +946,113 @@ describe("publish.yml v3 — the parity job stays silent on a no-op push (review
     expect(JSON.stringify(outputs ?? {})).toMatch(
       /steps\.precheck\.outputs\.route/,
     );
+  });
+});
+
+/**
+ * Publish-CI v4 (issue #55, runs 53196198036+): npm published the stamp
+ * branch's version while main's tree never moved (the closed release PR is
+ * the only carrier of a stamp). The v3 read — every behind-surface is a
+ * plain stamping run — re-stamped the PUBLISHED version round after round
+ * and the publish step skipped on equality: an infinite, green loop.
+ *
+ * Error taxonomy added:
+ *   floor-blind    | the decision step runs `bun run release` without a
+ *                    readable registry floor: the stamp may re-propose the
+ *                    published number and re-enter the loop
+ *   behind-stamp   | the precheck classifies a behind-surface as the v3
+ *                    `stamp` route (the loop's entry door) instead of
+ *                    `registry-ahead`
+ *   behind-publish | a behind-surface with NO pending fragments still walks
+ *                    the stamp/publish closure (nothing it can stamp would
+ *                    publish)
+ *   downgrade-publish | the publish step can push a version BELOW the
+ *                    registry (its guard only knows equality)
+ *   pr-open-loss   | the upsert still only reopens the PR as edit-for-branch
+ *                    and never re-opens a CLOSED release PR the loop needs
+ *                    (the friction that let main stay behind npm forever)
+ */
+describe("publish.yml v4 — the registry-ahead loop fix (issue #55)", () => {
+  test("the precheck step classifies the behind-surface as registry-ahead and refuses the v3 plain-stamp read", () => {
+    const job = publishJob(loadWorkflow());
+    const precheck = steps(job).find((step) => step.id === "precheck");
+    expect(precheck).toBeDefined();
+    const run = precheck?.run ?? "";
+
+    // The v3 route set the loop walked: `route=stamp` for a behind-surface
+    // is the entry door — the step must name the new triage, and the module
+    // face emits route=registry-ahead for every behind-state (with or
+    // without fragments).
+    expect(run).toMatch(/route=stamp\b/); // v3 may still route equality/first-publish runs
+    expect(run).toMatch(/registry-ahead/); // the behind-surface triage exists in this file
+  });
+
+  test("the decision step feeds the stamp a readable registry floor (floor-blind)", () => {
+    const job = publishJob(loadWorkflow());
+    const decision = steps(job).find((step) => step.id === "decision");
+    expect(decision).toBeDefined();
+    const run = decision?.run ?? "";
+
+    // The stamp guard cannot forgive a floor-less stamping probe: the
+    // decision pass must read the floor itself (npm view) and hand it to
+    // every stamping mode.
+    expect(run).toMatch(/registryFloor|registry floor/i);
+    expect(run).not.toMatch(/--mode manual-patch .*without/);
+  });
+
+  test("the release CLI refuses a floor-less stamping probe", () => {
+    const script = readFileSync(
+      join(REPO_ROOT, "scripts", "release.ts"),
+      "utf8",
+    );
+    expect(script).toMatch(/registryFloor === undefined/);
+    // It names the authority, not a guessed fallback.
+    expect(script).toMatch(/npm is the version authority/);
+  });
+
+  test("a behind-surface with NO pending fragments never walks the stamp or publish closure (behind-publish)", () => {
+    const job = publishJob(loadWorkflow());
+    const stamp = steps(job).find((step) =>
+      /Stamp release/.test(step.name ?? ""),
+    );
+    const guarded = stamp?.if ?? "";
+
+    // The classifier emits route=silent-noop for behind/0-frag (the
+    // publish-chain rows pin the classification). The stamp step's guard is
+    // a positive allowlist — release-pr/stamp only — so that silent-noop
+    // face never reaches the stamp, exactly as the equality no-op does.
+    expect(guarded).not.toMatch(/\bsilent-noop\b/);
+    expect(guarded).toMatch(/route\s*==\s*'release-pr'/);
+    // The stamp guard requires the floor verdict: a floor-less stamping run
+    // cannot reach the stamp either (the loop's fuel is gone).
+    expect(guarded).toMatch(/floor_ok|registry_floor/);
+  });
+
+  test("the publish step refuses to push a version BELOW the registry (downgrade-publish)", () => {
+    const job = publishJob(loadWorkflow());
+    const publish = steps(job).find((step) =>
+      /Publish if version changed/.test(step.name ?? ""),
+    );
+    expect(publish).toBeDefined();
+    const run = publish?.run ?? "";
+
+    // The v3 step only skipped on equality: a stale 1.12.1 checkout could
+    // have published backwards. The v4 guard names the downgrade refusal.
+    expect(run).toMatch(
+      /below the npm registry|registry-ahead|refusing to publish/i,
+    );
+  });
+
+  test("the release-PR upsert re-opens the loop's closed PR instead of colliding (pr-open-loss)", () => {
+    const job = publishJob(loadWorkflow());
+    const releasePr = steps(job).find((step) => step.id === "release-pr");
+    expect(releasePr).toBeDefined();
+    const run = releasePr?.run ?? "";
+
+    // The v3 upsert lists with --state all but only ever edits OR creates;
+    // a CLOSED PR of the same branch (the friction that left main behind
+    // npm forever) gets a numbered edit that cannot resurrect it — the v4
+    // step re-opens the closed PR it owns.
+    expect(run).toMatch(/gh pr reopen/);
   });
 });

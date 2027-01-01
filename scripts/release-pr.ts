@@ -204,23 +204,32 @@ if (import.meta.main) {
   // recreated from main and force-pushed so a re-run updates the same branch.
   // The guard is mandatory: a checkout that is not the stamp commit refuses
   // loudly instead of preparing a PR body for a branch never pushed.
-  // `--body-only` is the explicit opt-out for the CLI's body-composition face.
+  // `--body-only` opts out of BOTH halves: body composition alone, and a
+  // test/CLI invocation from an arbitrary checkout must never checkout -B or
+  // force-push a release branch to the forge (issue #55 follow-up: every
+  // --body-only probe from a main-parent HEAD resurrected ghost
+  // release/v<vNext> branches on origin — the 5 s timeout in the test
+  // suite was actually a live `git push`, not slowness).
   let mismatch: string | undefined;
-  try {
-    const stampCommit = git(["rev-parse", "--verify", "HEAD"]).trim();
-    const parent = git(["rev-parse", "--verify", "HEAD^"]).trim();
-    const mainRef = git(["rev-parse", "--verify", "origin/main"]).trim();
-    if (parent !== mainRef) {
-      mismatch = `HEAD ${stampCommit.slice(0, 12)} is not the release commit on top of origin/main (parent ${parent.slice(0, 12)} !== origin/main ${mainRef.slice(0, 12)}) — the release-PR closure needs the stamp step's commit (package.json/CHANGELOG.md/.changesets) as HEAD`;
-    } else {
-      git(["checkout", "-B", branch, stampCommit]);
-      git(["push", "--force", "origin", `HEAD:refs/heads/${branch}`]);
-      console.log(
-        `release-pr: ${branch} pushed from ${stampCommit.slice(0, 12)}`,
-      );
+  if (bodyOnly) {
+    mismatch = undefined;
+  } else {
+    try {
+      const stampCommit = git(["rev-parse", "--verify", "HEAD"]).trim();
+      const parent = git(["rev-parse", "--verify", "HEAD^"]).trim();
+      const mainRef = git(["rev-parse", "--verify", "origin/main"]).trim();
+      if (parent !== mainRef) {
+        mismatch = `HEAD ${stampCommit.slice(0, 12)} is not the release commit on top of origin/main (parent ${parent.slice(0, 12)} !== origin/main ${mainRef.slice(0, 12)}) — the release-PR closure needs the stamp step's commit (package.json/CHANGELOG.md/.changesets) as HEAD`;
+      } else {
+        git(["checkout", "-B", branch, stampCommit]);
+        git(["push", "--force", "origin", `HEAD:refs/heads/${branch}`]);
+        console.log(
+          `release-pr: ${branch} pushed from ${stampCommit.slice(0, 12)}`,
+        );
+      }
+    } catch (error) {
+      mismatch = error instanceof Error ? error.message : String(error);
     }
-  } catch (error) {
-    mismatch = error instanceof Error ? error.message : String(error);
   }
 
   if (mismatch && !bodyOnly) {

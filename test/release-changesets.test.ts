@@ -428,6 +428,7 @@ describe("release CLI v2 — scripts/release.ts", () => {
       version: "1.11.0",
       pins: pins11,
       latest: latest11,
+      ownLatest: "1.11.0",
     });
     addFragmentAt(scratch, "fix", 110, "Fix one.");
     addFragmentAt(scratch, "feature", 114, "Feature two.");
@@ -462,6 +463,7 @@ describe("release CLI v2 — scripts/release.ts", () => {
       version: "1.11.0",
       pins: pins12,
       latest: latest12,
+      ownLatest: "1.11.0",
     });
     addFragmentAt(scratch, "fix", 110, "Fix one.");
 
@@ -478,6 +480,7 @@ describe("release CLI v2 — scripts/release.ts", () => {
       version: "1.11.0",
       pins: pins11,
       latest: latest11,
+      ownLatest: "1.11.0",
     });
     addFragmentAt(scratch, "fix", 110, "Fix one.");
 
@@ -492,6 +495,7 @@ describe("release CLI v2 — scripts/release.ts", () => {
       version: "1.11.0",
       pins: pins11,
       latest: latest11,
+      ownLatest: "1.11.0",
     });
     const fix = addFragmentAt(scratch, "fix", 110, "Fix one.");
     const breaking = addFragmentAt(
@@ -522,6 +526,7 @@ describe("release CLI v2 — scripts/release.ts", () => {
       version: "1.11.3",
       pins: Object.fromEntries(PI_FAMILY_PACKAGES.map((n) => [n, "1.12.0"])),
       latest: Object.fromEntries(PI_FAMILY_PACKAGES.map((n) => [n, "1.12.0"])),
+      ownLatest: "1.11.3",
     });
     addFragmentAt(scratch, "breaking", undefined, "Breaking three.");
 
@@ -539,6 +544,7 @@ describe("release CLI v2 — scripts/release.ts", () => {
       version: "1.11.0",
       pins: pins11,
       latest: latest11,
+      ownLatest: "1.11.0",
     });
     addFragmentAt(scratch, "feature", undefined, "Feature two.");
     const { exitCode, stdout } = cli.run(["--mode", "manual-patch"]);
@@ -697,11 +703,67 @@ describe("release CLI v2 — scripts/release.ts", () => {
     expect(source).toMatch(/registryLatest\??:/);
   });
 
+  test("the floor echo names the registry face behind every stamping decision (issue #55 audit)", async () => {
+    const cli = await setupCli({
+      version: "1.11.0",
+      pins: pins11,
+      latest: latest11,
+      ownLatest: "1.11.0",
+    });
+    addFragmentAt(scratch, "fix", 110, "Fix one.");
+    const { exitCode, stdout } = cli.run(["--dry-run"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("release: registry floor 1.11.0");
+  });
+
+  test("the stamp catches up PAST the published floor instead of re-proposing it (MUST WRITE 1.12.2 NOT REUSED — the run-53196198036 loop fix is e2e here)", async () => {
+    // The replay of the production loop: package.json 1.12.1, npm already
+    // serves 1.12.2 (published from the stamp branch while main stayed
+    // behind). manual-patch must stamp 1.12.3 — every earlier face stamped
+    // 1.12.2 again and the publish step skipped forever.
+    const cli = await setupCli({
+      version: "1.12.1",
+      pins: Object.fromEntries(PI_FAMILY_PACKAGES.map((n) => [n, "1.12.0"])),
+      latest: Object.fromEntries(PI_FAMILY_PACKAGES.map((n) => [n, "1.12.0"])),
+      ownLatest: "1.12.2",
+    });
+    addFragmentAt(scratch, "fix", 220, "Behind-the-registry catch-up.");
+
+    const { exitCode, stdout } = cli.run(["--mode", "manual-patch"]);
+    expect(exitCode).toBe(0);
+    expect(stdout).toContain("v1.12.1 -> v1.12.3");
+    expect(
+      JSON.parse(readFileSync(join(scratch, "package.json"), "utf8")).version,
+    ).toBe("1.12.3");
+    expect(readFileSync(join(scratch, "CHANGELOG.md"), "utf8")).toContain(
+      "## [1.12.3]",
+    );
+  });
+
+  test("a behind-surface stamping refusals carry the closed-PR instruction, never a re-proposal", async () => {
+    // auto with the floor on a HIGHER line than the tree: the refusal names
+    // merge-the-closed-PR or pi-align — never invents the version.
+    const cli = await setupCli({
+      version: "1.12.1",
+      pins: Object.fromEntries(PI_FAMILY_PACKAGES.map((n) => [n, "1.12.0"])),
+      latest: Object.fromEntries(PI_FAMILY_PACKAGES.map((n) => [n, "1.12.0"])),
+      ownLatest: "1.13.0",
+    });
+    addFragmentAt(scratch, "fix", 220, "Behind on a higher line.");
+
+    const { exitCode, stderr } = cli.run(["--mode", "auto"]);
+    expect(exitCode).toBe(1);
+    expect(stderr).toMatch(
+      /auto refuses: the npm registry already serves 1\.13\.0/,
+    );
+  });
+
   test("an empty release is refused with the changeset instruction", async () => {
     const cli = await setupCli({
       version: "1.11.0",
       pins: pins11,
       latest: latest11,
+      ownLatest: "1.11.0",
     });
     const { exitCode, stderr } = cli.run(["--mode", "auto"]);
     expect(exitCode).toBe(1);
@@ -713,6 +775,7 @@ describe("release CLI v2 — scripts/release.ts", () => {
       version: "1.11.0",
       pins: pins11,
       latest: latest11,
+      ownLatest: "1.11.0",
     });
     addFragmentAt(scratch, "fix", 1, "Fix.");
     const { exitCode, stderr } = cli.run(["--date", "2026/12/27"]);

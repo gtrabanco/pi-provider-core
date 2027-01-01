@@ -185,6 +185,18 @@ export interface DecideOptions {
   fragments?: ChangesetFragment[];
   /** npm latest of this package — the only authority `forced` validates against. */
   registryLatest?: string;
+  /**
+   * npm latest already PUBLISHED for this package — the stamp's floor
+   * (issue #55, runs 53196198036+). A stamping decision may never propose a
+   * version the registry already serves: a closed release PR leaves
+   * `package.json` behind npm, and re-proposing the published PATCH number
+   * loops every dispatch forever. PATCH cadence catches up PAST the floor;
+   * floor above the current line (a closed MINOR/MAJOR release PR) makes
+   * auto refuse naming the human relief (mode=pi-align targeting the
+   * published line). Absent/undefined the decision is byte-identical to
+   * the pre-floor behavior.
+   */
+  registryFloor?: string;
 }
 
 /** Numeric semver comparison; a valid x.y.z parse is the caller's job. */
@@ -201,6 +213,44 @@ export function compareSemver(a: string, b: string): number {
 function nextPatch(current: string): string {
   const [major, minor, patch] = current.split(".").map(Number);
   return `${major}.${minor}.${patch! + 1}`;
+}
+
+/**
+ * The floor application for every stamping decision (issue #55, runs
+ * 53196198036+): the candidate may never land at or below the version the
+ * npm registry already serves for this package — a closed release PR leaves
+ * package.json behind npm, and re-proposing the published number makes every
+ * stamping dispatch loop forever.
+ *
+ * A PATCH cadence (manual-patch, auto on an unmoved line) catches up PAST a
+ * floor that sits on the current version's own line (the next PATCH after
+ * the published one); a pi-align decision is a LINE claim, so a floor below
+ * the candidate line is never re-interpreted — the decision refuses naming
+ * both relief paths. A floor on a higher line than the working tree also
+ * needs a human hand and refuses (the release PR history owns that version).
+ */
+function stampedVersion(
+  mode: string,
+  current: string,
+  floor: string | undefined,
+  candidate: string,
+): string {
+  if (floor === undefined || compareSemver(candidate, floor) > 0) {
+    return candidate;
+  }
+  const [currentMajor, currentMinor] = current.split(".").map(Number);
+  const [floorMajor, floorMinor] = floor.split(".").map(Number);
+  if (mode === "pi-align") {
+    throw new Error(
+      `pi-align refuses: the npm registry already serves ${floor} on line ${floorMajor}.${floorMinor} — the closed release PR owns that version; land it from git history (merge or revert the close) and let the publish-only route finish the release, or run mode=manual-patch to catch the PATCH cadence past ${floor} — never re-propose ${floor}`,
+    );
+  }
+  if (floorMajor === currentMajor && floorMinor === currentMinor) {
+    return nextPatch(floor);
+  }
+  throw new Error(
+    `${mode} refuses: the npm registry already serves ${floor} on a higher line (${floorMajor}.${floorMinor}) than package.json (${current}) — a closed release PR left the tree behind npm; land that version from its release PR in git history (merge or revert the close) or run mode=pi-align targeting ${floorMajor}.${floorMinor} — never re-propose ${floor}`,
+  );
 }
 
 /**
@@ -255,6 +305,13 @@ export function decideVersion(
   if (!SEMVER.test(current))
     throw new Error(`current version ${current} is not semver`);
 
+  const floor = options.registryFloor;
+  if (floor !== undefined && !SEMVER.test(floor)) {
+    throw new Error(
+      `registry floor ${JSON.stringify(floor)} is not x.y.z semver — npm is the version authority and a malformed floor is refused, never guessed`,
+    );
+  }
+
   const fragments = options.fragments ?? [];
   const allFiles = fragments.map((f) => f.file);
   const requested = options.mode ?? "auto";
@@ -295,10 +352,17 @@ export function decideVersion(
     };
   }
 
-  // manual-patch is orthogonal: always a PATCH, never reads the pi line.
+  // manual-patch is orthogonal: always a PATCH, never reads the pi line —
+  // but the published floor still rules: a closed release PR must never be
+  // re-proposed (issue #55).
   if (requested === "manual-patch") {
     return {
-      version: nextPatch(current),
+      version: stampedVersion(
+        "manual-patch",
+        current,
+        floor,
+        nextPatch(current),
+      ),
       mode: "manual-patch",
       consume: allFiles,
       pending: [],
@@ -315,9 +379,13 @@ export function decideVersion(
 
   if (requested === "pi-align") {
     void lineMoved;
-    const version = newVersionForLine(current, line);
     return {
-      version,
+      version: stampedVersion(
+        "pi-align",
+        current,
+        floor,
+        newVersionForLine(current, line),
+      ),
       mode: "pi-align",
       piVersion: `${line}.0`,
       consume: allFiles,
@@ -330,7 +398,12 @@ export function decideVersion(
   // auto: pi-align when the line moved; otherwise the split/patch decision.
   if (lineMoved) {
     return {
-      version: newVersionForLine(current, line),
+      version: stampedVersion(
+        "pi-align",
+        current,
+        floor,
+        newVersionForLine(current, line),
+      ),
       mode: "pi-align",
       piVersion: `${line}.0`,
       consume: allFiles,
@@ -359,7 +432,7 @@ export function decideVersion(
 
   const consume = nonBreaking.map((f) => f.file);
   return {
-    version: nextPatch(current),
+    version: stampedVersion("auto", current, floor, nextPatch(current)),
     mode: "auto",
     consume,
     pending: breakingFiles,
