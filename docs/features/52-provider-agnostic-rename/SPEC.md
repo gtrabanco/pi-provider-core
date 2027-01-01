@@ -384,6 +384,8 @@ One row per acceptance criterion: what was run, exit status/digest, observed out
 
 | AC | What was run | Exit / digest | Output (≤2 lines) | Verified-by |
 |---|---|---|---|---|
+| AC1 (P1 RED cut) | `bun test test/issue-52-provider-surface.test.ts` | exit 1 (expected at the RED cut) | `4 pass / 52 fail`; every canonical runtime name absent from both barrels; 5 type names unresolved | leg 1, commit 535a23a1d |
+| AC2 (P1 RED cut) | same suite, alias + deprecation blocks | exit 1 (expected) | identity assertions fail (canonical twin missing) and every `@deprecated` JSDoc missing | leg 1, commit 535a23a1d |
 
 ## Progress log
 
@@ -394,6 +396,7 @@ One entry per step taken. Format exactly:
   ```
   --from-issue #52 use relay legs to complete the issue feature/fix
   ```
+- 2027-01-01 — P1 executed: `test/issue-52-provider-surface.test.ts` written (AC1: 12 canonical runtime names + 5 type names on `./` and `./core`; AC2: 13 runtime aliases `===` their canonical twin, 5 legacy types aliasing the canonical shapes, `@deprecated` marker naming the replacement at all 18 declaration sites; plus the `./profile-config.ts` module-route pin and the snapshot/README surface rows); RED observed → commit 535a23a1d, exit 1 (`4 pass / 52 fail`) — next: P2 (the rename) starts from the GREEN contract
 
 ## Next
 
