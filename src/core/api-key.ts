@@ -68,7 +68,7 @@ export function resolveProviderApiKey(
   return resolveEnv(API_KEY_SUFFIX) || undefined;
 }
 
-/** Historical name kept as an alias for provider packages. */
+/** @deprecated Use `resolveProviderApiKey`. */
 export const resolveNanApiKey = resolveProviderApiKey;
 
 /**

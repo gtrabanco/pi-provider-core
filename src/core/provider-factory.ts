@@ -90,7 +90,7 @@ import {
   DEFAULT_MODELS_TIMEOUT_MS,
   resolveCatalog,
   type CatalogSource,
-  type NanChatApi,
+  type OpenAIChatApi,
   overlayGeneratedCapabilities,
   buildOverlayMap,
   applyOverlay,
@@ -118,7 +118,7 @@ export interface OpenAICompatibleProviderConfig {
   envVars: readonly string[];
 }
 
-export interface NanCompatibleProviderOptions {
+export interface OpenAICompatibleProviderOptions {
   /** Timeout for the live /models fetch. Default: 3000ms. */
   timeoutMs?: number;
   /** Injectable for tests; defaults to global fetch. */
@@ -471,9 +471,9 @@ export function createServedSetComposer(
  *   the instance anchor; otherwise a file URL from import.meta.resolve;
  *   never a bare subpath — loud failure if unresolved). Issue #8.
  */
-export async function createNanCompatibleProvider(
+export async function createOpenAICompatibleProvider(
   config: OpenAICompatibleProviderConfig,
-  options: NanCompatibleProviderOptions = {},
+  options: OpenAICompatibleProviderOptions = {},
 ): Promise<Provider<"openai-completions">> {
   const apiFactory = await resolveOpenAICompletionsApi();
   const responsesFactory = await resolveOpenAIResponsesApi();
@@ -678,3 +678,9 @@ export async function createNanCompatibleProvider(
     overlayMap,
   );
 }
+
+/** @deprecated Use `OpenAICompatibleProviderOptions`. */
+export type NanCompatibleProviderOptions = OpenAICompatibleProviderOptions;
+
+/** @deprecated Use `createOpenAICompatibleProvider`. */
+export const createNanCompatibleProvider = createOpenAICompatibleProvider;

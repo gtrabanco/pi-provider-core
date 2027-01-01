@@ -61,10 +61,10 @@ import {
 } from "./decision-router.ts";
 import {
   resolveRouterConfig,
-  loadQdiv0Config,
-  QDIV0_CONFIG_FILE,
+  loadProfileConfig,
+  PROFILE_CONFIG_FILE,
   type ResolvedRouterConfig,
-} from "./qdiv0-config.ts";
+} from "./profile-config.ts";
 import { getAgentDir } from "./host-lazy.ts";
 import { isPiWebHost } from "./pi-web-host.ts";
 import { activeProfile } from "./profile.ts";
@@ -125,7 +125,7 @@ export interface AutoRouterDeps {
   /** pi agent dir for the config search fallback; defaults to getAgentDir(). */
   agentDir?: string;
   /** Config loader seam for tests. */
-  loadConfig?: typeof loadQdiv0Config;
+  loadConfig?: typeof loadProfileConfig;
 }
 
 /**
@@ -134,7 +134,7 @@ export interface AutoRouterDeps {
  * already warned once for that). Returns the resolved config so the caller can
  * report it.
  */
-export async function registerQdiv0AutoRouter(
+export async function registerProfileAutoRouter(
   pi: ExtensionAPI,
   deps: AutoRouterDeps = {},
 ): Promise<ResolvedRouterConfig | undefined> {
@@ -146,7 +146,10 @@ export async function registerQdiv0AutoRouter(
 
   const workspaceRoot = deps.workspaceRoot ?? process.cwd();
   const agentDir = deps.agentDir ?? (await getAgentDir());
-  const loaded = (deps.loadConfig ?? loadQdiv0Config)(workspaceRoot, agentDir);
+  const loaded = (deps.loadConfig ?? loadProfileConfig)(
+    workspaceRoot,
+    agentDir,
+  );
   if (loaded.warning) console.warn(loaded.warning);
   const config = resolveRouterConfig(loaded.config);
 
@@ -252,4 +255,7 @@ export async function registerQdiv0AutoRouter(
 }
 
 /** Exposed for tests and docs: the config file this package reads. */
-export { QDIV0_CONFIG_FILE };
+export { PROFILE_CONFIG_FILE };
+
+/** @deprecated Use `registerProfileAutoRouter`. */
+export const registerQdiv0AutoRouter = registerProfileAutoRouter;

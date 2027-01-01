@@ -94,10 +94,10 @@ const LEGACY_TYPES = [
 
 /** The declaration files that must carry the `@deprecated` marker. */
 const DEPRECATION_SITES: readonly (readonly [file: string, name: string])[] = [
-  ["src/core/qdiv0-config.ts", "Qdiv0Config"],
-  ["src/core/qdiv0-config.ts", "loadQdiv0Config"],
-  ["src/core/qdiv0-config.ts", "parseQdiv0Config"],
-  ["src/core/qdiv0-config.ts", "QDIV0_CONFIG_FILE"],
+  ["src/core/profile-config.ts", "Qdiv0Config"],
+  ["src/core/profile-config.ts", "loadQdiv0Config"],
+  ["src/core/profile-config.ts", "parseQdiv0Config"],
+  ["src/core/profile-config.ts", "QDIV0_CONFIG_FILE"],
   ["src/core/platform-features.ts", "Qdiv0ParanoidMode"],
   ["src/core/platform-features.ts", "withQdiv0PlatformFeatures"],
   ["src/core/auto-router.ts", "registerQdiv0AutoRouter"],

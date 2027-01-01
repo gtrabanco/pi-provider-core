@@ -140,10 +140,13 @@ export function createNodeGpuExec(bin: string = gpuCliBin()): GpuExec {
     });
 }
 
-export function parseNanCliVersion(output: string): string | undefined {
+export function parseCliVersion(output: string): string | undefined {
   const match = /(\d+)\.(\d+)\.(\d+)/.exec(output);
   return match ? `${match[1]}.${match[2]}.${match[3]}` : undefined;
 }
+
+/** @deprecated Use `parseCliVersion`. */
+export const parseNanCliVersion = parseCliVersion;
 
 export function compareSemver(a: string, b: string): number {
   const pa = a.split(".").map((part) => Number.parseInt(part, 10));
@@ -363,7 +366,7 @@ export class ProviderGpuCli {
             { exitCode: result.exitCode },
           );
         }
-        const parsed = parseNanCliVersion(result.stdout || result.stderr);
+        const parsed = parseCliVersion(result.stdout || result.stderr);
         if (!parsed) {
           throw new GpuCliError(
             "invalid_cli_version",

@@ -40,7 +40,10 @@
 
 import type { ProviderStreams } from "@earendil-works/pi-ai";
 import { envFamilyName } from "./base-url.ts";
-import { loadQdiv0Config, type PlatformFileConfig } from "./qdiv0-config.ts";
+import {
+  loadProfileConfig,
+  type PlatformFileConfig,
+} from "./profile-config.ts";
 import { isObject } from "./value-utils.ts";
 import {
   stagedAttachmentCount,
@@ -48,7 +51,10 @@ import {
 } from "./attachment-stage.ts";
 
 /** Paranoid-mode values the platform console sends (measured 2026-12-09). */
-export type Qdiv0ParanoidMode = "mask" | "redacted";
+export type GatewayParanoidMode = "mask" | "redacted";
+
+/** @deprecated Use `GatewayParanoidMode`. */
+export type Qdiv0ParanoidMode = GatewayParanoidMode;
 
 /** The gateway tool entry shapes (measured from the console's own requests). */
 export interface PlatformTool {
@@ -88,7 +94,7 @@ function isFalsy(value: string | undefined): boolean {
  */
 function platformFileConfig(): PlatformFileConfig {
   try {
-    return loadQdiv0Config(process.cwd(), undefined).config?.platform ?? {};
+    return loadProfileConfig(process.cwd(), undefined).config?.platform ?? {};
   } catch {
     // A config error must never break the request path; env still applies.
     return {};
@@ -277,7 +283,7 @@ export function appendStagedAttachments(payload: unknown): {
  * sanitizer's `onPayload` runs first (strict schema), then this appends the
  * gateway-extension tool types, then any caller-supplied hook.
  */
-export function withQdiv0PlatformFeatures(
+export function withProfilePlatformFeatures(
   api: ProviderStreams,
 ): ProviderStreams {
   const withFeatures = <TOptions extends object | undefined>(
@@ -327,3 +333,6 @@ export function withQdiv0PlatformFeatures(
       api.streamSimple(model, context, withFeatures(options)),
   };
 }
+
+/** @deprecated Use `withProfilePlatformFeatures`. */
+export const withQdiv0PlatformFeatures = withProfilePlatformFeatures;

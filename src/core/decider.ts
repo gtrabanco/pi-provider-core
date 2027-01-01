@@ -20,7 +20,7 @@
  *
  * Resolution is cached per profile id (WeakMap on the registry object, so a
  * test or host that swaps registries never sees a stale answer). The default
- * classify deadline is the 20 s measured in `qdiv0-config.ts`; every call site
+ * classify deadline is the 20 s measured in `profile-config.ts`; every call site
  * may pass a tighter budget for latency-critical hooks.
  */
 
@@ -49,7 +49,7 @@ export const DECIDER_MODEL_CANDIDATES = [
   DECIDER_FALLBACK_MODEL_ID,
 ] as const;
 
-/** The calibrated System One classify deadline (20 s, `qdiv0-config.ts`). */
+/** The calibrated System One classify deadline (20 s, `profile-config.ts`). */
 export const DEFAULT_DECIDER_TIMEOUT_MS = 20_000;
 
 /** Tool-policy prefilter tighter budget: the hook runs before every other tool_call guard. */

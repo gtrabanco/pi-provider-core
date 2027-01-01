@@ -79,7 +79,7 @@ export interface CoreProfileDefaults {
  * match:
  *
  *   - `genericBadRequest` — the gateway's generic HTTP 400 body. Unmeasured,
- *     `isGenericNanBadRequest` answers false and the 400 overflow branch never
+ *     `isGenericBadRequest` answers false and the 400 overflow branch never
  *     rewrites (never `.includes("")`, which would match every error).
  *   - `coldCacheCeilingTokens` — the cold-cache ceiling in tokens. Unmeasured
  *     (absent, or a `0` profile value) `coldCacheCeilingTokens()` answers

@@ -33,8 +33,8 @@ import {
   ROUTER_MODEL_ID,
   registerQdiv0AutoRouter,
 } from "../src/core/auto-router.ts";
-import { configFileName } from "../src/core/qdiv0-config.ts";
-import type { ResolvedRouterConfig } from "../src/core/qdiv0-config.ts";
+import { configFileName } from "../src/core/profile-config.ts";
+import type { ResolvedRouterConfig } from "../src/core/profile-config.ts";
 
 const ACME: CoreProfile = {
   id: "acme",

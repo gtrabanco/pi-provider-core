@@ -88,17 +88,30 @@ function failOnOffenders(id: string, offenders: string[]): void {
 // core-vendor-marks: the AC3 sweep over src/core
 // ---------------------------------------------------------------------------
 
-/** Files whose vendor mark is a documented seam (contents allowed to name it). */
-const SEAM_FILES = new Set(["profile.ts", "index.ts"]);
+/**
+ * Files whose vendor mark is a documented seam (contents allowed to name it).
+ * `provider-state.ts` carries the vendor's persisted settings key
+ * (`<prefix>GpuShellBlocked`, issue #41 deviation 5): a data key, not a public
+ * API mark, deliberately kept until the vendor migrates.
+ */
+const SEAM_FILES = new Set(["profile.ts", "index.ts", "provider-state.ts"]);
 
 /** The AC sweep pattern: `qdiv0`, `QDivZero`, `nan` or `NaN`, case-sensitive. */
 const VENDOR_MARK = /qdiv0|QDivZero|nan|NaN/;
 
 /**
  * Exported symbol names that carry the config-schema module's mark: the
- * stability contract keeps these names, so they are part of the seam.
+ * stability contract keeps these names as deprecated aliases, so they are part
+ * of the seam, together with the provider-agnostic canonical names they alias.
  */
 const SEAM_IDENTIFIERS = [
+  "loadProfileConfig",
+  "parseProfileConfig",
+  "ProfileConfig",
+  "GatewayParanoidMode",
+  "withProfilePlatformFeatures",
+  "registerProfileAutoRouter",
+  "PROFILE_CONFIG_FILE",
   "loadQdiv0Config",
   "parseQdiv0Config",
   "Qdiv0Config",
@@ -117,7 +130,7 @@ function withoutLanguageSpellings(line: string): string {
 function withoutSeams(line: string): string {
   let out = withoutLanguageSpellings(line);
   for (const name of SEAM_IDENTIFIERS) out = out.replaceAll(name, "");
-  out = out.replaceAll("./qdiv0-config.ts", "");
+  out = out.replaceAll("./profile-config.ts", "");
   out = out.replace(/https:\/\/qdiv0\.com\/\S+/g, "");
   out = out.replace(/https:\/\/nan\.builders\/\S+/g, "");
   out = out.replaceAll("nan-provider.json", "");
