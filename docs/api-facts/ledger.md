@@ -196,3 +196,32 @@ pi-ai-loader.ts` resolves the streaming factories from the host's instance —
   stream closed on an undefined chunk instead of calling `enqueue(undefined)`.
   Enforced by `test/stream-idle-guard.test.ts` and
   `test/publication.test.ts` (consumer-strict `tsc` over the emitted `.d.ts`).
+
+# Host package imports under Pi's extension loader (issue #51)
+
+- **Rule:** Pi's jiti extension loader maps host packages only for modules it
+  transpiles. An ESM chunk with no static host import loads natively, so a
+  dynamic `import()` inside it resolves from the plugin's node_modules, where Pi
+  installs no peers (jiti detail Pi does not document:
+  https://github.com/earendil-works/pi/issues/10228). A missing static host
+  import makes Node fail while loading the chunk, so jiti catches the error and
+  loads the chunk with Pi's mapping; a static `typebox` import is not enough
+  because an installed `typebox` nearby lets Node succeed and jiti never takes
+  over.
+- **Workaround:** `src/core/host-loader-registration.ts` statically imports
+  `@earendil-works/pi-coding-agent` and `@earendil-works/pi-ai` and is imported
+  only by `src/pi/index.ts`; `host-lazy.ts` uses those namespaces for stored
+  credentials, versions, provider creation and mid-conversation repair, while
+  `getAgentDir()` uses the registered host's `getAgentDir()` or, without a
+  registered host, Pi's env rule. Root, `./core` and `./pi-roam` stay free of
+  static host imports; `./pi` needs Pi.
+- **Evidence:** clean installs of `pi-qdiv0-unlimited@1.12.1` on Pi 1.12.0
+  list models and complete a loopback chat turn on Node 26 (macOS), Node
+  22/24/26 and the official Bun binary (Linux), with and without `typebox`; `main`
+  fails, as does the previous typebox-trigger fix when `typebox` is installed
+  nearby.
+- **Enforced by:** `test/issue-51-host-module-mapping.test.ts` (packed core
+  under Pi's alias and virtual-module loaders, with and without typebox) and
+  the static-import reachability checks in `test/manifest-contract.test.ts`.
+- **Drop condition:** Pi maps dynamic host imports in natively loaded chunks,
+  or exports a resolution API usable from extension dependencies.

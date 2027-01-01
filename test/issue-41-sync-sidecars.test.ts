@@ -34,6 +34,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   activateProfile,
   deactivateProfile,
@@ -230,6 +231,52 @@ describe("AC4 — a sync agent-dir resolver in host-lazy", () => {
     } finally {
       clearAgentDirCache();
     }
+  });
+
+  test("getAgentDir uses the registered host, else the derived directory", async () => {
+    const fresh = await import(
+      `${pathToFileURL(join(import.meta.dir, "..", "src", "core", "host-lazy.ts")).href}?registered-host`
+    );
+    const derived = join(scratch, "derived-dir");
+    process.env.PI_CODING_AGENT_DIR = derived;
+    fresh.clearAgentDirCache();
+    expect(await fresh.getAgentDir()).toBe(derived);
+    const hostDir = join(scratch, "host-dir");
+    fresh.registerHostPackages({
+      codingAgent: { getAgentDir: () => hostDir } as never,
+      piAi: {} as never,
+    });
+    expect(await fresh.getAgentDir()).toBe(hostDir);
+  });
+
+  test("resolveAgentDirSync matches Pi's getAgentDir for unset, normal and ~ paths", () => {
+    const hostLazyUrl = pathToFileURL(
+      join(import.meta.dir, "..", "src", "core", "host-lazy.ts"),
+    ).href;
+    const piEntryUrl = import.meta.resolve("@earendil-works/pi-coding-agent");
+    const probe = `
+const { clearAgentDirCache, resolveAgentDirSync } = await import(${JSON.stringify(hostLazyUrl)});
+const { getAgentDir } = await import(${JSON.stringify(piEntryUrl)});
+const cases = [undefined, ${JSON.stringify(join(scratch, "normal-agent"))}, "~/tilde-agent"];
+for (const value of cases) {
+  if (value === undefined) delete process.env.PI_CODING_AGENT_DIR;
+  else process.env.PI_CODING_AGENT_DIR = value;
+  clearAgentDirCache();
+  const core = resolveAgentDirSync();
+  const pi = getAgentDir();
+  if (core !== pi) throw new Error("mismatch for " + String(value) + ": " + core + " != " + pi);
+}
+process.stdout.write("parity-ok");
+`;
+    const env = { ...process.env };
+    delete env.PI_CODING_AGENT_DIR;
+    const proc = Bun.spawnSync([process.execPath, "-e", probe], {
+      cwd: tmpdir(),
+      env,
+    });
+    expect(proc.stderr.toString()).toBe("");
+    expect(proc.exitCode).toBe(0);
+    expect(proc.stdout.toString()).toContain("parity-ok");
   });
 });
 

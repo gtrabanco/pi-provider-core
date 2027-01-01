@@ -5,6 +5,9 @@
  * via `pi-provider-core/pi`.
  */
 
+// Static on purpose: registers Pi's host packages (see core/host-loader-registration.ts).
+import "../core/host-loader-registration.ts";
+
 export {
   registerDebugCommand,
   type DebugCommandDeps,

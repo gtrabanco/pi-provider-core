@@ -60,9 +60,9 @@ import type {
   TranscriptContext,
 } from "@earendil-works/pi-ai";
 // The pi-ai value surface is resolved lazily (issue #14): these imports are
-// type-only on top, and the two runtime helpers come from a function-scoped
-// dynamic import so module evaluation never resolves the host package.
-import { getAgentDir } from "./host-lazy.ts";
+// type-only on top, and the two runtime helpers come from `loadHostPiAi()` so
+// module evaluation never resolves the host package.
+import { getAgentDir, loadHostPiAi } from "./host-lazy.ts";
 import { envFamilyName } from "./base-url.ts";
 import { activeProfile, resolveEnv, sidecarFile } from "./profile.ts";
 import {
@@ -219,11 +219,6 @@ export function createMidConvoCollapseFileSink(
   });
 }
 
-/** Resolve the pi-ai value surface lazily (issue #14). */
-function loadPiAi(): Promise<typeof import("@earendil-works/pi-ai")> {
-  return import("@earendil-works/pi-ai");
-}
-
 /**
  * A stream handle whose implementation lands when the lazy pi-ai factory
  * resolves. Consumers iterate it immediately, so the proxy queues the read
@@ -286,7 +281,7 @@ function lazyStream(): AssistantMessageEventStream {
       }
     },
   } as unknown as AssistantMessageEventStream;
-  loadPiAi()
+  loadHostPiAi()
     .then(({ createAssistantMessageEventStream }) => {
       real = createAssistantMessageEventStream();
       for (const event of pending.splice(0)) real.push(event);
@@ -416,7 +411,7 @@ export function withMidConvoSystemGuard(
 
     const first = inner(model as never, context, streamOptions as never);
     // The repair path is the only branch that needs pi-ai's stream factory, so
-    // the host package resolves inside this call — never at module evaluation
+    // the host package is read inside this call through the registered loader
     // (issue #14). The output is buffered until the real stream exists.
     const output: AssistantMessageEventStream = lazyStream();
     void (async () => {
@@ -443,7 +438,7 @@ export function withMidConvoSystemGuard(
               return;
             }
             try {
-              const { collapseSystemMessages } = await loadPiAi();
+              const { collapseSystemMessages } = await loadHostPiAi();
               const retried = inner(
                 model as never,
                 collapseSystemMessages(context),
