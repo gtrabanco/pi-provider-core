@@ -72,7 +72,7 @@ import {
 } from "./decider.ts";
 import {
   memoizedRequestTokens,
-  isGenericNanBadRequest,
+  isGenericBadRequest,
 } from "./context-overflow-classifier.ts";
 import { createBoundedJsonlSink } from "./jsonl-sink.ts";
 
@@ -354,7 +354,7 @@ export function midConvoRepairApplies(
   model: GuardModel | undefined,
   context: { messages?: readonly { role: string }[] } | undefined,
 ): boolean {
-  if (!isGenericNanBadRequest(message)) return false;
+  if (!isGenericBadRequest(message)) return false;
   if (
     typeof message?.errorMessage === "string" &&
     /rate.?limit/i.test(message.errorMessage)

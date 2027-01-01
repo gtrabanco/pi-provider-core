@@ -15,6 +15,7 @@ export {
   DEDICATED_MODEL_PREFIX,
   DEFAULT_MODELS_TIMEOUT_MS,
   fetchNanCompatibleModels,
+  fetchOpenAICompatibleModels,
   generatedCatalogMap,
   generatedCatalogMeta,
   generatedModels,
@@ -24,6 +25,7 @@ export {
   measuredPinFor,
   mergeLiveWithGenerated,
   NAN_COMPAT_API,
+  OPENAI_COMPAT_API,
   NON_CHAT_MODEL_IDS,
   NON_CHAT_MODES,
   overlayGeneratedCapabilities,
@@ -41,6 +43,7 @@ export type {
   MergedCatalog,
   Model,
   NanChatApi,
+  OpenAIChatApi,
   OverlayEntry,
   ResolvedCatalog,
 } from "./fetch-models.ts";

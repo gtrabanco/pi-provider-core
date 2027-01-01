@@ -49,10 +49,10 @@ import {
   PARANOID_MODE_VALUES,
   configFileName,
   configSearchPaths,
-  parseQdiv0Config,
+  parseProfileConfig,
   type AdmissionFileConfig,
   type PlatformFileConfig,
-} from "./qdiv0-config.ts";
+} from "./profile-config.ts";
 import { DEFAULT_ADMISSION_MODE, type AdmissionMode } from "./admission.ts";
 import {
   menuCompletions,
@@ -299,7 +299,9 @@ function settingsStore(): MenuStore {
         };
       }
       const loaded =
-        resolved.raw !== undefined ? parseQdiv0Config(resolved.raw) : undefined;
+        resolved.raw !== undefined
+          ? parseProfileConfig(resolved.raw)
+          : undefined;
       const state = settingsMenu().empty();
       if (loaded?.platform !== undefined)
         Object.assign(state.platform, loaded.platform);
@@ -372,7 +374,7 @@ export function writeSetting(
   let parsed: Record<string, unknown> = {};
   const loaded = resolved.exists
     ? resolved.raw !== undefined
-      ? parseQdiv0Config(resolved.raw)
+      ? parseProfileConfig(resolved.raw)
       : undefined
     : undefined;
 
@@ -429,7 +431,7 @@ export function writeSetting(
 /** The `show` render: effective file values plus the env-override notes. */
 export function buildSettingsMessage(resolved: ResolvedSettingsFile): string {
   const loaded =
-    resolved.raw !== undefined ? parseQdiv0Config(resolved.raw) : undefined;
+    resolved.raw !== undefined ? parseProfileConfig(resolved.raw) : undefined;
   const state = settingsMenu().empty();
   if (loaded?.platform !== undefined)
     Object.assign(state.platform, loaded.platform);

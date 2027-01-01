@@ -41,6 +41,7 @@ export {
   DEDICATED_MODEL_PREFIX,
   DEFAULT_MODELS_TIMEOUT_MS,
   fetchNanCompatibleModels,
+  fetchOpenAICompatibleModels,
   generatedCatalogMap,
   generatedCatalogMeta,
   generatedModels,
@@ -50,6 +51,7 @@ export {
   measuredPinFor,
   mergeLiveWithGenerated,
   NAN_COMPAT_API,
+  OPENAI_COMPAT_API,
   NON_CHAT_MODEL_IDS,
   NON_CHAT_MODES,
   overlayGeneratedCapabilities,
@@ -67,6 +69,7 @@ export type {
   MergedCatalog,
   Model,
   NanChatApi,
+  OpenAIChatApi,
   OverlayEntry,
   ResolvedCatalog,
 } from "./catalog-export.ts";
@@ -123,6 +126,12 @@ export * from "./idle-watchdog.ts";
 // Platform features (gateway-side tools; declared via capabilities)
 export * from "./platform-features.ts";
 
+// Decision router virtual model (auto-router)
+export {
+  registerProfileAutoRouter,
+  registerQdiv0AutoRouter,
+} from "./auto-router.ts";
+
 // Config file (shared schema)
-export * from "./qdiv0-config.ts";
+export * from "./profile-config.ts";
 export * from "./pi-web-host.ts";

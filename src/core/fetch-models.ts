@@ -68,7 +68,10 @@ export type { Model };
  */
 
 /** pi-ai streaming API used for every OpenAI-compatible provider. */
-export const NAN_COMPAT_API = "openai-completions" as const;
+export const OPENAI_COMPAT_API = "openai-completions" as const;
+
+/** @deprecated Use `OPENAI_COMPAT_API`. */
+export const NAN_COMPAT_API = OPENAI_COMPAT_API;
 
 /**
  * Conservative limits for live IDs with no generated capability match.
@@ -177,7 +180,10 @@ export function isCatalogCurrent(model: object): boolean {
  * pi-ai streaming APIs this package serves: the classic completions route and
  * (issue #110) the Responses transport for the closed GPT trio and glm5.4.
  */
-export type NanChatApi = "openai-completions" | "openai-responses";
+export type OpenAIChatApi = "openai-completions" | "openai-responses";
+
+/** @deprecated Use `OpenAIChatApi`. */
+export type NanChatApi = OpenAIChatApi;
 
 export function toModel(
   entry: GeneratedModelEntry,
@@ -190,7 +196,7 @@ export function toModel(
   // parameterises compat by api, so an honest union here would widen every
   // consumer's compat to a union type. The cast is the seam; the api map in
   // the provider factory is the consumer that needs the runtime value.
-  const api = (entry.api ?? NAN_COMPAT_API) as "openai-completions";
+  const api = (entry.api ?? OPENAI_COMPAT_API) as "openai-completions";
   const model = {
     id: entry.id,
     name: entry.name,
@@ -861,7 +867,11 @@ export function applyLiveCapabilities<T extends { id: string; api?: string }>(
   model: T,
 ): T {
   const isResponses = model.api === "openai-responses";
-  if (model.api !== undefined && model.api !== NAN_COMPAT_API && !isResponses)
+  if (
+    model.api !== undefined &&
+    model.api !== OPENAI_COMPAT_API &&
+    !isResponses
+  )
     return model;
   const baseId = isResponses ? responsesTwinBaseId(model.id) : undefined;
   const live =
@@ -966,7 +976,7 @@ export function mergeLiveWithGenerated(
       const placeholder: Model<"openai-completions"> = {
         id,
         name: caps?.displayName ?? id,
-        api: NAN_COMPAT_API,
+        api: OPENAI_COMPAT_API,
         provider: source.providerId,
         baseUrl: source.baseUrl,
         reasoning,
@@ -1000,7 +1010,7 @@ export function mergeLiveWithGenerated(
   const twinSuffix = "-responses";
   for (const entry of generated) {
     if (entry.type === "classifier") continue;
-    if ((entry.api ?? NAN_COMPAT_API) !== "openai-responses") continue;
+    if ((entry.api ?? OPENAI_COMPAT_API) !== "openai-responses") continue;
     if (!entry.id.endsWith(twinSuffix)) continue;
     if (liveIdSet.has(entry.id)) continue; // the gateway itself lists it (never seen)
     const baseId = entry.id.slice(0, -twinSuffix.length);
@@ -1047,7 +1057,7 @@ export function mergeLiveWithGenerated(
           typeof row.base_model === "string" && row.base_model.trim() !== ""
             ? row.base_model
             : row.id,
-        api: NAN_COMPAT_API,
+        api: OPENAI_COMPAT_API,
         provider: source.providerId,
         baseUrl: source.baseUrl,
         reasoning: false,
@@ -1245,12 +1255,15 @@ export async function resolveCatalog(
  * the live endpoint is unreachable, slow, non-OK, malformed, or empty —
  * startup is never blocked by the catalog fetch.
  */
-export async function fetchNanCompatibleModels(
+export async function fetchOpenAICompatibleModels(
   source: CatalogSource,
   options: FetchModelsOptions = {},
 ): Promise<readonly Model<"openai-completions">[]> {
   return (await resolveCatalog(source, options)).models;
 }
+
+/** @deprecated Use `fetchOpenAICompatibleModels`. */
+export const fetchNanCompatibleModels = fetchOpenAICompatibleModels;
 
 /** Metadata of the generated fallback catalog, for diagnostics and docs. */
 export function generatedCatalogMeta() {
@@ -1329,7 +1342,7 @@ export function overlayGeneratedCapabilities(
   if (
     entry &&
     entry.type !== "classifier" &&
-    (model.api === NAN_COMPAT_API || model.api === "openai-responses")
+    (model.api === OPENAI_COMPAT_API || model.api === "openai-responses")
   ) {
     return withLiveCaps(
       toModel(entry, { providerId: model.provider, baseUrl: model.baseUrl }),
@@ -1443,7 +1456,7 @@ export function applyOverlay<T extends _ModelLike>(
   // live gateway, the snapshot only describes the day it was generated.
   if (
     entry.chat &&
-    (model.api === NAN_COMPAT_API || model.api === "openai-responses")
+    (model.api === OPENAI_COMPAT_API || model.api === "openai-responses")
   ) {
     // Issue #65: a served entry this module already built (and whose live-caps
     // generation is still current) is exactly what the rebuild would produce,

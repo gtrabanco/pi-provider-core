@@ -48,7 +48,7 @@ import {
   configFileName,
   type ResolvedRouterConfig,
   type RouterPolicy,
-} from "./qdiv0-config.ts";
+} from "./profile-config.ts";
 import {
   COMPLEXITY_QUESTION,
   DECIDER_API,

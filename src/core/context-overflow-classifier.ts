@@ -223,7 +223,7 @@ export function memoizedRequestTokens(
  * True when a terminal error message carries the gateway's generic-400 marker (with or
  * without the `400: {...}` wrapper pi-ai adds).
  */
-export function isGenericNanBadRequest(
+export function isGenericBadRequest(
   message: Pick<AssistantMessage, "errorMessage"> | undefined,
 ): boolean {
   const marker = genericBadRequest();
@@ -233,6 +233,9 @@ export function isGenericNanBadRequest(
     message.errorMessage.includes(marker)
   );
 }
+
+/** @deprecated Use `isGenericBadRequest`. */
+export const isGenericNanBadRequest = isGenericBadRequest;
 
 /**
  * True when a terminal error message carries a Cloudflare 524
@@ -316,7 +319,7 @@ export function classifyContextOverflowError<T extends AssistantMessage>(
   const badRequestBody = genericBadRequest();
   if (
     badRequestBody !== undefined &&
-    isGenericNanBadRequest(message) &&
+    isGenericBadRequest(message) &&
     hasValidWindow
   ) {
     const inputTokens = estimated();

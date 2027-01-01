@@ -2,7 +2,7 @@
  * Platform features + profile config micro-tests (unit 13, P12 / AC9 coverage).
  *
  * Chain paths covered (src/core/platform-features.ts and
- * src/core/qdiv0-config.ts — the request-path injection the gateway expects
+ * src/core/profile-config.ts — the request-path injection the gateway expects
  * and the file that persists its toggles):
  *   - `resolvePlatformToolConfig`: the env gates (`WEB_SEARCH`, `VECTOR_DB`,
  *     `VECTOR_TOP_K`, `VECTOR_ALLOW_WRITE`, `VECTOR_DESCRIPTION`) over the
@@ -54,7 +54,7 @@ import {
   parseQdiv0Config,
   resolveRecommendedDefaultModel,
   resolveRouterConfig,
-} from "../src/core/qdiv0-config.ts";
+} from "../src/core/profile-config.ts";
 import {
   stageAttachment,
   stagedAttachmentCount,

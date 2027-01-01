@@ -215,7 +215,7 @@ function greatestCommonDivisor(a: number, b: number): number {
 }
 
 /** Validate an image size string, throwing with the rule that was broken. */
-export function validateNanImageSize(value: string): string {
+export function validateProviderImageSize(value: string): string {
   // The signature is `string`, but this validator is a published surface: a
   // caller bypassing the resolver's type gates gets the rule it broke, not a
   // TypeError from `.trim()`.
@@ -278,14 +278,14 @@ export function imageSizeForAspectRatio(value: string): string {
  * Pick the outgoing `size` field: `options.size` > `options.aspectRatio` >
  * `metadata.size` (the extension-side escape hatch that predates pi 1.7).
  */
-export function resolveNanImageSize(requestOptions?: {
+export function resolveProviderImageSize(requestOptions?: {
   size?: unknown;
   aspectRatio?: unknown;
   metadata?: unknown;
 }): string | undefined {
   const canonicalSize = requestOptions?.size;
   if (typeof canonicalSize === "string" && canonicalSize.trim().length > 0) {
-    return validateNanImageSize(canonicalSize);
+    return validateProviderImageSize(canonicalSize);
   }
   const aspectRatio = requestOptions?.aspectRatio;
   if (typeof aspectRatio === "string" && aspectRatio.trim().length > 0) {
@@ -295,7 +295,7 @@ export function resolveNanImageSize(requestOptions?: {
   if (metadata && typeof metadata === "object") {
     const metadataSize = (metadata as { size?: unknown }).size;
     if (typeof metadataSize === "string" && metadataSize.trim().length > 0) {
-      return validateNanImageSize(metadataSize);
+      return validateProviderImageSize(metadataSize);
     }
   }
   return undefined;
@@ -304,7 +304,7 @@ export function resolveNanImageSize(requestOptions?: {
 // ── API implementation ─────────────────────────────────────────────────────
 
 /** Injectable options for createProviderImagesApi (fetchImpl is for tests). */
-export interface CreateNanImagesApiOptions {
+export interface CreateProviderImagesApiOptions {
   /** Injectable fetch for tests; defaults to globalThis.fetch. */
   fetchImpl?: typeof fetch;
   /** Default per-request timeout in ms when the caller does not supply one. */
@@ -339,7 +339,7 @@ function assertDecodableBase64(data: string): void {
  * "error" (or "aborted" when the caller's signal aborted).
  */
 export function createProviderImagesApi(
-  options?: CreateNanImagesApiOptions,
+  options?: CreateProviderImagesApiOptions,
 ): ProviderImages {
   const fetchImpl = options?.fetchImpl ?? globalThis.fetch;
 
@@ -412,7 +412,7 @@ export function createProviderImagesApi(
           unknown
         >;
         const optionalFields: Record<string, string | number> = {};
-        const size = resolveNanImageSize(requestOptions);
+        const size = resolveProviderImageSize(requestOptions);
         if (size !== undefined) optionalFields.size = size;
         if (typeof metadata.n === "number") optionalFields.n = metadata.n;
         if (typeof metadata.seed === "number")
@@ -584,3 +584,12 @@ function sniffImageMimeType(base64: string): string {
     return "image/png";
   }
 }
+
+/** @deprecated Use `validateProviderImageSize`. */
+export const validateNanImageSize = validateProviderImageSize;
+
+/** @deprecated Use `resolveProviderImageSize`. */
+export const resolveNanImageSize = resolveProviderImageSize;
+
+/** @deprecated Use `CreateProviderImagesApiOptions`. */
+export type CreateNanImagesApiOptions = CreateProviderImagesApiOptions;

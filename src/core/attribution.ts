@@ -27,7 +27,7 @@
  * environment opts out. The gate is evaluated on every read, so toggling it
  * mid-session takes effect on the next request without a restart.
  * Uncancellable-by-settings callers (direct library use of
- * `createNanCompatibleProvider` without the extension entrypoint) get the
+ * `createOpenAICompatibleProvider` without the extension entrypoint) get the
  * enabled default; if the gate itself throws, attribution falls back to
  * enabled.
  */
@@ -48,7 +48,7 @@ export const PROVIDER_ATTRIBUTION_OPTOUT_SUFFIX = "NO_ATTRIBUTION";
 /**
  * Package identity used as the header value prefix: the active profile's
  * package name with any leading npm scope glyph (`@`) removed — the published
- * header format is `gtrabanco/pi-nan-provider@<version>`.
+ * header format is `<scope>/<package>@<version>`, e.g. `acme/pi-acme-provider@<version>`.
  */
 const PACKAGE_IDENTITY = () => activeProfile().packageName.replace(/^@/, "");
 

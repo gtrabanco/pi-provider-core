@@ -72,9 +72,9 @@ describe("fetch-models barrel surface (#43)", () => {
     expect(missingRoot).toEqual([]);
   });
 
-  test("all 31 fetch-models runtime exports are present on the core barrel", () => {
+  test("all 33 fetch-models runtime exports are present on the core barrel", () => {
     const names = Object.keys(fetchModels);
-    expect(names).toHaveLength(31);
+    expect(names).toHaveLength(33);
     const missing = names.filter(
       (name) => typeof (core as Namespace)[name] === "undefined",
     );

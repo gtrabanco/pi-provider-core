@@ -72,8 +72,10 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 export function configFileName(): string {
   return `pi-${activeProfile().id.toLowerCase()}-config.json`;
 }
-/** Historical alias kept. */
-export const QDIV0_CONFIG_FILE = configFileName;
+/** The config file this package reads (`configFileName()` value). */
+export const PROFILE_CONFIG_FILE = configFileName;
+/** @deprecated Use `PROFILE_CONFIG_FILE` (the same `configFileName()` value). */
+export const QDIV0_CONFIG_FILE = PROFILE_CONFIG_FILE;
 
 /** Router classification policy. */
 export type RouterPolicy = "default" | "always" | "never";
@@ -140,7 +142,7 @@ export interface PlatformFileConfig {
   paranoid?: ParanoidMode;
 }
 
-export interface Qdiv0Config {
+export interface ProfileConfig {
   /**
    * Recommended default chat model for pi's account-default resolution:
    * `"auto"` (default: the `<id>/auto` router when registered), `"off"`
@@ -153,6 +155,9 @@ export interface Qdiv0Config {
   /** In-process admission layer configuration (issue #6). */
   admission?: AdmissionFileConfig;
 }
+
+/** @deprecated Use `ProfileConfig` (the same shape). */
+export type Qdiv0Config = ProfileConfig;
 
 export interface ResolvedRouterConfig {
   policy: RouterPolicy;
@@ -283,11 +288,11 @@ export function parseAdmissionConfig(
 }
 
 /**
- * Parse one file's contents into a `Qdiv0Config`, ignoring unknown fields and
- * wrong-typed values (each falls back to its default). Returns undefined when
- * the JSON is unparsable.
+ * Parse one file's contents into a `ProfileConfig`, ignoring unknown fields
+ * and wrong-typed values (each falls back to its default). Returns undefined
+ * when the JSON is unparsable.
  */
-export function parseQdiv0Config(text: string): Qdiv0Config | undefined {
+export function parseProfileConfig(text: string): ProfileConfig | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -295,7 +300,7 @@ export function parseQdiv0Config(text: string): Qdiv0Config | undefined {
     return undefined;
   }
   if (!isRecord(parsed)) return undefined;
-  const config: Qdiv0Config = {};
+  const config: ProfileConfig = {};
   if (
     typeof parsed.defaultModel === "string" &&
     parsed.defaultModel.trim().length > 0
@@ -365,6 +370,9 @@ export function parseQdiv0Config(text: string): Qdiv0Config | undefined {
   return config;
 }
 
+/** @deprecated Use `parseProfileConfig`. */
+export const parseQdiv0Config = parseProfileConfig;
+
 /** Keyword values of the `defaultModel` config field. */
 export const DEFAULT_MODEL_AUTO = "auto";
 export const DEFAULT_MODEL_OFF = "off";
@@ -377,7 +385,7 @@ export const DEFAULT_MODEL_OFF = "off";
  * false where pi rejects virtual models (a PI WEB host).
  */
 export function resolveRecommendedDefaultModel(
-  config: Qdiv0Config | undefined,
+  config: ProfileConfig | undefined,
   options: { routerAvailable: boolean },
 ): string | undefined {
   const raw = config?.defaultModel;
@@ -389,7 +397,7 @@ export function resolveRecommendedDefaultModel(
 
 /** Merge a parsed config over the defaults; only present, valid fields apply. */
 export function resolveRouterConfig(
-  config: Qdiv0Config | undefined,
+  config: ProfileConfig | undefined,
 ): ResolvedRouterConfig {
   const router = config?.router;
   if (!router) return { ...DEFAULT_ROUTER_CONFIG };
@@ -434,15 +442,15 @@ export function configSearchPaths(
  * undefined (defaults). Unparsable JSON → undefined plus a warning (the
  * router never blocks startup over its own config).
  */
-export function loadQdiv0Config(
+export function loadProfileConfig(
   workspaceRoot: string,
   agentDir?: string,
-): { config: Qdiv0Config | undefined; path?: string; warning?: string } {
+): { config: ProfileConfig | undefined; path?: string; warning?: string } {
   for (const candidate of configSearchPaths(workspaceRoot, agentDir)) {
     if (!existsSync(candidate)) continue;
     try {
       return {
-        config: parseQdiv0Config(readFileSync(candidate, "utf8")),
+        config: parseProfileConfig(readFileSync(candidate, "utf8")),
         path: candidate,
       };
     } catch (error) {
@@ -455,3 +463,6 @@ export function loadQdiv0Config(
   }
   return { config: undefined };
 }
+
+/** @deprecated Use `loadProfileConfig`. */
+export const loadQdiv0Config = loadProfileConfig;
