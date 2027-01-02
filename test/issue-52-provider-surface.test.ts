@@ -1,18 +1,11 @@
 /**
- * Issue #52 contract: the core's provider-marked public surface gains
- * provider-agnostic canonical names, and every old name survives as a
- * `@deprecated` alias with the SAME reference (runtime) or the same shape
- * (types) on BOTH published barrels `./` and `./core`.
+ * Issue #52 contract (updated by issue #59): the canonical provider-agnostic
+ * names of the shared core surface stay exported from BOTH published barrels
+ * `./` and `./core`, and the module route stays `src/core/profile-config.ts`.
  *
- * RED-first at the cut: before the rename P2 lands, none of the canonical
- * names exist, so AC1 and the identity half of AC2 fail. A green run after P2
- * proves the rename is additive — no legacy name was dropped and no alias
- * drifted to a copy of its canonical twin.
- *
- * The alias policy is the issue's own patch route: the 15 old names stay
- * exported (deprecated, replacement named), never removed. The deprecation
- * marker is checked textually at the declaration site because JSDoc is erased
- * at runtime.
+ * Issue #59 purged the 18 deprecated aliases that #52 had kept; their removal
+ * is pinned by `test/alias-removed.test.ts`. This suite keeps the canonical
+ * half alive: the names consumers migrated to must not drift or disappear.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -29,11 +22,7 @@ const BARRELS: readonly (readonly [string, Record<string, unknown>])[] = [
   ["./core", core as Record<string, unknown>],
 ];
 
-/**
- * AC1 — the 12 canonical runtime names (the issue's change table, resolved by
- * the runtime half). The 5 type-level canonical names are pinned by the type
- * imports below, never by `key in module` — they are erased at runtime.
- */
+/** AC1 — the 12 canonical runtime names (the 5 types are pinned below). */
 const CANONICAL_RUNTIME = [
   "loadProfileConfig",
   "parseProfileConfig",
@@ -49,76 +38,24 @@ const CANONICAL_RUNTIME = [
   "isGenericBadRequest",
 ] as const;
 
-const CANONICAL_TYPES = [
-  "ProfileConfig",
-  "GatewayParanoidMode",
-  "OpenAIChatApi",
-  "OpenAICompatibleProviderOptions",
-  "CreateProviderImagesApiOptions",
+/** The legacy names #52 kept and #59 purged; none may reappear on a barrel. */
+const PURGED_BY_59 = [
+  "loadQdiv0Config",
+  "parseQdiv0Config",
+  "QDIV0_CONFIG_FILE",
+  "withQdiv0PlatformFeatures",
+  "registerQdiv0AutoRouter",
+  "createNanCompatibleProvider",
+  "fetchNanCompatibleModels",
+  "NAN_COMPAT_API",
+  "resolveNanApiKey",
+  "resolveNanImageSize",
+  "validateNanImageSize",
+  "parseNanCliVersion",
+  "isGenericNanBadRequest",
 ] as const;
 
-/**
- * AC2 — the 15 legacy names and the canonical name each one aliases. Every
- * pair on both barrels: the legacy name resolves to the SAME reference the
- * canonical name resolves to (consts, functions, type aliases), never a copy.
- * Type-level names are pinned in the `describe` blocks below — a type is
- * erased at runtime, so a `key in module` probe cannot see it.
- */
-const ALIAS_PAIRS: readonly (readonly [legacy: string, canonical: string])[] = [
-  ["loadQdiv0Config", "loadProfileConfig"],
-  ["parseQdiv0Config", "parseProfileConfig"],
-  ["QDIV0_CONFIG_FILE", "PROFILE_CONFIG_FILE"],
-  ["withQdiv0PlatformFeatures", "withProfilePlatformFeatures"],
-  ["registerQdiv0AutoRouter", "registerProfileAutoRouter"],
-  ["createNanCompatibleProvider", "createOpenAICompatibleProvider"],
-  ["fetchNanCompatibleModels", "fetchOpenAICompatibleModels"],
-  ["NAN_COMPAT_API", "OPENAI_COMPAT_API"],
-  ["resolveNanApiKey", "resolveProviderApiKey"],
-  ["resolveNanImageSize", "resolveProviderImageSize"],
-  ["validateNanImageSize", "validateProviderImageSize"],
-  ["parseNanCliVersion", "parseCliVersion"],
-  ["isGenericNanBadRequest", "isGenericBadRequest"],
-];
-
-/**
- * The legacy type names. They are erased at runtime, so they are pinned by the
- * type imports in the `describe` block, not by a `key in barrel` probe.
- */
-const LEGACY_TYPES = [
-  ["Qdiv0Config", "ProfileConfig"],
-  ["Qdiv0ParanoidMode", "GatewayParanoidMode"],
-  ["NanChatApi", "OpenAIChatApi"],
-  ["NanCompatibleProviderOptions", "OpenAICompatibleProviderOptions"],
-  ["CreateNanImagesApiOptions", "CreateProviderImagesApiOptions"],
-] as const;
-
-/** The declaration files that must carry the `@deprecated` marker. */
-const DEPRECATION_SITES: readonly (readonly [file: string, name: string])[] = [
-  ["src/core/profile-config.ts", "Qdiv0Config"],
-  ["src/core/profile-config.ts", "loadQdiv0Config"],
-  ["src/core/profile-config.ts", "parseQdiv0Config"],
-  ["src/core/profile-config.ts", "QDIV0_CONFIG_FILE"],
-  ["src/core/platform-features.ts", "Qdiv0ParanoidMode"],
-  ["src/core/platform-features.ts", "withQdiv0PlatformFeatures"],
-  ["src/core/auto-router.ts", "registerQdiv0AutoRouter"],
-  ["src/core/provider-factory.ts", "createNanCompatibleProvider"],
-  ["src/core/provider-factory.ts", "NanCompatibleProviderOptions"],
-  ["src/core/fetch-models.ts", "fetchNanCompatibleModels"],
-  ["src/core/fetch-models.ts", "NAN_COMPAT_API"],
-  ["src/core/fetch-models.ts", "NanChatApi"],
-  ["src/core/api-key.ts", "resolveNanApiKey"],
-  ["src/core/images.ts", "resolveNanImageSize"],
-  ["src/core/images.ts", "validateNanImageSize"],
-  ["src/core/images.ts", "CreateNanImagesApiOptions"],
-  ["src/core/cli.ts", "parseNanCliVersion"],
-  ["src/core/context-overflow-classifier.ts", "isGenericNanBadRequest"],
-];
-
-const REPLACEMENT_OF = new Map(
-  ALIAS_PAIRS.map(([legacy, canonical]) => [legacy, canonical]),
-);
-
-describe("issue #52 — AC1: canonical provider-agnostic names on both barrels", () => {
+describe("issue #52/#59 — canonical provider-agnostic names on both barrels", () => {
   for (const [namespace, barrel] of BARRELS) {
     for (const name of CANONICAL_RUNTIME) {
       test(`${namespace} exposes ${name}`, () => {
@@ -130,7 +67,6 @@ describe("issue #52 — AC1: canonical provider-agnostic names on both barrels",
 
   test("the 5 type-level canonical names resolve (type import is the pin)", () => {
     // Compile-time: the canonical types must be importable from the barrel.
-    // Referencing them in a type position is the assertion.
     const config: import("../src/core/index.ts").ProfileConfig = {};
     const options: import("../src/core/index.ts").OpenAICompatibleProviderOptions =
       {};
@@ -147,89 +83,15 @@ describe("issue #52 — AC1: canonical provider-agnostic names on both barrels",
       paranoid,
     ]).toEqual([0, 0, 0, "openai-completions", "mask"]);
   });
-});
 
-describe("issue #52 — AC2: legacy names stay exported as identity-true aliases", () => {
   for (const [namespace, barrel] of BARRELS) {
-    for (const [legacy, canonical] of ALIAS_PAIRS) {
-      test(`${namespace}: ${legacy} === ${canonical}`, () => {
-        expect(Object.hasOwn(barrel, legacy)).toBe(true);
-        expect(barrel[legacy]).toBe(barrel[canonical]);
-      });
-    }
-  }
-
-  test("the legacy type names alias the canonical shapes (type-level pin)", () => {
-    // Compile-time: each legacy type must be assignable both ways with its
-    // canonical twin, i.e. the same shape at the type level.
-    const config: import("../src/core/index.ts").Qdiv0Config = {
-      defaultModel: "auto",
-    };
-    const canonical: import("../src/core/index.ts").ProfileConfig = config;
-    const legacyParanoid: import("../src/core/index.ts").Qdiv0ParanoidMode =
-      "mask";
-    const canonicalParanoid: import("../src/core/index.ts").GatewayParanoidMode =
-      legacyParanoid;
-    const legacyApi: import("../src/core/index.ts").NanChatApi =
-      "openai-completions";
-    const canonicalApi: import("../src/core/index.ts").OpenAIChatApi =
-      legacyApi;
-    const legacyOptions: import("../src/core/index.ts").NanCompatibleProviderOptions =
-      {};
-    const canonicalOptions: import("../src/core/index.ts").OpenAICompatibleProviderOptions =
-      legacyOptions;
-    const legacyImages: import("../src/core/index.ts").CreateNanImagesApiOptions =
-      {};
-    const canonicalImages: import("../src/core/index.ts").CreateProviderImagesApiOptions =
-      legacyImages;
-    expect([
-      Object.keys(canonical).length,
-      canonicalParanoid,
-      canonicalApi,
-      Object.keys(canonicalOptions).length,
-      Object.keys(canonicalImages).length,
-      LEGACY_TYPES.length,
-    ]).toEqual([1, "mask", "openai-completions", 0, 0, 5]);
-  });
-
-  test("every alias carries a @deprecated marker naming its replacement", () => {
-    const offenders: string[] = [];
-    for (const [file, name] of DEPRECATION_SITES) {
-      const source = readFileSync(join(REPO_ROOT, file), "utf8");
-      const replacement = REPLACEMENT_OF.get(name);
-      // The declaration site's preceding doc block must carry `@deprecated`
-      // and name the canonical replacement somewhere in that block.
-      const index = source.indexOf(`export const ${name}`);
-      const typeIndex = source.indexOf(`export type ${name}`);
-      const interfaceIndex = source.indexOf(`export interface ${name}`);
-      const fnIndex = source.indexOf(`export function ${name}`);
-      const asyncFnIndex = source.indexOf(`export async function ${name}`);
-      const at = Math.max(
-        index,
-        typeIndex,
-        interfaceIndex,
-        fnIndex,
-        asyncFnIndex,
+    test(`${namespace} carries none of the purged #59 aliases`, () => {
+      const stillExported = PURGED_BY_59.filter((name) =>
+        Object.hasOwn(barrel, name),
       );
-      if (at < 0) {
-        offenders.push(`${file}: ${name} declaration not found`);
-        continue;
-      }
-      const before = source.slice(Math.max(0, at - 1200), at);
-      const docStart = before.lastIndexOf("/**");
-      const doc = docStart >= 0 ? before.slice(docStart) : before;
-      if (!doc.includes("@deprecated")) {
-        offenders.push(`${file}: ${name} has no @deprecated JSDoc`);
-        continue;
-      }
-      if (replacement && !doc.includes(replacement)) {
-        offenders.push(
-          `${file}: ${name} @deprecated does not name ${replacement}`,
-        );
-      }
-    }
-    expect(offenders).toEqual([]);
-  });
+      expect(stillExported).toEqual([]);
+    });
+  }
 
   test("no canonical runtime name is absent from the published snapshot twin", () => {
     const snapshot = JSON.parse(
@@ -253,7 +115,7 @@ describe("issue #52 — AC2: legacy names stay exported as identity-true aliases
   });
 });
 
-describe("issue #52 — AC1/AC2: provider-agnostic module route", () => {
+describe("issue #52/#59 — provider-agnostic module route", () => {
   test("the config module lives at src/core/profile-config.ts", () => {
     const source = readFileSync(
       join(REPO_ROOT, "src", "core", "profile-config.ts"),

@@ -31,7 +31,7 @@ import {
 } from "../src/core/decision-router.ts";
 import {
   ROUTER_MODEL_ID,
-  registerQdiv0AutoRouter,
+  registerProfileAutoRouter,
 } from "../src/core/auto-router.ts";
 import { configFileName } from "../src/core/profile-config.ts";
 import type { ResolvedRouterConfig } from "../src/core/profile-config.ts";
@@ -195,7 +195,7 @@ describe("the router registers under the active profile's provider id", () => {
     else process.env.PI_WEB_SESSION = originalHostMarker;
   });
 
-  test("registerQdiv0AutoRouter uses the profile id and its config file", async () => {
+  test("registerProfileAutoRouter uses the profile id and its config file", async () => {
     activateProfile(ACME);
     const registered: Array<{ provider: string; id: string; name: string }> =
       [];
@@ -209,7 +209,7 @@ describe("the router registers under the active profile's provider id", () => {
       },
       unregisterVirtualModel: () => undefined,
     };
-    const config = await registerQdiv0AutoRouter(fakePi as never, {
+    const config = await registerProfileAutoRouter(fakePi as never, {
       workspaceRoot: "/nonexistent-acme-workspace",
       agentDir: "/nonexistent-acme-agent",
       loadConfig: () => ({ config: undefined }),
@@ -231,7 +231,7 @@ describe("the router registers under the active profile's provider id", () => {
       },
       unregisterVirtualModel: () => undefined,
     };
-    await registerQdiv0AutoRouter(fakePi as never, {
+    await registerProfileAutoRouter(fakePi as never, {
       workspaceRoot: "/nonexistent-qdiv0-workspace",
       agentDir: "/nonexistent-qdiv0-agent",
       loadConfig: () => ({ config: undefined }),

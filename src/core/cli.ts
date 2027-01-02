@@ -145,9 +145,6 @@ export function parseCliVersion(output: string): string | undefined {
   return match ? `${match[1]}.${match[2]}.${match[3]}` : undefined;
 }
 
-/** @deprecated Use `parseCliVersion`. */
-export const parseNanCliVersion = parseCliVersion;
-
 export function compareSemver(a: string, b: string): number {
   const pa = a.split(".").map((part) => Number.parseInt(part, 10));
   const pb = b.split(".").map((part) => Number.parseInt(part, 10));

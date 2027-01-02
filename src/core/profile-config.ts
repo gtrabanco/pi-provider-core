@@ -74,9 +74,6 @@ export function configFileName(): string {
 }
 /** The config file this package reads (`configFileName()` value). */
 export const PROFILE_CONFIG_FILE = configFileName;
-/** @deprecated Use `PROFILE_CONFIG_FILE` (the same `configFileName()` value). */
-export const QDIV0_CONFIG_FILE = PROFILE_CONFIG_FILE;
-
 /** Router classification policy. */
 export type RouterPolicy = "default" | "always" | "never";
 
@@ -155,9 +152,6 @@ export interface ProfileConfig {
   /** In-process admission layer configuration (issue #6). */
   admission?: AdmissionFileConfig;
 }
-
-/** @deprecated Use `ProfileConfig` (the same shape). */
-export type Qdiv0Config = ProfileConfig;
 
 export interface ResolvedRouterConfig {
   policy: RouterPolicy;
@@ -370,9 +364,6 @@ export function parseProfileConfig(text: string): ProfileConfig | undefined {
   return config;
 }
 
-/** @deprecated Use `parseProfileConfig`. */
-export const parseQdiv0Config = parseProfileConfig;
-
 /** Keyword values of the `defaultModel` config field. */
 export const DEFAULT_MODEL_AUTO = "auto";
 export const DEFAULT_MODEL_OFF = "off";
@@ -463,6 +454,3 @@ export function loadProfileConfig(
   }
   return { config: undefined };
 }
-
-/** @deprecated Use `loadProfileConfig`. */
-export const loadQdiv0Config = loadProfileConfig;

@@ -20,7 +20,7 @@ import type {
   LiveModelListOptions,
   MergedCatalog,
   Model,
-  NanChatApi,
+  OpenAIChatApi,
   OverlayEntry,
   ResolvedCatalog,
 } from "../src/core/index.ts";
@@ -28,9 +28,12 @@ import type * as RootTypes from "../src/index.ts";
 
 const REPO_ROOT = resolve(import.meta.dir, "..");
 
-/** The 19 names the issue measured absent from the 1.12.1 published barrel. */
+/**
+ * The 17 names the issue measured absent from the 1.12.1 published barrel that
+ * survive the issue #59 purge (NAN_COMPAT_API and fetchNanCompatibleModels were
+ * removed as deprecated vendor-marked aliases).
+ */
 const ISSUE_ABSENT = [
-  "NAN_COMPAT_API",
   "UNKNOWN_MODEL_LIMITS",
   "DEDICATED_MODEL_PREFIX",
   "NON_CHAT_MODEL_IDS",
@@ -46,7 +49,6 @@ const ISSUE_ABSENT = [
   "catalogToolPolicyNeverOnChatPins",
   "applyLiveCapabilities",
   "mergeLiveWithGenerated",
-  "fetchNanCompatibleModels",
   "buildGeneratedCatalogMap",
   "generatedCatalogMap",
 ] as const;
@@ -61,7 +63,7 @@ const REGISTRY_PASSTHROUGHS = new Set([
 type Namespace = Record<string, unknown>;
 
 describe("fetch-models barrel surface (#43)", () => {
-  test("the 19 issue-listed names resolve on the core and root barrels", () => {
+  test("the 17 surviving issue-listed names resolve on the core and root barrels", () => {
     const missingCore = ISSUE_ABSENT.filter(
       (name) => typeof (core as Namespace)[name] === "undefined",
     );
@@ -72,9 +74,9 @@ describe("fetch-models barrel surface (#43)", () => {
     expect(missingRoot).toEqual([]);
   });
 
-  test("all 33 fetch-models runtime exports are present on the core barrel", () => {
+  test("all 31 fetch-models runtime exports are present on the core barrel", () => {
     const names = Object.keys(fetchModels);
-    expect(names).toHaveLength(33);
+    expect(names).toHaveLength(31);
     const missing = names.filter(
       (name) => typeof (core as Namespace)[name] === "undefined",
     );
@@ -115,7 +117,7 @@ describe("fetch-models barrel surface (#43)", () => {
       "LiveModelListOptions",
       "MergedCatalog",
       "Model",
-      "NanChatApi",
+      "OpenAIChatApi",
       "OverlayEntry",
       "ResolvedCatalog",
     ];

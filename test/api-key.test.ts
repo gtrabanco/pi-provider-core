@@ -6,7 +6,6 @@
  *   - `resolveProviderApiKey`: the registry key wins when present, otherwise
  *     the env family (`<PREFIX>_API_KEY`, then the `PI_CORE_` alias); an
  *     empty env value answers undefined, never an empty key;
- *   - the alias `resolveNanApiKey` is the same function;
  *   - `tryResolveProviderApiKeyViaRegistry`: a registry answering a key wins;
  *     a missing method or a solver without the method answers undefined; a
  *     throwing registry is caught and answers undefined (never breaks the
@@ -44,7 +43,6 @@ import {
   mediaMcpEnvName,
   mediaMcpEnvTruthy,
   resolveGpuApiKey,
-  resolveNanApiKey,
   resolveProviderApiKey,
   resolveProviderApiKeyFromRegistry,
   resolveStoredProviderApiKey,
@@ -106,10 +104,6 @@ describe("resolveProviderApiKey — registry key then env family", () => {
   test("an empty env value answers undefined, never an empty key", () => {
     process.env.MICRO_API_KEY = "";
     expect(resolveProviderApiKey(undefined)).toBeUndefined();
-  });
-
-  test("resolveNanApiKey is the same resolver (historical alias)", () => {
-    expect(resolveNanApiKey).toBe(resolveProviderApiKey);
   });
 });
 

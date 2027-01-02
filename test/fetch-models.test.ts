@@ -21,7 +21,7 @@
  *   - `mergeLiveWithGenerated`: matched/unknown/nonChat/dedicated buckets, the
  *     `-responses` twin surfacing only while its base is live, the dedicated
  *     placeholder envelope;
- *   - `resolveCatalog` / `fetchNanCompatibleModels`: the live path, the
+ *   - `resolveCatalog` / `fetchOpenAICompatibleModels`: the live path, the
  *     degraded shared fetch keeping the dedicated merge, the dedicated reader
  *     degradation;
  *   - `overlayGeneratedCapabilities` / `buildOverlayMap` / `applyOverlay`:
@@ -48,7 +48,7 @@ import {
 } from "../src/core/catalog-access.ts";
 import { clearCatalogAdapter } from "../src/core/catalog-registry.ts";
 import {
-  NAN_COMPAT_API,
+  OPENAI_COMPAT_API,
   UNKNOWN_MODEL_LIMITS,
   applyLiveCapabilities,
   applyOverlay,
@@ -57,7 +57,7 @@ import {
   buildOverlayMap,
   chatCompletionsToolPolicyFor,
   chatCompletionsToolsFor,
-  fetchNanCompatibleModels,
+  fetchOpenAICompatibleModels,
   generatedCatalogMap,
   generatedCatalogMeta,
   generatedModels,
@@ -439,7 +439,7 @@ describe("mergeLiveWithGenerated — the buckets", () => {
       input: ["text"],
       contextWindow: UNKNOWN_MODEL_LIMITS.contextWindow,
       maxTokens: UNKNOWN_MODEL_LIMITS.maxTokens,
-      api: NAN_COMPAT_API,
+      api: OPENAI_COMPAT_API,
     });
     const gpu = merged.models.find((m) => m.id === "dedicated/gpu-1");
     expect(gpu).toMatchObject({ name: "owner/hf-repo" });
@@ -483,7 +483,7 @@ describe("mergeLiveWithGenerated — the buckets", () => {
   });
 });
 
-describe("resolveCatalog / fetchNanCompatibleModels — the resolution", () => {
+describe("resolveCatalog / fetchOpenAICompatibleModels — the resolution", () => {
   test("the live path returns the merged catalog and the live id set", async () => {
     const resolved = await resolveCatalog(SOURCE, {
       apiKey: "key-1",
@@ -530,8 +530,8 @@ describe("resolveCatalog / fetchNanCompatibleModels — the resolution", () => {
     });
   });
 
-  test("fetchNanCompatibleModels returns the resolved models", async () => {
-    const models = await fetchNanCompatibleModels(SOURCE, {
+  test("fetchOpenAICompatibleModels returns the resolved models", async () => {
+    const models = await fetchOpenAICompatibleModels(SOURCE, {
       apiKey: "key-1",
       fetchImpl: fetchReturning({ data: [{ id: "micro-chat-1" }] }),
       dedicatedReader: (async () => ({ ok: true, endpoints: [] })) as never,
@@ -545,7 +545,7 @@ describe("catalog overlays", () => {
     const stored = {
       id: "micro-chat-1",
       name: "stale",
-      api: NAN_COMPAT_API,
+      api: OPENAI_COMPAT_API,
       provider: "micro",
       baseUrl: "https://gateway.example/v1",
       reasoning: false,
@@ -575,7 +575,7 @@ describe("catalog overlays", () => {
     expect(overlay.get("img-1")?.image).toBe(image);
     const chat = {
       id: "micro-chat-1",
-      api: NAN_COMPAT_API,
+      api: OPENAI_COMPAT_API,
       provider: "micro",
       baseUrl: "https://gateway.example/v1",
     } as never;
@@ -588,7 +588,7 @@ describe("catalog overlays", () => {
       type: "image",
     } as never;
     expect(applyOverlay(imageModel, overlay)).toBe(image);
-    const unknown = { id: "ghost", api: NAN_COMPAT_API } as never;
+    const unknown = { id: "ghost", api: OPENAI_COMPAT_API } as never;
     expect(applyOverlay(unknown, overlay)).toBe(unknown);
   });
 

@@ -256,6 +256,3 @@ export async function registerProfileAutoRouter(
 
 /** Exposed for tests and docs: the config file this package reads. */
 export { PROFILE_CONFIG_FILE };
-
-/** @deprecated Use `registerProfileAutoRouter`. */
-export const registerQdiv0AutoRouter = registerProfileAutoRouter;

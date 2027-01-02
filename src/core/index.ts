@@ -40,7 +40,6 @@ export {
   chatCompletionsToolsFor,
   DEDICATED_MODEL_PREFIX,
   DEFAULT_MODELS_TIMEOUT_MS,
-  fetchNanCompatibleModels,
   fetchOpenAICompatibleModels,
   generatedCatalogMap,
   generatedCatalogMeta,
@@ -50,7 +49,6 @@ export {
   listLiveModels,
   measuredPinFor,
   mergeLiveWithGenerated,
-  NAN_COMPAT_API,
   OPENAI_COMPAT_API,
   NON_CHAT_MODEL_IDS,
   NON_CHAT_MODES,
@@ -68,7 +66,6 @@ export type {
   LiveModelListOptions,
   MergedCatalog,
   Model,
-  NanChatApi,
   OpenAIChatApi,
   OverlayEntry,
   ResolvedCatalog,
@@ -127,10 +124,7 @@ export * from "./idle-watchdog.ts";
 export * from "./platform-features.ts";
 
 // Decision router virtual model (auto-router)
-export {
-  registerProfileAutoRouter,
-  registerQdiv0AutoRouter,
-} from "./auto-router.ts";
+export { registerProfileAutoRouter } from "./auto-router.ts";
 
 // Config file (shared schema)
 export * from "./profile-config.ts";

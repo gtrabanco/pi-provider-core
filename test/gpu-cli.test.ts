@@ -4,7 +4,7 @@
  * Chain paths covered (src/core/cli.ts — the `ProviderGpuCli` wrapper that
  * turns the CLI's exit codes, stderr JSON rows and JSON bodies into typed
  * errors and records; every GPU operation and tool goes through it):
- *   - `parseNanCliVersion` / `compareSemver`: the version parse and the
+ *   - `parseCliVersion` / `compareSemver`: the version parse and the
  *     ordering ladder;
  *   - `ProviderGpuCli.getVersion`: the cached promise, the version floor
  *     (`cli_too_old`), the unreadable row (`invalid_cli_version`) and the
@@ -46,7 +46,7 @@ import {
   ProviderGpuCli,
   compareSemver,
   gpuCliBin,
-  parseNanCliVersion,
+  parseCliVersion,
   type GpuExec,
   type GpuExecResult,
 } from "../src/core/cli.ts";
@@ -112,9 +112,9 @@ afterEach(() => {
 });
 
 describe("the version helpers", () => {
-  test("parseNanCliVersion and compareSemver", () => {
-    expect(parseNanCliVersion("micro 0.2.14\n")).toBe("0.2.14");
-    expect(parseNanCliVersion("no version here")).toBeUndefined();
+  test("parseCliVersion and compareSemver", () => {
+    expect(parseCliVersion("micro 0.2.14\n")).toBe("0.2.14");
+    expect(parseCliVersion("no version here")).toBeUndefined();
     expect(compareSemver("0.2.14", GPU_MIN_CLI_VERSION)).toBe(0);
     expect(compareSemver("0.2.13", "0.2.14")).toBe(-1);
     expect(compareSemver("0.3.0", "0.2.14")).toBe(1);

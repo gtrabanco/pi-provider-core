@@ -53,9 +53,6 @@ import {
 /** Paranoid-mode values the platform console sends (measured 2026-12-09). */
 export type GatewayParanoidMode = "mask" | "redacted";
 
-/** @deprecated Use `GatewayParanoidMode`. */
-export type Qdiv0ParanoidMode = GatewayParanoidMode;
-
 /** The gateway tool entry shapes (measured from the console's own requests). */
 export interface PlatformTool {
   type: "web_search" | "flexible_vector_database_search";
@@ -333,6 +330,3 @@ export function withProfilePlatformFeatures(
       api.streamSimple(model, context, withFeatures(options)),
   };
 }
-
-/** @deprecated Use `withProfilePlatformFeatures`. */
-export const withQdiv0PlatformFeatures = withProfilePlatformFeatures;

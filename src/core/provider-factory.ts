@@ -678,9 +678,3 @@ export async function createOpenAICompatibleProvider(
     overlayMap,
   );
 }
-
-/** @deprecated Use `OpenAICompatibleProviderOptions`. */
-export type NanCompatibleProviderOptions = OpenAICompatibleProviderOptions;
-
-/** @deprecated Use `createOpenAICompatibleProvider`. */
-export const createNanCompatibleProvider = createOpenAICompatibleProvider;

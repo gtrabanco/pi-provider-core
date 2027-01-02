@@ -123,13 +123,6 @@ const SEAM_IDENTIFIERS = [
   "parseCliVersion",
   "isGenericBadRequest",
   "resolveProviderApiKey",
-  "loadQdiv0Config",
-  "parseQdiv0Config",
-  "Qdiv0Config",
-  "Qdiv0ParanoidMode",
-  "withQdiv0PlatformFeatures",
-  "registerQdiv0AutoRouter",
-  "QDIV0_CONFIG_FILE",
 ] as const;
 
 /** Global `Number.NaN` / `Number.isNaN` spellings are JavaScript, not a mark. */

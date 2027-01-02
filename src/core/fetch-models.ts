@@ -70,9 +70,6 @@ export type { Model };
 /** pi-ai streaming API used for every OpenAI-compatible provider. */
 export const OPENAI_COMPAT_API = "openai-completions" as const;
 
-/** @deprecated Use `OPENAI_COMPAT_API`. */
-export const NAN_COMPAT_API = OPENAI_COMPAT_API;
-
 /**
  * Conservative limits for live IDs with no generated capability match.
  * Mirrors the `?? 128000` / `?? 4096` defaults in custom-provider.md's
@@ -181,9 +178,6 @@ export function isCatalogCurrent(model: object): boolean {
  * (issue #110) the Responses transport for the closed GPT trio and glm5.4.
  */
 export type OpenAIChatApi = "openai-completions" | "openai-responses";
-
-/** @deprecated Use `OpenAIChatApi`. */
-export type NanChatApi = OpenAIChatApi;
 
 export function toModel(
   entry: GeneratedModelEntry,
@@ -1261,9 +1255,6 @@ export async function fetchOpenAICompatibleModels(
 ): Promise<readonly Model<"openai-completions">[]> {
   return (await resolveCatalog(source, options)).models;
 }
-
-/** @deprecated Use `fetchOpenAICompatibleModels`. */
-export const fetchNanCompatibleModels = fetchOpenAICompatibleModels;
 
 /** Metadata of the generated fallback catalog, for diagnostics and docs. */
 export function generatedCatalogMeta() {

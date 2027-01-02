@@ -79,7 +79,7 @@ const EXTENSION_SOURCE = `
 import {
   activateProfile,
   buildDebugReport,
-  createNanCompatibleProvider,
+  createOpenAICompatibleProvider,
   resolveStoredProviderApiKey,
   setCatalogAccess,
   setCatalogMeta,
@@ -127,7 +127,7 @@ export default async function load() {
     responsesTwinBaseId: () => undefined,
     chatCompletionsToolPolicyFor: () => "keep",
   });
-  const provider = await createNanCompatibleProvider({
+  const provider = await createOpenAICompatibleProvider({
     id: "probe",
     name: "Probe",
     baseUrl: process.env.PROBE_BASE_URL,

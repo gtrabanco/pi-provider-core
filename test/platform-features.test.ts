@@ -15,13 +15,13 @@
  *   - `appendStagedAttachments`: the drained stage landing on the last user
  *     message as `file` parts, a string content converted to a text part, the
  *     no-user-message / no-messages drain, and the empty-stage pass-through;
- *   - `withQdiv0PlatformFeatures`: the wrapper merges paranoid headers, chains
+ *   - `withProfilePlatformFeatures`: the wrapper merges paranoid headers, chains
  *     the caller's `onPayload` after the attachment/tool append, and passes
  *     the stream itself through;
- *   - `parseQdiv0Config` / `parsePlatformConfig` / `parseAdmissionConfig`:
+ *   - `parseProfileConfig` / `parsePlatformConfig` / `parseAdmissionConfig`:
  *     the well-typed rows, the wrong-typed drops and the unparsable JSON row;
  *   - `resolveRouterConfig` / `resolveRecommendedDefaultModel` /
- *     `configSearchPaths` / `loadQdiv0Config`: defaults, the merged router,
+ *     `configSearchPaths` / `loadProfileConfig`: defaults, the merged router,
  *     the `auto`/`off`/explicit default model, the search order and the
  *     first-file-wins read with its unreadable-file warning.
  *
@@ -42,16 +42,16 @@ import {
   appendStagedAttachments,
   resolveParanoidHeaders,
   resolvePlatformToolConfig,
-  withQdiv0PlatformFeatures,
+  withProfilePlatformFeatures,
   type PlatformToolConfig,
 } from "../src/core/platform-features.ts";
 import {
   configFileName,
   configSearchPaths,
-  loadQdiv0Config,
+  loadProfileConfig,
   parseAdmissionConfig,
   parsePlatformConfig,
-  parseQdiv0Config,
+  parseProfileConfig,
   resolveRecommendedDefaultModel,
   resolveRouterConfig,
 } from "../src/core/profile-config.ts";
@@ -279,7 +279,7 @@ describe("appendStagedAttachments — the drain", () => {
   });
 });
 
-describe("withQdiv0PlatformFeatures — the wrapper", () => {
+describe("withProfilePlatformFeatures — the wrapper", () => {
   test("headers merge over the caller's and the onPayload chain runs user hook first", async () => {
     process.env.MICRO_PARANOID = "mask";
     process.env.MICRO_WEB_SEARCH = "1";
@@ -296,7 +296,7 @@ describe("withQdiv0PlatformFeatures — the wrapper", () => {
         options,
       }),
     } as never;
-    const wrapped = withQdiv0PlatformFeatures(api) as unknown as {
+    const wrapped = withProfilePlatformFeatures(api) as unknown as {
       stream: (
         m: unknown,
         c: unknown,
@@ -338,7 +338,7 @@ describe("withQdiv0PlatformFeatures — the wrapper", () => {
       stream: (_m: unknown, _c: unknown, options: unknown) => options,
       streamSimple: (_m: unknown, _c: unknown, options: unknown) => options,
     } as never;
-    const wrapped = withQdiv0PlatformFeatures(api) as unknown as {
+    const wrapped = withProfilePlatformFeatures(api) as unknown as {
       stream: (m: unknown, c: unknown, o: unknown) => unknown;
     };
     expect(wrapped.stream({}, {}, { temperature: 1 })).toEqual({
@@ -347,9 +347,9 @@ describe("withQdiv0PlatformFeatures — the wrapper", () => {
   });
 });
 
-describe("parseQdiv0Config / the config sections", () => {
+describe("parseProfileConfig / the config sections", () => {
   test("a well-typed file parses every section", () => {
-    const config = parseQdiv0Config(
+    const config = parseProfileConfig(
       JSON.stringify({
         defaultModel: " micro/auto ",
         router: {
@@ -390,10 +390,10 @@ describe("parseQdiv0Config / the config sections", () => {
   });
 
   test("wrong-typed rows are dropped field by field and unparsable JSON answers undefined", () => {
-    expect(parseQdiv0Config("not json")).toBeUndefined();
-    expect(parseQdiv0Config("[]")).toBeUndefined();
-    expect(parseQdiv0Config("{}")).toEqual({});
-    const dropped = parseQdiv0Config(
+    expect(parseProfileConfig("not json")).toBeUndefined();
+    expect(parseProfileConfig("[]")).toBeUndefined();
+    expect(parseProfileConfig("{}")).toEqual({});
+    const dropped = parseProfileConfig(
       JSON.stringify({
         defaultModel: "   ",
         router: {
@@ -461,7 +461,7 @@ describe("parseQdiv0Config / the config sections", () => {
   });
 });
 
-describe("configSearchPaths / loadQdiv0Config", () => {
+describe("configSearchPaths / loadProfileConfig", () => {
   test("the search starts at the workspace and ends in the agent dir", () => {
     const workspace = join(scratch.dir, "workspace");
     mkdirSync(workspace, { recursive: true });
@@ -476,16 +476,16 @@ describe("configSearchPaths / loadQdiv0Config", () => {
     mkdirSync(workspace, { recursive: true });
     const file = join(workspace, "pi-micro-config.json");
     writeFileSync(file, JSON.stringify({ defaultModel: "micro/auto" }));
-    const loaded = loadQdiv0Config(workspace, scratch.dir);
+    const loaded = loadProfileConfig(workspace, scratch.dir);
     expect(loaded.path).toBe(file);
     expect(loaded.config?.defaultModel).toBe("micro/auto");
 
     writeFileSync(file, "{not json");
-    const broken = loadQdiv0Config(workspace, scratch.dir);
+    const broken = loadProfileConfig(workspace, scratch.dir);
     expect(broken.path).toBe(file);
     expect(broken.config).toBeUndefined();
 
-    const absent = loadQdiv0Config(join(scratch.dir, "nope"), undefined);
+    const absent = loadProfileConfig(join(scratch.dir, "nope"), undefined);
     expect(absent).toEqual({ config: undefined });
   });
 });

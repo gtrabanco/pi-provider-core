@@ -35,11 +35,17 @@ import { withProviderAttribution } from "./attribution.ts";
 
 // ── Custom API id ──────────────────────────────────────────────────────────
 
-/** Custom image-api id for the active provider (e.g. "acme-images"). */
+/**
+ * Custom image-api id for the active provider (e.g. "acme-images"): the
+ * profile's declared `imagesApiId` wins (trimmed, blank ignored), otherwise the
+ * historical `<id>-images` derivation answers.
+ */
 export function imageApiId(): string {
-  return `${activeProfile().id.toLowerCase()}-images`;
+  const profile = activeProfile();
+  const declared = profile.imagesApiId?.trim();
+  if (declared) return declared;
+  return `${profile.id.toLowerCase()}-images`;
 }
-export { imageApiId as NAN_IMAGE_API };
 
 // ── Model definitions ─────────────────────────────────────────────────────
 
@@ -584,12 +590,3 @@ function sniffImageMimeType(base64: string): string {
     return "image/png";
   }
 }
-
-/** @deprecated Use `validateProviderImageSize`. */
-export const validateNanImageSize = validateProviderImageSize;
-
-/** @deprecated Use `resolveProviderImageSize`. */
-export const resolveNanImageSize = resolveProviderImageSize;
-
-/** @deprecated Use `CreateProviderImagesApiOptions`. */
-export type CreateNanImagesApiOptions = CreateProviderImagesApiOptions;
