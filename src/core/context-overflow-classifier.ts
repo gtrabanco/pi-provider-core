@@ -234,9 +234,6 @@ export function isGenericBadRequest(
   );
 }
 
-/** @deprecated Use `isGenericBadRequest`. */
-export const isGenericNanBadRequest = isGenericBadRequest;
-
 /**
  * True when a terminal error message carries a Cloudflare 524
  * origin_response_timeout marker. Matches the 524 status followed by either

@@ -68,9 +68,6 @@ export function resolveProviderApiKey(
   return resolveEnv(API_KEY_SUFFIX) || undefined;
 }
 
-/** @deprecated Use `resolveProviderApiKey`. */
-export const resolveNanApiKey = resolveProviderApiKey;
-
 /**
  * Attempt to resolve the API key through pi's model registry.
  * Catches any error and returns undefined so the caller can fall back to env.

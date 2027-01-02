@@ -6,7 +6,7 @@
  * `ProviderImages` implementation over the gateway's two image endpoints):
  *   - `imageApiId` / `setImageModels` / `baselineImageModels`: the profile id,
  *     the defensive copy and the pi-ai `ImageModel` mapping;
- *   - `validateNanImageSize` / `imageSizeForAspectRatio` / `resolveNanImageSize`:
+ *   - `validateProviderImageSize` / `imageSizeForAspectRatio` / `resolveProviderImageSize`:
  *     `auto`, the divisible-by-16 grid, the 256–1536 range, the 1:3–3:1 ratio,
  *     the aspect-ratio table (with the `16:9`/`16/9` divisors), the precedence
  *     (`size` > `aspectRatio` > `metadata.size`) and every refusal row;
@@ -36,10 +36,10 @@ import {
   imageModels,
   imageSizeConfig,
   imageSizeForAspectRatio,
-  resolveNanImageSize,
+  resolveProviderImageSize,
   setAspectRatioSizes,
   setImageModels,
-  validateNanImageSize,
+  validateProviderImageSize,
 } from "../src/core/images.ts";
 import { activateProfile, deactivateProfile } from "../src/core/profile.ts";
 import { dummyProfile } from "./helpers/index.ts";
@@ -125,23 +125,25 @@ describe("the image model table", () => {
 
 describe("the size envelope", () => {
   test("auto and the valid grid sizes pass through", () => {
-    expect(validateNanImageSize("auto")).toBe("auto");
-    expect(validateNanImageSize("AUTO")).toBe("auto");
-    expect(validateNanImageSize("1024x1024")).toBe("1024x1024");
-    expect(validateNanImageSize("1024x1008")).toBe("1024x1008");
+    expect(validateProviderImageSize("auto")).toBe("auto");
+    expect(validateProviderImageSize("AUTO")).toBe("auto");
+    expect(validateProviderImageSize("1024x1024")).toBe("1024x1024");
+    expect(validateProviderImageSize("1024x1008")).toBe("1024x1008");
   });
 
   test("the shape, grid, range and ratio refusals each name their rule", () => {
-    expect(() => validateNanImageSize("nope")).toThrow(IMAGE_SIZE_RULE);
-    expect(() => validateNanImageSize("1023x1024")).toThrow("divisible by 16");
-    expect(validateNanImageSize("256x256")).toBe("256x256");
-    expect(() => validateNanImageSize("240x240")).toThrow(
+    expect(() => validateProviderImageSize("nope")).toThrow(IMAGE_SIZE_RULE);
+    expect(() => validateProviderImageSize("1023x1024")).toThrow(
+      "divisible by 16",
+    );
+    expect(validateProviderImageSize("256x256")).toBe("256x256");
+    expect(() => validateProviderImageSize("240x240")).toThrow(
       "between 256 and 1536",
     );
-    expect(() => validateNanImageSize("4096x4096")).toThrow(
+    expect(() => validateProviderImageSize("4096x4096")).toThrow(
       "between 256 and 1536",
     );
-    expect(() => validateNanImageSize("1536x256")).toThrow(
+    expect(() => validateProviderImageSize("1536x256")).toThrow(
       "aspect ratio between 1:3 and 3:1",
     );
   });
@@ -159,17 +161,19 @@ describe("the size envelope", () => {
     );
   });
 
-  test("resolveNanImageSize applies the documented precedence", () => {
+  test("resolveProviderImageSize applies the documented precedence", () => {
     expect(
-      resolveNanImageSize({ size: "1024x1024", aspectRatio: "16:9" }),
+      resolveProviderImageSize({ size: "1024x1024", aspectRatio: "16:9" }),
     ).toBe("1024x1024");
-    expect(resolveNanImageSize({ aspectRatio: "16:9" })).toBe("1024x576");
-    expect(resolveNanImageSize({ metadata: { size: "512x512" } })).toBe(
+    expect(resolveProviderImageSize({ aspectRatio: "16:9" })).toBe("1024x576");
+    expect(resolveProviderImageSize({ metadata: { size: "512x512" } })).toBe(
       "512x512",
     );
-    expect(resolveNanImageSize({})).toBeUndefined();
-    expect(resolveNanImageSize()).toBeUndefined();
-    expect(resolveNanImageSize({ metadata: { size: 123 } })).toBeUndefined();
+    expect(resolveProviderImageSize({})).toBeUndefined();
+    expect(resolveProviderImageSize()).toBeUndefined();
+    expect(
+      resolveProviderImageSize({ metadata: { size: 123 } }),
+    ).toBeUndefined();
     const config = imageSizeConfig();
     expect(config.rule).toBe(IMAGE_SIZE_RULE);
   });

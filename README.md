@@ -110,6 +110,7 @@ activateProfile({
   settingsFile: "nan-provider.json", // persisted settings in the agent dir
   packageName: "@gtrabanco/pi-nan-provider",
   packageVersion: "1.12.0", // your package's own version: header + debug reports
+  imagesApiId: "acme-images", // optional provider-declared image API id
   defaultBaseUrl: "https://api.nan.builders/v1",
   signals: {
     // measured facts about YOUR gateway; `signals: {}` is a valid answer
@@ -120,17 +121,18 @@ activateProfile({
 });
 ```
 
-| field                           | meaning                                                                                                                                                     |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`, `name`                    | runtime id and display name                                                                                                                                 |
-| `envPrefix`                     | provider-historical env namespace; wins over `PI_CORE_*`                                                                                                    |
-| `envAliases`                    | extra names per family suffix, e.g. `{ API_KEY: ["NAN_GPU_KEY"] }`                                                                                          |
-| `sidecarPrefix`                 | prefix of every `<prefix>-<name>.jsonl` evidence file                                                                                                       |
-| `logTag`, `settingsFile`        | warning prefix; persisted settings file name                                                                                                                |
-| `defaultBaseUrl`, `packageName` | documented OpenAI-compatible base URL; package for debug reports                                                                                            |
-| `packageVersion`                | **Since: pending** — provider package version for `X-Pi-Provider`, `versions.provider` and `--report` drafts; trimmed, blank or unset uses the core version |
-| `signals`                       | measured gateway facts the classifiers key on (see below)                                                                                                   |
-| `defaults`                      | optional overrides: `feedbackModel`, `gpuCliBin`                                                                                                            |
+| field                           | meaning                                                                                                                                                          |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `name`                    | runtime id and display name                                                                                                                                      |
+| `envPrefix`                     | provider-historical env namespace; wins over `PI_CORE_*`                                                                                                         |
+| `envAliases`                    | extra names per family suffix, e.g. `{ API_KEY: ["NAN_GPU_KEY"] }`                                                                                               |
+| `sidecarPrefix`                 | prefix of every `<prefix>-<name>.jsonl` evidence file                                                                                                            |
+| `logTag`, `settingsFile`        | warning prefix; persisted settings file name                                                                                                                     |
+| `defaultBaseUrl`, `packageName` | documented OpenAI-compatible base URL; package for debug reports                                                                                                 |
+| `packageVersion`                | **Since: pending** — provider package version for `X-Pi-Provider`, `versions.provider` and `--report` drafts; trimmed, blank or unset uses the core version      |
+| `imagesApiId`                   | **Since: pending** — optional provider-declared image API id (e.g. `acme-images`); `imageApiId()` returns it when set and non-blank, else derives `<id>-images`. |
+| `signals`                       | measured gateway facts the classifiers key on (see below)                                                                                                        |
+| `defaults`                      | optional overrides: `feedbackModel`, `gpuCliBin`                                                                                                                 |
 
 `signals` entries are **measurements of your own gateway**; an absent signal
 means "unmeasured" and switches its classifier off — never invent a sentinel.
@@ -472,8 +474,8 @@ browser global only through the widget drawing layer.
 
 Complete export lists of the four published namespaces, grouped by defining
 module. The machine twin of this section is
-`test/public-surface.snapshot.json` — 407 names in `./`, 407 in `./core`
-(identical to `.`), 20 in `./pi` and 71 in `./pi-roam`, re-derived on every
+`test/public-surface.snapshot.json` — 455 names in `./`, 455 in `./core`
+(identical to `.`), 22 in `./pi` and 71 in `./pi-roam`, re-derived on every
 test run so a silent removal, rename or accidental export turns the suite red
 instead of reaching a provider package.
 
@@ -488,8 +490,31 @@ that carry their release inline, using exactly these markers:
 | `**Deprecated in x.y.z**` | still exported and functional; the row names its replacement and the removal release             |
 | `**Removed in x.y.z**`    | no longer exported; the row stays in the Removed table with a migration note                     |
 
-No export has been removed yet, so there is no Removed table below; the first
-removal adds it, under this reference, with the migration note.
+## Removed
+
+Exports removed from the published surface. Each row carries the canonical replacement a consumer migrates to; a removal is breaking and ships with a `breaking` changeset fragment.
+
+| Removed export                 | Kind           | Migration                                                        |
+| ------------------------------ | -------------- | ---------------------------------------------------------------- |
+| `resolveNanApiKey`             | const          | **Removed in: pending** — use `resolveProviderApiKey`.           |
+| `isGenericNanBadRequest`       | function       | **Removed in: pending** — use `isGenericBadRequest`.             |
+| `parseNanCliVersion`           | function       | **Removed in: pending** — use `parseCliVersion`.                 |
+| `NAN_COMPAT_API`               | const          | **Removed in: pending** — use `OPENAI_COMPAT_API`.               |
+| `NanChatApi`                   | type alias     | **Removed in: pending** — use `OpenAIChatApi`.                   |
+| `fetchNanCompatibleModels`     | async function | **Removed in: pending** — use `fetchOpenAICompatibleModels`.     |
+| `validateNanImageSize`         | function       | **Removed in: pending** — use `validateProviderImageSize`.       |
+| `resolveNanImageSize`          | function       | **Removed in: pending** — use `resolveProviderImageSize`.        |
+| `CreateNanImagesApiOptions`    | type alias     | **Removed in: pending** — use `CreateProviderImagesApiOptions`.  |
+| `Qdiv0ParanoidMode`            | type alias     | **Removed in: pending** — use `GatewayParanoidMode`.             |
+| `withQdiv0PlatformFeatures`    | function       | **Removed in: pending** — use `withProfilePlatformFeatures`.     |
+| `Qdiv0Config`                  | type alias     | **Removed in: pending** — use `ProfileConfig`.                   |
+| `QDIV0_CONFIG_FILE`            | const          | **Removed in: pending** — use `PROFILE_CONFIG_FILE`.             |
+| `parseQdiv0Config`             | function       | **Removed in: pending** — use `parseProfileConfig`.              |
+| `loadQdiv0Config`              | function       | **Removed in: pending** — use `loadProfileConfig`.               |
+| `NanCompatibleProviderOptions` | type alias     | **Removed in: pending** — use `OpenAICompatibleProviderOptions`. |
+| `createNanCompatibleProvider`  | async function | **Removed in: pending** — use `createOpenAICompatibleProvider`.  |
+| `registerQdiv0AutoRouter`      | async function | **Removed in: pending** — use `registerProfileAutoRouter`.       |
+| `NAN_IMAGE_API`                | re-export      | **Removed in: pending** — use `imageApiId()`.                    |
 
 Removing or renaming an export is breaking: it needs a `breaking` changeset
 fragment, never a silent snapshot update. `test/readme-api-surface.test.ts`
@@ -498,7 +523,7 @@ fails the gate when an export of the snapshot is not backticked here.
 ## API root and core namespace
 
 Published as `pi-provider-core` (the root, `./`) and `pi-provider-core/core` —
-identical export lists, 407 names. Modules are listed in the order the
+identical export lists, 455 names. Modules are listed in the order the
 namespace groups them.
 
 ### `src/core/admission.ts`
@@ -538,19 +563,18 @@ In-process admission layer for the gateway's per-minute 429 burst: it postpones 
 
 Shared provider credential resolution for provider, media tools, usage and debug surfaces: pi's stored credential (auth.json) wins, then env fallback. Keys are never logged or embedded beyond the Authorization header.
 
-| Export                                | Kind           | Description                                                                                                                                                                             |
-| ------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `API_KEY_SUFFIX`                      | const          | Env suffix of the provider API-key family (`<PREFIX>_API_KEY`, alias `PI_CORE_API_KEY`).                                                                                                |
-| `MEDIA_MCP_SUFFIX`                    | const          | Env suffix of the media-surface gate family (`<PREFIX>_MEDIA_MCP`).                                                                                                                     |
-| `mediaMcpEnvExplicit`                 | function       | Whether the media gate env var is set to any non-blank value (one-session override). `mediaMcpEnvExplicit(): boolean`                                                                   |
-| `mediaMcpEnvName`                     | function       | Documented env var name of the media gate — the provider's historical name first. `mediaMcpEnvName(): string`                                                                           |
-| `mediaMcpEnvTruthy`                   | function       | Whether the media gate env var is set to a truthy token (`1`, `true`, `on`). `mediaMcpEnvTruthy(): boolean`                                                                             |
-| `resolveGpuApiKey`                    | function       | GPU key: registry → stored → same `API_KEY` env; no dedicated GPU var exists. `resolveGpuApiKey(registryKey?, stored?): string \| undefined`                                            |
-| `resolveNanApiKey`                    | const          | **Deprecated in: pending** — use `resolveProviderApiKey`. Historical alias of `resolveProviderApiKey`, kept for provider packages. `resolveNanApiKey(registryKey): string \| undefined` |
-| `resolveProviderApiKey`               | function       | API key from a caught registry lookup, else the env family fallback. `resolveProviderApiKey(registryKey): string \| undefined`                                                          |
-| `resolveProviderApiKeyFromRegistry`   | async function | Host key resolution: registry → stored credential → env. `resolveProviderApiKeyFromRegistry(modelRegistry?): Promise<string \| undefined>`                                              |
-| `resolveStoredProviderApiKey`         | async function | Read the stored credential (auth.json), `api_key` only; errors → undefined. `resolveStoredProviderApiKey(): Promise<string \| undefined>`                                               |
-| `tryResolveProviderApiKeyViaRegistry` | async function | Registry lookup that swallows errors for an env fallback. `tryResolveProviderApiKeyViaRegistry(modelRegistry?): Promise<string \| undefined>`                                           |
+| Export                                | Kind           | Description                                                                                                                                   |
+| ------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `API_KEY_SUFFIX`                      | const          | Env suffix of the provider API-key family (`<PREFIX>_API_KEY`, alias `PI_CORE_API_KEY`).                                                      |
+| `MEDIA_MCP_SUFFIX`                    | const          | Env suffix of the media-surface gate family (`<PREFIX>_MEDIA_MCP`).                                                                           |
+| `mediaMcpEnvExplicit`                 | function       | Whether the media gate env var is set to any non-blank value (one-session override). `mediaMcpEnvExplicit(): boolean`                         |
+| `mediaMcpEnvName`                     | function       | Documented env var name of the media gate — the provider's historical name first. `mediaMcpEnvName(): string`                                 |
+| `mediaMcpEnvTruthy`                   | function       | Whether the media gate env var is set to a truthy token (`1`, `true`, `on`). `mediaMcpEnvTruthy(): boolean`                                   |
+| `resolveGpuApiKey`                    | function       | GPU key: registry → stored → same `API_KEY` env; no dedicated GPU var exists. `resolveGpuApiKey(registryKey?, stored?): string \| undefined`  |
+| `resolveProviderApiKey`               | function       | API key from a caught registry lookup, else the env family fallback. `resolveProviderApiKey(registryKey): string \| undefined`                |
+| `resolveProviderApiKeyFromRegistry`   | async function | Host key resolution: registry → stored credential → env. `resolveProviderApiKeyFromRegistry(modelRegistry?): Promise<string \| undefined>`    |
+| `resolveStoredProviderApiKey`         | async function | Read the stored credential (auth.json), `api_key` only; errors → undefined. `resolveStoredProviderApiKey(): Promise<string \| undefined>`     |
+| `tryResolveProviderApiKeyViaRegistry` | async function | Registry lookup that swallows errors for an env fallback. `tryResolveProviderApiKeyViaRegistry(modelRegistry?): Promise<string \| undefined>` |
 
 ### `src/core/base-url.ts`
 
@@ -577,7 +601,6 @@ Provider-aware context-overflow classification: re-checks request size on the wa
 | `estimateRequestTokens`             | function | Estimate input tokens from UTF-8 size of system prompt, tools and messages; 0 if unserializable. `estimateRequestTokens(context): number`                                                                                                                                                                                                                                                                                                                                                     |
 | `genericBadRequest`                 | function | The profile's measured generic 400 body, or `undefined` when unmeasured (classifier off). `genericBadRequest(): string \| undefined`                                                                                                                                                                                                                                                                                                                                                          |
 | `isGenericBadRequest`               | function | **Since: pending** — Whether a terminal error carries the gateway's measured generic-400 marker. `isGenericBadRequest(message): boolean`                                                                                                                                                                                                                                                                                                                                                      |
-| `isGenericNanBadRequest`            | function | **Deprecated in: pending** — use `isGenericBadRequest`. Whether a terminal error carries the gateway's measured generic-400 marker. `isGenericNanBadRequest(message): boolean`                                                                                                                                                                                                                                                                                                                |
 | `memoizedRequestTokens`             | function | `estimateRequestTokens` memoized per request context so two layers share one serialization. `memoizedRequestTokens(context): number`                                                                                                                                                                                                                                                                                                                                                          |
 | `withContextOverflowClassification` | function | Wrap `stream`/`streamSimple` so over-window 400/524 errors surface as overflow. **Changed in: pending** — accepts optional `{ decideRetry }`; with a present decider its `abort` keeps the gateway error verbatim, `fallbackModel`/`retry` still apply the rewrite (the overflow path needs compaction, not a model switch — pi's model layer owns switching), and a missing/undefined result keeps the existing rewrite. `withContextOverflowClassification(api, options?): ProviderStreams` |
 
@@ -774,7 +797,6 @@ Runtime model catalog for provider-compatible gateways: a committed generated sn
 | `resolveCatalog`                   | async function | Resolves the effective catalog: live `/models` ids × generated capability data, degrading to the generated fallback when the fetch fails. `resolveCatalog(source: CatalogSource, options?: FetchModelsOptions): Promise<ResolvedCatalog>`                                                                                                                                                                             |
 | `toModel`                          | function       | Converts a generated catalog entry into a pi-ai Model for the given provider (id, api, reasoning, cost, context window, compat). `toModel(entry: GeneratedModelEntry, source: CatalogSource): Model<"openai-completions">`                                                                                                                                                                                            |
 | `DEDICATED_MODEL_PREFIX`           | const          | **Since: pending** — Route prefix for dedicated GPU endpoint ids: `"dedicated/"`.                                                                                                                                                                                                                                                                                                                                     |
-| `NAN_COMPAT_API`                   | const          | **Deprecated in: pending** — use `OPENAI_COMPAT_API`. pi-ai streaming API used for every OpenAI-compatible provider: `"openai-completions"`.                                                                                                                                                                                                                                                                          |
 | `OPENAI_COMPAT_API`                | const          | **Since: pending** — pi-ai streaming API used for every OpenAI-compatible provider: `"openai-completions"`.                                                                                                                                                                                                                                                                                                           |
 | `NON_CHAT_MODEL_IDS`               | function       | **Since: pending** — The installed non-chat table through the catalog access seam (loud when no catalog access is installed). `NON_CHAT_MODEL_IDS(): Readonly<Record<string, string>>`                                                                                                                                                                                                                                |
 | `NON_CHAT_MODES`                   | const          | **Since: pending** — Live `mode` values that are never chat models: `ReadonlySet<string>` (`embedding`, `rerank`, `audio_speech`, `audio_transcription`, `image_generation`, `video_generation`).                                                                                                                                                                                                                     |
@@ -784,7 +806,6 @@ Runtime model catalog for provider-compatible gateways: a committed generated sn
 | `catalogToolPolicyNeverOnChatPins` | function       | **Since: pending** — Catalog ids whose chat function tools are rejected at every effort (`toolsNeverOnChat`). `catalogToolPolicyNeverOnChatPins(): ReadonlySet<string>`                                                                                                                                                                                                                                               |
 | `catalogToolPolicyPins`            | function       | **Since: pending** — Catalog ids whose chat function tools are accepted only at effort `none` (`toolsRequireEffortNone`). `catalogToolPolicyPins(): ReadonlySet<string>`                                                                                                                                                                                                                                              |
 | `chatCompletionsToolsFor`          | function       | **Since: pending** — Whether the live row says `/v1/chat/completions` accepts function tools; `undefined` when the row published no endpoint list. `chatCompletionsToolsFor(modelId: string): boolean \| undefined`                                                                                                                                                                                                   |
-| `fetchNanCompatibleModels`         | async function | **Deprecated in: pending** — use `fetchOpenAICompatibleModels`. `fetchModels` implementation for pi-ai's `createProvider`: live ids × generated capabilities, falling back to the generated catalog on any fetch failure. `fetchNanCompatibleModels(source: CatalogSource, options?: FetchModelsOptions): Promise<readonly Model<"openai-completions">[]>`                                                            |
 | `fetchOpenAICompatibleModels`      | async function | **Since: pending** — `fetchModels` implementation for pi-ai's `createProvider`: live ids × generated capabilities, falling back to the generated catalog on any fetch failure. `fetchOpenAICompatibleModels(source: CatalogSource, options?: FetchModelsOptions): Promise<readonly Model<"openai-completions">[]>`                                                                                                    |
 | `generatedCatalogMap`              | function       | **Since: pending** — Memoized lookup map from model id to generated chat-catalog entry, built on first read. `generatedCatalogMap(): Map<string, GeneratedModelEntry>`                                                                                                                                                                                                                                                |
 | `isCatalogCurrent`                 | function       | **Since: pending** — True when a model was built from the catalog under the live-caps generation still in force. `isCatalogCurrent(model: object): boolean`                                                                                                                                                                                                                                                           |
@@ -896,11 +917,10 @@ Bounded, best-effort JSONL sidecar writer shared by the evidence sidecars: it ap
 
 Shared factory for OpenAI-compatible providers registered from this package: one implementation, N provider configs, following pi-ai's built-in provider shape with a `fetchModels` overlay merging the live `/models` listing into the committed catalog snapshot.
 
-| Export                           | Kind           | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| -------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createNanCompatibleProvider`    | async function | **Deprecated in: pending** — use `createOpenAICompatibleProvider`. Builds a complete pi-ai Provider: stored-key auth, baseline chat+image models, live `fetchModels` overlay, image API and the host-resolved streaming APIs. **Changed in: pending** — classifier catalog rows are registered with the lazy System One classifier factory when present (no-op when absent). `createNanCompatibleProvider(config: OpenAICompatibleProviderConfig, options?: NanCompatibleProviderOptions): Promise<Provider<"openai-completions">>` |
-| `createOpenAICompatibleProvider` | async function | **Since: pending** — Builds a complete pi-ai Provider: stored-key auth, baseline chat+image models, live `fetchModels` overlay, image API and the host-resolved streaming APIs. `createOpenAICompatibleProvider(config: OpenAICompatibleProviderConfig, options?: OpenAICompatibleProviderOptions): Promise<Provider<"openai-completions">>`                                                                                                                                                                                        |
-| `createServedSetComposer`        | function       | Builds the read-time composer for one served set: controls resolved once, then stale-id filter, overlay, kill-switch and attribution strip. **Changed in: pending** — composes without a catalog install; the stale-id filter reads the table from `deps.nonChatModelIds` (default: the installed access, `{}` when none). `createServedSetComposer(overlayMap: Map<string, OverlayEntry>, deps?: ServedSetDeps): <T extends ServedModel>(base: readonly T[]) => T[]`                                                               |
+| Export                           | Kind           | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createOpenAICompatibleProvider` | async function | **Since: pending** — Builds a complete pi-ai Provider: stored-key auth, baseline chat+image models, live `fetchModels` overlay, image API and the host-resolved streaming APIs. `createOpenAICompatibleProvider(config: OpenAICompatibleProviderConfig, options?: OpenAICompatibleProviderOptions): Promise<Provider<"openai-completions">>`                                                                                                                          |
+| `createServedSetComposer`        | function       | Builds the read-time composer for one served set: controls resolved once, then stale-id filter, overlay, kill-switch and attribution strip. **Changed in: pending** — composes without a catalog install; the stale-id filter reads the table from `deps.nonChatModelIds` (default: the installed access, `{}` when none). `createServedSetComposer(overlayMap: Map<string, OverlayEntry>, deps?: ServedSetDeps): <T extends ServedModel>(base: readonly T[]) => T[]` |
 
 ### `src/core/policy.ts`
 
@@ -964,16 +984,15 @@ GPU-tools gate: the provider's settings command persists `gpuTools` in the profi
 
 Injectable wrapper for the provider's GPU CLI: version gate before any operation, capabilities check before hosted managed-job operations, separated stdout/stderr with the exit code checked first, loud JSON validation, and explicit outcome-unknown errors for mutations. It never reads or prints credential files.
 
-| Export                | Kind        | Description                                                                                                                                                             |
-| --------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GPU_MIN_CLI_VERSION` | const       | Minimum GPU CLI version enforced before any operation: `"0.2.14"`.                                                                                                      |
-| `GpuCliError`         | error class | Thrown for missing/old CLI, exec failure, timeout, non-zero exit or invalid JSON; `outcomeUnknown` marks mutations to verify.                                           |
-| `ProviderGpuCli`      | class       | Injectable GPU CLI client (spawn, no shell): version gate, cached capabilities, validated JSON output, outcome-unknown mutation errors.                                 |
-| `compareSemver`       | function    | Numeric `a.b.c` comparison returning -1/0/1 with missing parts treated as 0; backs the minimum-version gate. `compareSemver(a, b)`                                      |
-| `createNodeGpuExec`   | function    | Default executor: `spawn` without a shell, separate stdout/stderr, timeout kill and abort-signal support. `createNodeGpuExec(bin?): GpuExec`                            |
-| `gpuCliBin`           | function    | The CLI binary name for the active profile (profile `gpuCliBin` default, else the provider id). `gpuCliBin(): string`                                                   |
-| `parseCliVersion`     | function    | **Since: pending** — Extracts `x.y.z` from CLI `--version` output; undefined when the output is unreadable. `parseCliVersion(output)`                                   |
-| `parseNanCliVersion`  | function    | **Deprecated in: pending** — use `parseCliVersion`. Extracts `x.y.z` from CLI `--version` output; undefined when the output is unreadable. `parseNanCliVersion(output)` |
+| Export                | Kind        | Description                                                                                                                                  |
+| --------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GPU_MIN_CLI_VERSION` | const       | Minimum GPU CLI version enforced before any operation: `"0.2.14"`.                                                                           |
+| `GpuCliError`         | error class | Thrown for missing/old CLI, exec failure, timeout, non-zero exit or invalid JSON; `outcomeUnknown` marks mutations to verify.                |
+| `ProviderGpuCli`      | class       | Injectable GPU CLI client (spawn, no shell): version gate, cached capabilities, validated JSON output, outcome-unknown mutation errors.      |
+| `compareSemver`       | function    | Numeric `a.b.c` comparison returning -1/0/1 with missing parts treated as 0; backs the minimum-version gate. `compareSemver(a, b)`           |
+| `createNodeGpuExec`   | function    | Default executor: `spawn` without a shell, separate stdout/stderr, timeout kill and abort-signal support. `createNodeGpuExec(bin?): GpuExec` |
+| `gpuCliBin`           | function    | The CLI binary name for the active profile (profile `gpuCliBin` default, else the provider id). `gpuCliBin(): string`                        |
+| `parseCliVersion`     | function    | **Since: pending** — Extracts `x.y.z` from CLI `--version` output; undefined when the output is unreadable. `parseCliVersion(output)`        |
 
 ### `src/core/tools.ts`
 
@@ -986,23 +1005,21 @@ Deferred `<provider>_gpu_*` tools, one tool per step with a small TypeBox schema
 
 ### `src/core/images.ts`
 
-Provider image generation API — custom API id, model definitions, and a `ProviderImages` implementation talking to the provider's OpenAI-compatible image endpoints (`/v1/images/generations` and `/v1/images/edits`), both gated by inference-tier membership.
+Provider image generation API — custom API id, model definitions, and a `ProviderImages` implementation talking to the provider's OpenAI-compatible image endpoints (`/v1/images/generations` and `/v1/images/edits`), both gated by inference-tier membership. The image API id is provider data: declare `CoreProfile.imagesApiId` or fall back to the derived `<id>-images`.
 
-| Export                      | Kind     | Description                                                                                                                                                                                           |
-| --------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IMAGE_SIZE_RULE`           | const    | The gateway's documented output-size envelope as one rule string: WxH, sides divisible by 16, 256–1536, aspect ratio 1:3–3:1.                                                                         |
-| `baselineImageModels`       | function | Maps the installed image-model definitions to pi-ai `ImageModel`s (custom API id, zero token cost) for the provider's boot catalog.                                                                   |
-| `createProviderImagesApi`   | function | Builds `ProviderImages` for both image endpoints (b64_json, MIME sniffing); never throws — failures become a stopReason error result.                                                                 |
-| `imageApiId`                | function | The custom image API id for the active provider (e.g. `acme-images`) routing `generateImages` through our implementation.                                                                             |
-| `imageModels`               | function | The image-model definitions the provider installed, in declared order. `imageModels(): readonly ProviderImageModelDefinition[]`                                                                       |
-| `imageSizeConfig`           | function | The installed size envelope (rule text plus aspect-ratio table) the size resolvers run against. `imageSizeConfig(): ProviderImageSizeConfig`                                                          |
-| `imageSizeForAspectRatio`   | function | Resolves pi's provider-neutral `aspectRatio` (e.g. `16:9`) to a concrete canvas from the installed table; throws when unsupported.                                                                    |
-| `resolveProviderImageSize`  | function | **Since: pending** — Picks the outgoing `size` field: `options.size` > `options.aspectRatio` > `metadata.size`, each validated against the envelope.                                                  |
-| `resolveNanImageSize`       | function | **Deprecated in: pending** — use `resolveProviderImageSize`. Picks the outgoing `size` field: `options.size` > `options.aspectRatio` > `metadata.size`, each validated against the envelope.          |
-| `setAspectRatioSizes`       | function | Installs the provider's aspect-ratio → canvas table (and optional rule text) for the size resolvers; the core ships no defaults.                                                                      |
-| `setImageModels`            | function | Installs the provider's own image-model definitions for the core baseline; a boot that installs none answers an empty baseline.                                                                       |
-| `validateProviderImageSize` | function | **Since: pending** — Validates a `WxH` size string (or `auto`) against the envelope, throwing an error naming the broken rule. `validateProviderImageSize(value)`                                     |
-| `validateNanImageSize`      | function | **Deprecated in: pending** — use `validateProviderImageSize`. Validates a `WxH` size string (or `auto`) against the envelope, throwing an error naming the broken rule. `validateNanImageSize(value)` |
+| Export                      | Kind     | Description                                                                                                                                                                |
+| --------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IMAGE_SIZE_RULE`           | const    | The gateway's documented output-size envelope as one rule string: WxH, sides divisible by 16, 256–1536, aspect ratio 1:3–3:1.                                              |
+| `baselineImageModels`       | function | Maps the installed image-model definitions to pi-ai `ImageModel`s (custom API id, zero token cost) for the provider's boot catalog.                                        |
+| `createProviderImagesApi`   | function | Builds `ProviderImages` for both image endpoints (b64_json, MIME sniffing); never throws — failures become a stopReason error result.                                      |
+| `imageApiId`                | function | **Changed in: pending** — returns the profile's declared `imagesApiId` when set and non-blank, else the derived `<id>-images`; pi routes `generateImages` through this id. |
+| `imageModels`               | function | The image-model definitions the provider installed, in declared order. `imageModels(): readonly ProviderImageModelDefinition[]`                                            |
+| `imageSizeConfig`           | function | The installed size envelope (rule text plus aspect-ratio table) the size resolvers run against. `imageSizeConfig(): ProviderImageSizeConfig`                               |
+| `imageSizeForAspectRatio`   | function | Resolves pi's provider-neutral `aspectRatio` (e.g. `16:9`) to a concrete canvas from the installed table; throws when unsupported.                                         |
+| `resolveProviderImageSize`  | function | **Since: pending** — Picks the outgoing `size` field: `options.size` > `options.aspectRatio` > `metadata.size`, each validated against the envelope.                       |
+| `setAspectRatioSizes`       | function | Installs the provider's aspect-ratio → canvas table (and optional rule text) for the size resolvers; the core ships no defaults.                                           |
+| `setImageModels`            | function | Installs the provider's own image-model definitions for the core baseline; a boot that installs none answers an empty baseline.                                            |
+| `validateProviderImageSize` | function | **Since: pending** — Validates a `WxH` size string (or `auto`) against the envelope, throwing an error naming the broken rule. `validateProviderImageSize(value)`          |
 
 ### `src/core/operations.ts`
 
@@ -1226,24 +1243,21 @@ Request-size guard — the deterministic-503 fix for oversized `/chat/completion
 
 The profile's config file (`configFileName()` → `pi-<id>-config.json`) — file-based configuration for the core's policy surfaces: the decision router, the platform features and the admission layer. Searched from the session workspace up to the filesystem root and then in pi's agent dir; the first file found wins.
 
-| Export                           | Kind     | Description                                                                                                                                                                                      |
-| -------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DEFAULT_MODEL_AUTO`             | const    | Keyword value of the `defaultModel` field: recommend the `<id>/auto` router when it is available.                                                                                                |
-| `DEFAULT_MODEL_OFF`              | const    | Keyword value of `defaultModel`: recommend no default model at all.                                                                                                                              |
-| `DEFAULT_ROUTER_CONFIG`          | const    | Baseline router config: default policy, auto decider, no credit-priced targets, 20 s classify timeout.                                                                                           |
-| `PARANOID_MODE_VALUES`           | const    | The `platform.paranoid` values the config accepts: `off`, `mask` and `redacted`.                                                                                                                 |
-| `PROFILE_CONFIG_FILE`            | const    | **Since: pending** — The config file this package reads (`configFileName()` value).                                                                                                              |
-| `QDIV0_CONFIG_FILE`              | const    | **Deprecated in: pending** — use `PROFILE_CONFIG_FILE`. Historical alias of `configFileName()` kept for existing callers.                                                                        |
-| `configFileName`                 | function | The config file name resolved from the workspace upward, profile-derived. `configFileName(): string`                                                                                             |
-| `configSearchPaths`              | function | Candidate paths in order: workspace ancestors upward to the root, then pi's agent dir. `configSearchPaths(workspaceRoot, agentDir?)`                                                             |
-| `loadProfileConfig`              | function | **Since: pending** — Reads the first config file on the search path; a bad file falls back to defaults. `loadProfileConfig(workspaceRoot, agentDir?)`                                            |
-| `loadQdiv0Config`                | function | **Deprecated in: pending** — use `loadProfileConfig`. Reads the first config file on the search path; a bad file falls back to defaults. `loadQdiv0Config(workspaceRoot, agentDir?)`             |
-| `parseAdmissionConfig`           | function | Prunes the parsed `admission` section field by field; invalid shapes fall back to env and defaults. `parseAdmissionConfig(raw)`                                                                  |
-| `parsePlatformConfig`            | function | Prunes the parsed `platform` section field by field; unknown shapes are dropped, never an error. `parsePlatformConfig(raw)`                                                                      |
-| `parseProfileConfig`             | function | **Since: pending** — Parses one file's JSON into a config, ignoring unknown fields and wrong-typed values; undefined when unparsable. `parseProfileConfig(text)`                                 |
-| `parseQdiv0Config`               | function | **Deprecated in: pending** — use `parseProfileConfig`. Parses one file's JSON into a config, ignoring unknown fields and wrong-typed values; undefined when unparsable. `parseQdiv0Config(text)` |
-| `resolveRecommendedDefaultModel` | function | Resolves `defaultModel`: `auto` needs the router; `off` or absent recommends nothing. `resolveRecommendedDefaultModel(config, options)`                                                          |
-| `resolveRouterConfig`            | function | Merges the config's `router` section over `DEFAULT_ROUTER_CONFIG`, validating every field. `resolveRouterConfig(config?)`                                                                        |
+| Export                           | Kind     | Description                                                                                                                                                      |
+| -------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DEFAULT_MODEL_AUTO`             | const    | Keyword value of the `defaultModel` field: recommend the `<id>/auto` router when it is available.                                                                |
+| `DEFAULT_MODEL_OFF`              | const    | Keyword value of `defaultModel`: recommend no default model at all.                                                                                              |
+| `DEFAULT_ROUTER_CONFIG`          | const    | Baseline router config: default policy, auto decider, no credit-priced targets, 20 s classify timeout.                                                           |
+| `PARANOID_MODE_VALUES`           | const    | The `platform.paranoid` values the config accepts: `off`, `mask` and `redacted`.                                                                                 |
+| `PROFILE_CONFIG_FILE`            | const    | **Since: pending** — The config file this package reads (`configFileName()` value).                                                                              |
+| `configFileName`                 | function | The config file name resolved from the workspace upward, profile-derived. `configFileName(): string`                                                             |
+| `configSearchPaths`              | function | Candidate paths in order: workspace ancestors upward to the root, then pi's agent dir. `configSearchPaths(workspaceRoot, agentDir?)`                             |
+| `loadProfileConfig`              | function | **Since: pending** — Reads the first config file on the search path; a bad file falls back to defaults. `loadProfileConfig(workspaceRoot, agentDir?)`            |
+| `parseAdmissionConfig`           | function | Prunes the parsed `admission` section field by field; invalid shapes fall back to env and defaults. `parseAdmissionConfig(raw)`                                  |
+| `parsePlatformConfig`            | function | Prunes the parsed `platform` section field by field; unknown shapes are dropped, never an error. `parsePlatformConfig(raw)`                                      |
+| `parseProfileConfig`             | function | **Since: pending** — Parses one file's JSON into a config, ignoring unknown fields and wrong-typed values; undefined when unparsable. `parseProfileConfig(text)` |
+| `resolveRecommendedDefaultModel` | function | Resolves `defaultModel`: `auto` needs the router; `off` or absent recommends nothing. `resolveRecommendedDefaultModel(config, options)`                          |
+| `resolveRouterConfig`            | function | Merges the config's `router` section over `DEFAULT_ROUTER_CONFIG`, validating every field. `resolveRouterConfig(config?)`                                        |
 
 ### `src/core/stream-idle-guard.ts`
 
@@ -1297,35 +1311,25 @@ Small shared text utilities for the GPU tools. It caps remote text incorporated 
 | `rollingWindow`           | function       | Rolling window of `days` inclusive days ending today (UTC), clamped to 1–90. `rollingWindow(days, now?): UsageWindow`                    |
 | `usageLine`               | function       | Renders the usage line on demand from the active profile, keeping the package root importable. `usageLine(): string`                     |
 
-### `src/core/images.ts`
-
-Provider image generation API — custom API id, model definitions and a ProviderImages implementation talking to the provider's OpenAI-compatible image endpoints. The custom id lets pi's model registry route generateImages calls through this implementation.
-
-| Export          | Kind      | Description                                                                                                                  |
-| --------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `NAN_IMAGE_API` | re-export | Re-export alias of `imageApiId()`: the provider's custom image API id (e.g. `acme-images`) pi routes generateImages through. |
-
 ### `src/core/auto-router.ts`
 
 `<provider>/auto` — the decision router virtual model. Registers the virtual model under the active profile's provider id, routing every turn to a physical chat model chosen by ONE System One decision; credit-free by default.
 
-| Export                      | Kind           | Description                                                                                                                                                                                                                                                    |
-| --------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `registerProfileAutoRouter` | async function | **Since: pending** — Registers the `<id>/auto` virtual model under the active profile's provider id and returns the resolved config. `registerProfileAutoRouter(pi, deps?): Promise<ResolvedRouterConfig \| undefined>`                                        |
-| `registerQdiv0AutoRouter`   | async function | **Deprecated in: pending** — use `registerProfileAutoRouter`. Registers the `<id>/auto` virtual model under the active profile's provider id and returns the resolved config. `registerQdiv0AutoRouter(pi, deps?): Promise<ResolvedRouterConfig \| undefined>` |
+| Export                      | Kind           | Description                                                                                                                                                                                                             |
+| --------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `registerProfileAutoRouter` | async function | **Since: pending** — Registers the `<id>/auto` virtual model under the active profile's provider id and returns the resolved config. `registerProfileAutoRouter(pi, deps?): Promise<ResolvedRouterConfig \| undefined>` |
 
 ### `src/core/platform-features.ts`
 
 Platform features: server-side tools and paranoid mode. Both are off by default and resolved per request from env gates and the config file's `platform` section, then injected on the request path through `onPayload` hooks and stream headers.
 
-| Export                        | Kind     | Description                                                                                                                                                                                              |
-| ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `appendPlatformTools`         | function | Appends the enabled gateway tools to an outgoing payload, de-duplicated by type and database. `appendPlatformTools(payload, config)`                                                                     |
-| `appendStagedAttachments`     | function | Drains staged document attachments into the last user message as gateway `file` parts. `appendStagedAttachments(payload)`                                                                                |
-| `resolveParanoidHeaders`      | function | The `x-paranoid` headers from env or config file; `undefined` means off, unrecognised values ignored. `resolveParanoidHeaders(env?)`                                                                     |
-| `resolvePlatformToolConfig`   | function | Resolves the platform tools the environment asks for; an empty array is the default (off). `resolvePlatformToolConfig(env?)`                                                                             |
-| `withProfilePlatformFeatures` | function | **Since: pending** — Wraps an api so every request carries the enabled platform tools and paranoid headers. `withProfilePlatformFeatures(api): ProviderStreams`                                          |
-| `withQdiv0PlatformFeatures`   | function | **Deprecated in: pending** — use `withProfilePlatformFeatures`. Wraps an api so every request carries the enabled platform tools and paranoid headers. `withQdiv0PlatformFeatures(api): ProviderStreams` |
+| Export                        | Kind     | Description                                                                                                                                                     |
+| ----------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `appendPlatformTools`         | function | Appends the enabled gateway tools to an outgoing payload, de-duplicated by type and database. `appendPlatformTools(payload, config)`                            |
+| `appendStagedAttachments`     | function | Drains staged document attachments into the last user message as gateway `file` parts. `appendStagedAttachments(payload)`                                       |
+| `resolveParanoidHeaders`      | function | The `x-paranoid` headers from env or config file; `undefined` means off, unrecognised values ignored. `resolveParanoidHeaders(env?)`                            |
+| `resolvePlatformToolConfig`   | function | Resolves the platform tools the environment asks for; an empty array is the default (off). `resolvePlatformToolConfig(env?)`                                    |
+| `withProfilePlatformFeatures` | function | **Since: pending** — Wraps an api so every request carries the enabled platform tools and paranoid headers. `withProfilePlatformFeatures(api): ProviderStreams` |
 
 ### `src/core/zip.ts`
 

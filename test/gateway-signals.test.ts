@@ -23,7 +23,7 @@ import {
   classifyContextOverflowError,
   coldCacheCeilingTokens,
   genericBadRequest,
-  isGenericNanBadRequest,
+  isGenericBadRequest,
 } from "../src/core/context-overflow-classifier.ts";
 import {
   isReasoningOnlyStreamChunk,
@@ -99,14 +99,14 @@ describe("AC1 — an unmeasured profile compiles and activates, all classifiers 
     expect(() => activateProfile(BASE_PROFILE)).not.toThrow();
   });
 
-  test("isGenericNanBadRequest answers false for any error message", () => {
+  test("isGenericBadRequest answers false for any error message", () => {
     activateProfile(BASE_PROFILE);
     const message = errorMessage(GENERIC_400 as unknown as string);
-    expect(isGenericNanBadRequest(errorMessage(""))).toBe(false);
-    expect(isGenericNanBadRequest(errorMessage("boom"))).toBe(false);
-    expect(isGenericNanBadRequest(message)).toBe(false);
+    expect(isGenericBadRequest(errorMessage(""))).toBe(false);
+    expect(isGenericBadRequest(errorMessage("boom"))).toBe(false);
+    expect(isGenericBadRequest(message)).toBe(false);
     expect(
-      isGenericNanBadRequest(
+      isGenericBadRequest(
         errorMessage("400: Invalid request. Check your request parameters."),
       ),
     ).toBe(false);
@@ -158,7 +158,7 @@ describe("AC2 — a measured bad-request body keeps today's behavior exactly", (
     const message = errorMessage(
       "400: Invalid request. Check your request parameters.",
     );
-    expect(isGenericNanBadRequest(message)).toBe(true);
+    expect(isGenericBadRequest(message)).toBe(true);
     const out = classifyContextOverflowError(message, GENERIC_400, 500_000);
     expect(out.errorMessage).toContain(
       `The provider's gateway answered HTTP 400 "${MEASURED.genericBadRequest}"`,
@@ -179,7 +179,7 @@ describe("AC2 — a measured bad-request body keeps today's behavior exactly", (
 
   test("a non-matching error is not the generic bad request", () => {
     activateProfile(MEASURED_PROFILE);
-    expect(isGenericNanBadRequest(errorMessage("500: internal"))).toBe(false);
+    expect(isGenericBadRequest(errorMessage("500: internal"))).toBe(false);
   });
 });
 

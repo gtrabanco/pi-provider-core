@@ -55,6 +55,12 @@ export interface CoreProfile {
    * `--report` feedback drafts. Trimmed; blank or unset uses the core version.
    */
   readonly packageVersion?: string;
+  /**
+   * Optional provider-declared image API id, e.g. "acme-images". When set
+   * (trimmed, non-blank) `imageApiId()` returns it verbatim; otherwise the
+   * historical `<id>-images` derivation applies.
+   */
+  readonly imagesApiId?: string;
   /** Gateway-specific wire signals the classifiers key on (measured facts). */
   readonly signals: CoreProfileSignals;
   /** Provider-chosen defaults for shared surfaces. */
