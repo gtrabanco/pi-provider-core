@@ -258,6 +258,7 @@ none
 
 2027-01-02 03:41 — external verify cycle 1 correction: the blockers-only batch ran — `bun fmt docs/LOGS.md` repaired the close-out entry separators (B1), `bun fmt --check` green at the corrected head; advisory A1 (52-SPEC stale alias narration) routed to the owner, never edited; delta aw-review owed to a fresh session (anti-self-verify) → corrected docs/LOGS.md — next: push + re-run /aw-local-review at the new head
 
+2027-01-02 03:55 — owner decision (ask 776b7084): the purge keeps its `type: breaking` fragment — the release is defined as PATCH at dispatch time via `mode=manual-patch` (documented orthogonal mode: always a PATCH regardless of the pi line, npm floor permitting 1.12.4 > floor 1.12.2), NOT a type reclassification; AGENTS.md removal-is-breaking stays intact → owner ask A, fragment .changesets/2027-01-02-breaking-3d386b45.md byte-identical — next: owner dispatches the release with mode=manual-patch; nothing else changes in this turn
 ## Next
 
 P4/P5 close-out: finish the README/snapshot/changeset settle, then run the foreground gates and hand the diff and obligations ledger to the external verifier.
